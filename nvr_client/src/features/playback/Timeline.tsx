@@ -43,6 +43,7 @@ export function Timeline({
   markers = [],
   thumbAt,
   height = 56,
+  lanes = [],
 }: {
   segments: Segment[]
   viewStart: number
@@ -56,6 +57,8 @@ export function Timeline({
   /** Hover preview: picture URL + the time it shows for a hovered time, or null (gap / unknown node). */
   thumbAt?: (t: number) => { url: string; at: number } | null
   height?: number
+  /** Synchronized playback: one thin bar per camera (where it has video), under the main bar */
+  lanes?: { key: string | number; label: string; color: string; ranges: [number, number][] }[]
 }) {
   const ref = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; start: number; moved: boolean } | null>(null)
@@ -76,6 +79,10 @@ export function Timeline({
   const backfillRanges = useMemo(() => mergeRanges(segments.filter((segment) => segment.origin === "CAMERA_SD")), [segments])
   const placed = useMemo(() => placeMarkers(markers, viewStart, viewEnd), [markers, viewStart, viewEnd])
   const now = Date.now()
+  const barHeight = height
+  const LANE = 7
+  height = barHeight + (lanes.length ? lanes.length * (LANE + 2) + 2 : 0)
+  const laneTop = (i: number) => barHeight + 2 + i * (LANE + 2)
 
   const pct = (t: number) => ((t - viewStart) / span) * 100
   const timeAt = (clientX: number) => {
@@ -137,10 +144,10 @@ export function Timeline({
           </pattern>
         </defs>
         {/* gaps (background) */}
-        <rect x="0" y="18" width="100%" height={height - 26} rx="4" fill="var(--muted)" />
+        <rect x="0" y="18" width="100%" height={barHeight - 26} rx="4" fill="var(--muted)" />
         {/* future */}
         {now < viewEnd && (
-          <rect x={`${Math.max(0, pct(now))}%`} y="18" width={`${100 - Math.max(0, pct(now))}%`} height={height - 26} fill="var(--background)" opacity="0.6" />
+          <rect x={`${Math.max(0, pct(now))}%`} y="18" width={`${100 - Math.max(0, pct(now))}%`} height={barHeight - 26} fill="var(--background)" opacity="0.6" />
         )}
         {/* recorded */}
         {ranges
@@ -151,7 +158,7 @@ export function Timeline({
               x={`${Math.max(0, pct(a))}%`}
               y="18"
               width={`${Math.max(0.15, pct(Math.min(b, viewEnd)) - Math.max(0, pct(a)))}%`}
-              height={height - 26}
+              height={barHeight - 26}
               fill="var(--success)"
               opacity="0.75"
             />
@@ -162,10 +169,21 @@ export function Timeline({
           .map(([a, b], i) => (
             <rect key={`sd-${i}`} x={`${Math.max(0, pct(a))}%`} y="18"
               width={`${Math.max(0.15, pct(Math.min(b, viewEnd)) - Math.max(0, pct(a)))}%`}
-              height={height - 26} fill="url(#camera-sd-backfill)">
+              height={barHeight - 26} fill="url(#camera-sd-backfill)">
               <title>Filled from camera SD storage</title>
             </rect>
           ))}
+        {/* synchronized playback: one lane per camera */}
+        {lanes.map((lane, i) => (
+          <g key={lane.key} data-testid="timeline-lane">
+            <title>{lane.label}</title>
+            <rect x="0" y={laneTop(i)} width="100%" height={LANE} rx="2" fill="var(--muted)" />
+            {lane.ranges.filter(([a, b]) => b > viewStart && a < viewEnd).map(([a, b], j) => (
+              <rect key={j} x={`${Math.max(0, pct(a))}%`} y={laneTop(i)}
+                width={`${Math.max(0.15, pct(Math.min(b, viewEnd)) - Math.max(0, pct(a)))}%`} height={LANE} rx="1.5" fill={lane.color} opacity="0.85" />
+            ))}
+          </g>
+        ))}
         {/* ticks */}
         {ticks.map((t) => (
           <g key={t}>
@@ -188,13 +206,13 @@ export function Timeline({
             <g key={m.id} data-marker-t={m.seekT ?? m.t} className="cursor-pointer">
               <title>{m.label ?? m.kind}</title>
               {m.width != null ? (
-                <rect x={`${m.x}%`} y={height - 12} width={`${m.width}%`} height="5" rx="2" fill={color} opacity="0.85" />
+                <rect x={`${m.x}%`} y={barHeight - 12} width={`${m.width}%`} height="5" rx="2" fill={color} opacity="0.85" />
               ) : (
                 <>
-                  <line x1={`${m.x}%`} x2={`${m.x}%`} y1="16" y2={height - 6} stroke={color} strokeWidth="2" />
-                  <circle cx={`${m.x}%`} cy={height - 7} r="3.5" fill={color} />
+                  <line x1={`${m.x}%`} x2={`${m.x}%`} y1="16" y2={barHeight - 6} stroke={color} strokeWidth="2" />
+                  <circle cx={`${m.x}%`} cy={barHeight - 7} r="3.5" fill={color} />
                   {/* wider invisible hit area so a 2px pin is easy to click */}
-                  <line x1={`${m.x}%`} x2={`${m.x}%`} y1="14" y2={height} stroke="transparent" strokeWidth="10" />
+                  <line x1={`${m.x}%`} x2={`${m.x}%`} y1="14" y2={barHeight} stroke="transparent" strokeWidth="10" />
                 </>
               )}
             </g>

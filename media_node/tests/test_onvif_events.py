@@ -188,11 +188,13 @@ def test_reinitialized_off_closes_a_missed_end():
 
 
 def test_other_topics_only_with_the_switch_and_never_noise():
-    other = "tns1:RuleEngine/LineDetector/Crossed"
+    other = "tns1:Device/Accelerometer"  # a topic of no known kind
     assert EdgeTracker(CHOSEN).feed(n(other, None, None)) is None
     t = EdgeTracker(CHOSEN, store_other=True)
     e = t.feed(n(other, None, None))
-    assert (e.kind, e.action, e.label) == ("onvif", "moment", "LineDetector/Crossed")
+    assert (e.kind, e.action, e.label) == ("onvif", "moment", "Device/Accelerometer")
+    # an analytics topic is never "other": it has its own kind (switched off here)
+    assert t.feed(n("tns1:RuleEngine/LineDetector/Crossed", None, None)) is None
     assert t.feed(n("tns1:PTZController/PTZPosition", "Changed", None)) is None  # Q8
     assert t.feed(n("tns1:Monitoring/ProcessorUsage", "Changed", None)) is None  # Q7
     # a second motion topic would mark the same motion twice (D5)
@@ -345,3 +347,13 @@ def test_no_event_service_is_not_supported():
             await c.events_url()
 
     with_client(cam, fn)
+
+
+def test_a_kind_switched_off_stays_off_with_store_other():
+    """shah-ho-1 2026-11-29: motion off + "store other" on stored every VideoSource/MotionAlarm as a Camera event."""
+    t = EdgeTracker({"digital_input": "tns1:Device/Trigger/DigitalInput"}, store_other=True)
+    for topic in ("tns1:VideoSource/MotionAlarm", "tns1:RuleEngine/CellMotionDetector/Motion",
+                  "tns1:RuleEngine/TamperDetector/Tamper", "tns1:VideoSource/GlobalSceneChange/ImagingService",
+                  "tnsaxis:CameraApplicationPlatform/VMD/Camera1ProfileANY", "tns1:RuleEngine/FaceDetector/Face",
+                  "tns1:RuleEngine/FieldDetector/ObjectsOutside"):
+        assert t.feed(n(topic, "Changed", True)) is None, topic
