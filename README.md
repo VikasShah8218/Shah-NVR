@@ -193,6 +193,10 @@ need a flexible alternative to fixed-channel proprietary appliances.
 - **Event marks** on the timeline; a click plays from just before the event. An **Events** page lists every
   event, filtered by type and camera.
 - **Exports** of up to four hours: an original lossless remux, or compressed H.264/H.265 on CPU or GPU.
+- **Synchronized multi-camera playback** (web): up to six cameras of the same moment on one timeline and one
+  control bar, kept within tens of milliseconds of each other even when their recordings have different gaps;
+  automatic or chosen layouts, a focused camera for audio / events / export, and "Playback these cameras" from
+  Live View.
 
 ### Resilience and recovery
 
@@ -537,6 +541,13 @@ sequenceDiagram
 
 The central server coordinates the timeline while media delivery remains
 distributed.
+
+**Synchronized playback** builds on the same playlists, with no extra server work. The page keeps one master
+clock (wall time). Each camera tile loads its own playlist and every 250 ms compares the wall time of the frame it
+shows (from `EXT-X-PROGRAM-DATE-TIME`) with the clock: more than 1 s off → it seeks; a smaller drift → its speed is
+nudged by ±10 % until it catches up. A camera in a recording gap waits on "No recording · next at …" and rejoins by
+itself; a loading camera holds the others for at most 3 s. The limit is six cameras per page, because recordings
+are H.265 up to 4K and every tile is decoded at full resolution.
 
 Operators can also create persistent exports from the same timeline in both the
 web and desktop clients. Central Manager validates the requested range (up to
