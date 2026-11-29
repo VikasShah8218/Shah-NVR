@@ -62,7 +62,7 @@ _CONF = ("Confidence", "Likelihood", "Score")
 _DIR = ("Direction",)
 _BOXES = ("BoundingBoxes", "BoundingBox")
 _TRACK = ("TrackingId", "ObjectId")
-_TRACKED_RULE_TOPICS = ("videosource/objecttrackingalarm",)
+TRACKED_RULE_TOPICS = ("videosource/objecttrackingalarm",)
 
 ANALYTICS: tuple[Matcher, ...] = (
     # standard ONVIF rule engine (Tyco ISIN-B05M031-N; Hikvision and others use the same names)
@@ -230,7 +230,7 @@ def classify(topic: str, source: dict, data: dict) -> Analytic | None:
         for name in ("InCount", "OutCount", "NetCount"):
             if _cut(data.get(name)) is not None:
                 out[name[:-5].lower()] = _cut(data.get(name))
-    track = _first(data, _TRACK) if _plain(topic) in _TRACKED_RULE_TOPICS else None
+    track = _first(data, _TRACK) if _plain(topic) in TRACKED_RULE_TOPICS else None
     return Analytic(kind=kind, read=read, state=state, value=value, rule=rule, rule_type=rule_type, data=out,
                     track=track)
 

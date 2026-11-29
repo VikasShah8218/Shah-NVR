@@ -23,7 +23,8 @@ from datetime import datetime, timezone
 
 from lxml import etree
 
-from app.onvif.event_analytics import ANALYTICS_KINDS, analytics_topics, classify, label as analytics_label
+from app.onvif.event_analytics import (ANALYTICS_KINDS, SKIP as ANALYTICS_SKIP, TRACKED_RULE_TOPICS, analytics_topics,
+                                      classify, label as analytics_label, matcher_for)
 
 NS = {
     "tt": "http://www.onvif.org/ver10/schema",
@@ -308,6 +309,20 @@ def _label(kind: str, topic: str, source: dict) -> str | None:
     return None
 
 
+_KNOWN_TOPICS = {plain(t) for topics in PRIORITY.values() for t in topics}
+_KNOWN_FAMILIES = [re.compile(rx) for rx in FALLBACK.values()]
+
+
+def is_known(plain_path: str) -> bool:
+    """A topic of a basic kind (motion, tamper, inputs) or of an analytics kind, chosen or not."""
+    if plain_path in _KNOWN_TOPICS or any(rx.search(plain_path) for rx in _KNOWN_FAMILIES):
+        return True
+    if ANALYTICS_SKIP.search(plain_path):  # FieldDetector/ObjectsOutside: the intrusion rule the other way round
+        return True
+    # Pro4 ObjectTrackingAlarm carries many rules: one with an unknown RuleType may still be "other"
+    return matcher_for(plain_path) is not None and plain_path not in TRACKED_RULE_TOPICS
+
+
 class EdgeTracker:
     """Turns notifications into edges. Kept across resubscribes so a state seen before a reconnect still counts.
 
@@ -330,7 +345,6 @@ class EdgeTracker:
                 else:
                     self.kind_of.setdefault(plain(path), kind)
         self.signature = tuple(sorted((k, tuple(sorted([v] if isinstance(v, str) else v))) for k, v in chosen.items()))
-        self.families = [re.compile(FALLBACK[k]) for k in chosen if k in FALLBACK]
         self.store_other = store_other
         self.last: dict[str, bool] = {}  # per (topic, source)
         self.group_of: dict[str, str] = {}  # (topic, source) -> its merged state
@@ -341,8 +355,11 @@ class EdgeTracker:
         p = plain(topic)
         if p in self.kind_of:
             return self.kind_of[p]
-        if not self.store_other or NEVER.search(p) or any(rx.search(p) for rx in self.families):
-            return None  # other topics of a chosen kind report the same thing twice (D5)
+        if not self.store_other or NEVER.search(p) or is_known(p):
+            # "store other" means topics of NO known kind: another topic of a chosen kind reports the same thing twice
+            # (D5), and a kind that is switched off must stay off (motion off + store other stored every
+            # VideoSource/MotionAlarm as a "Camera event": shah-ho-1, 2026-11-29)
+            return None
         return "onvif"
 
     def feed(self, n: Notification) -> Edge | None:
@@ -350,8 +367,8 @@ class EdgeTracker:
             a = classify(n.topic, n.source, n.data)
             if a is not None and a.kind in self.analytics:
                 return self._analytic(n, a)
-            if a is not None and a.kind is not None and plain(n.topic) in self.analytic_topics:
-                return None  # a rule of a kind that is off (Pro4: one topic, many kinds); unknown RuleType: below
+            if a is not None and a.kind is not None:
+                return None  # an analytics kind that is off; an unknown RuleType (kind None) may be "other": below
         kind = self.kind(n.topic)
         if kind is None:
             return None

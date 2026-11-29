@@ -192,10 +192,11 @@ def test_unknown_rule_type_is_a_generic_event_only_with_store_other():
     assert e.kind == "onvif"
 
 
-def test_analytics_without_their_kind_stay_generic_with_store_other():
+def test_analytics_kinds_that_are_off_are_not_other_events():
     t = EdgeTracker({"motion": ["tns1:VideoSource/MotionAlarm"]}, store_other=True)
-    e = t.feed(n(LINE, "Changed", {"ObjectId": "3"}, "L1"))
-    assert e.kind == "onvif"
+    assert t.feed(n(LINE, "Changed", {"ObjectId": "3"}, "L1")) is None
+    assert t.feed(n(TRACK, None, {"RuleType": "Intrusion", "State": "true"}, source={})) is None
+    assert t.feed(n(TRACK, None, {"RuleType": "Crowd", "State": "true"}, source={})).kind == "onvif"  # unknown rule
 
 
 # ---------------------------------------------------------------- node: merge ×N and the cap (A4)
