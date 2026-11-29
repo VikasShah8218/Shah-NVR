@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Flag,
   Folder,
+  History,
   ImageDown,
   Maximize,
   MoreVertical,
@@ -56,6 +57,7 @@ import { useDebounced } from "@/lib/usePaged"
 import { cn } from "@/lib/utils"
 import { LivePlayer, pickStream, saveSnapshot } from "./LivePlayer"
 import { PtzOverlay } from "./PtzOverlay"
+import { playbackLinkFor } from "../playback/syncUrl"
 
 const LAYOUTS = [1, 4, 9, 16] as const
 type Layout = (typeof LAYOUTS)[number]
@@ -304,6 +306,13 @@ export function LivePage() {
               <SelectItem value="hls">LL-HLS only</SelectItem>
             </SelectContent>
           </Select>
+          {can(Perm.PLAYBACK) && visible.some((id) => id != null) && (
+            <Button variant="outline" size="sm" data-testid="live-to-playback"
+              title="Play the recordings of the cameras on this grid (first 6) in sync, from 1 minute ago"
+              onClick={() => navigate(playbackLinkFor(visible.filter((id): id is number => id != null), new Date(Date.now() - 60_000)))}>
+              <History className="size-4" /> Playback these cameras
+            </Button>
+          )}
           {state.scope && (
             <span className="flex items-center gap-1 rounded-lg border bg-accent/40 py-0.5 pr-0.5 pl-2 text-xs" title="Grid pages run through this group (and its sub-groups)">
               <Folder className="size-3.5 shrink-0 text-primary/80" />

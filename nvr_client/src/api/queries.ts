@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { accessToken } from "@/lib/auth/session"
 import { onvifErrorText } from "@/lib/onvif"
@@ -281,6 +281,18 @@ export function useCamera(cameraId: number, enabled = true) {
   })
 }
 
+/** Several cameras by id (synchronized playback: names and recorded profiles), sharing useCamera's cache. */
+export function useCamerasById(cameraIds: number[]) {
+  const { url, api } = useCentral()
+  return useQueries({
+    queries: cameraIds.map((cameraId) => ({
+      queryKey: [url, "cameras", cameraId],
+      staleTime: 60_000,
+      queryFn: () => unwrap<Camera>(api.GET("/api/v1/cameras/{camera_id}", { params: { path: { camera_id: cameraId } } })),
+    })),
+  })
+}
+
 export function useLive(cameraId: number | null) {
   const { url, api } = useCentral()
   const { settings } = useSettings()
@@ -339,6 +351,24 @@ export function useTimeline(cameraId: number | null, profile: string, start: Dat
         }),
       ),
     refetchInterval: refetchMs,
+  })
+}
+
+/** Day timelines of several cameras (synchronized playback): one query each, same keys as useTimeline. */
+export function useTimelines(cameraIds: number[], profile: string, start: Date, end: Date, refetchMs = 30_000) {
+  const { url, api } = useCentral()
+  return useQueries({
+    queries: cameraIds.map((cameraId) => ({
+      queryKey: [url, "timeline", cameraId, profile, start.toISOString(), end.toISOString()],
+      placeholderData: keepPreviousData,
+      refetchInterval: refetchMs,
+      queryFn: () =>
+        unwrap<Timeline>(
+          api.GET("/api/v1/cameras/{camera_id}/recordings", {
+            params: { path: { camera_id: cameraId }, query: { profile, start: start.toISOString(), end: end.toISOString() } },
+          }),
+        ),
+    })),
   })
 }
 
