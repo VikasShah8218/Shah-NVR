@@ -198,6 +198,7 @@ Item {
                     assert window.grabWindow().save(str(output / "access.png"))
                 if page == "audit":
                     assert "auth.login" in texts(), texts()
+                    assert visible("auditAction") and "All actions" in texts(), texts()  # web's action choices
                     assert window.grabWindow().save(str(output / "audit.png"))
                 if page == "live":
                     stores["Live"]._set_grid_total(40)  # 4 per page -> 10 grid pages
@@ -234,6 +235,36 @@ Item {
             assert window.grabWindow().save(str(output / "playback-bookmarks.png"))
             QTest.keyClick(window, Qt.Key.Key_Escape)
             settle()
+
+            # Synchronized playback (docs/DESKTOP_PARITY_IMPLEMENTATION.md): 3 then 6 cameras, every layout, enlarge,
+            # back to one. Not started (t=0) and no timelines (fetch is off): no tile gets a URL, so no mpv (R5).
+            sync = stores["Sync"]
+            assert visible("syncAddCamera") and not visible("syncGrid")
+            sync.openMany([1, 2, 3], 0)
+            settle()
+            assert sync.active and visible("syncGrid") and visible("syncBar") and visible("timelineLanes"), texts()
+            assert visible("syncChips") and visible("syncAddChip") and not visible("syncAddCamera")
+            assert not visible("playbackCameraPicker") and "Click on the timeline to start playback" in texts()
+            for layout in ("auto", "1", "1+1", "1+2", "2x2", "3x2", "focus"):
+                sync.setLayout(layout)
+                settle()
+            sync.setLayout("auto")
+            sync.toggleEnlarge(2)
+            settle()
+            assert "One camera enlarged · double-click or Esc to go back" in texts(), texts()
+            sync.clearEnlarge()
+            for cid in (4, 5, 6):
+                sync.addCamera(cid)
+            settle()
+            assert len(sync.order) == 6 and len(sync.tiles) == 6
+            assert window.grabWindow().save(str(output / "playback-sync-6.png"))
+            sync.setLayout("focus")
+            settle()
+            assert window.grabWindow().save(str(output / "playback-sync-focus.png"))
+            for cid in (6, 5, 4, 3, 2):
+                sync.removeCamera(cid)
+                settle()
+            assert not sync.active and not visible("syncGrid") and visible("playbackCameraPicker")
 
             # Event recording (docs/DESKTOP_EVENT_RECORDING_PLAN.md): event marks on the timeline, Mark event, the
             # Bookmarks | Events tabs and the Events page.
@@ -330,6 +361,7 @@ Item {
             router.go("live")
             stores["Live"].place(1, 0)
             settle()
+            assert visible("liveToPlayback"), texts()  # "Playback these cameras" (sync playback)
             cameras._apply([{**camera, "name": "Gate renamed"}, manual], 2)  # tile: from the camera cache
             stores["LiveCameras"]._set([{**options[0], "name": "Gate renamed"}, options[1]], 2)  # sidebar list
             settle()

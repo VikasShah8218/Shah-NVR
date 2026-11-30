@@ -3,6 +3,11 @@
 Last audited: 2026-10-21
 Compared: current `nvr_client` and `nvr_desktop` working trees
 
+> **Update 2026-11-30:** re-audited and closed again. The three gaps (synchronized multi-camera playback, Live
+> "Playback these cameras", Audit action dropdown) are built on branch `Desktop-Sync-Play` (not committed yet):
+> 355 desktop tests + QML smoke pass, sync checked on real recordings. Plan and results:
+> [`DESKTOP_PARITY_PLAN.md`](DESKTOP_PARITY_PLAN.md), [`DESKTOP_PARITY_IMPLEMENTATION.md`](DESKTOP_PARITY_IMPLEMENTATION.md).
+
 ## Summary
 
 The desktop now contains every user-facing feature currently delivered in the
@@ -18,6 +23,9 @@ web client. There are **zero known web-to-desktop parity gaps**.
 | L3 ONVIF Profile G edge-storage backfill | Implemented | Implemented | In parity |
 | Per-node public client endpoints | Implemented | Implemented | In parity |
 | Persistent recording export (original/compressed) | Implemented | Implemented | In parity |
+| Synchronized multi-camera playback (2-6 cameras) | Implemented | Implemented | In parity |
+| Live "Playback these cameras" | Implemented | Implemented | In parity |
+| Audit log action dropdown | Implemented | Implemented | In parity |
 
 H4 events, H6 two-way talk, full Profile G recorded RTSP replay, Profile T, and
 the lower-priority ONVIF roadmap items are product-roadmap work. They are not
@@ -106,7 +114,7 @@ supported camera is available; it does not require more desktop feature code.
 ## Verification
 
 - Python source compilation passes.
-- The complete desktop suite passes: **115 tests**.
+- The complete desktop suite passes: **355 tests** (2026-11-30).
 - The suite includes a real offscreen QML page smoke test with libmpv plus focused
   route-resolution, audio metadata, and backfill-time conversion coverage.
 
