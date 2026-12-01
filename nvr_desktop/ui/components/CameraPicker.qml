@@ -6,20 +6,35 @@ import "../theme"
 // Searchable camera select (port of the web CameraPicker). `store` is a CameraOptionsStore singleton
 // (PlaybackCameras...): the list is searched on the server and loaded 50 at a time, never all cameras.
 //   CameraPicker { store: PlaybackCameras; value: Playback.cameraId; label: Playback.cameraName; onPicked: id => ... }
+// "Add" button look: set `triggerText` (+ `triggerIcon`); `exclude` = ids shown but not pickable (already added).
 AppButton {
     id: root
 
     property var store
     property int value: 0
     property string label: ""
+    property var exclude: []
+    property string triggerText: ""
+    property string triggerIcon: "plus"
     signal picked(int cameraId)
 
     variant: "outline"
-    implicitWidth: 224
+    implicitWidth: triggerText !== "" ? triggerRow.implicitWidth + 28 : 224
     onClicked: popup.open()
+
+    // "Add camera" look
+    RowLayout {
+        id: triggerRow
+        visible: root.triggerText !== ""
+        anchors.centerIn: parent
+        spacing: 6
+        Icon { name: root.triggerIcon; size: 15; color: root.enabled ? Theme.foreground : Theme.mutedForeground }
+        AppText { text: root.triggerText; color: root.enabled ? Theme.foreground : Theme.mutedForeground }
+    }
 
     // looks like AppSelect: name on the left, chevron on the right
     RowLayout {
+        visible: root.triggerText === ""
         anchors.fill: parent
         anchors.leftMargin: 12
         anchors.rightMargin: 10
@@ -67,10 +82,12 @@ AppButton {
                 delegate: Rectangle {
                     id: option
                     required property var model
+                    readonly property bool excluded: (root.exclude || []).indexOf(option.model.id) >= 0
                     width: list.width
                     height: 32
                     radius: Theme.radiusSm
-                    color: optionArea.containsMouse ? Theme.accent : "transparent"
+                    opacity: excluded ? 0.45 : 1
+                    color: optionArea.containsMouse && !excluded ? Theme.accent : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 8
@@ -78,12 +95,13 @@ AppButton {
                         spacing: 8
                         StatusDot { status: option.model.status }
                         AppText { text: option.model.name; Layout.fillWidth: true }
-                        Icon { visible: option.model.id === root.value; name: "check"; size: 14; color: Theme.primary }
+                        Icon { visible: option.model.id === root.value || option.excluded; name: "check"; size: 14; color: Theme.primary }
                     }
                     MouseArea {
                         id: optionArea
                         anchors.fill: parent
                         hoverEnabled: true
+                        enabled: !option.excluded
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.picked(option.model.id)

@@ -26,6 +26,11 @@ ColumnLayout {
     // Hover preview: function(ms) -> {url, at} or {} (gap); null = no previews.
     property var thumbAt: null
     property int barHeight: 56
+    // Synchronized playback: one thin row per camera under the bar [{id, name, index, ranges: [{a, b}]}]
+    // (drawn when there are 2+); a click on a row seeks like a click on the bar.
+    property var lanes: []
+    property int laneHeight: 6
+    readonly property var laneColors: Theme.chart.concat(["#81a1c1"])
     signal seek(double ms)
     signal pan(double viewStart)
 
@@ -224,6 +229,65 @@ ColumnLayout {
                 thumbTimer.stop()
                 timeline.thumbTime = -1
             }
+        }
+    }
+
+    // per-camera lanes (sync playback)
+    Item {
+        id: laneArea
+        objectName: "timelineLanes"
+        visible: timeline.lanes.length > 1
+        Layout.fillWidth: true
+        Layout.preferredHeight: visible ? timeline.lanes.length * (timeline.laneHeight + 8) : 0
+        clip: true
+        Repeater {
+            model: timeline.lanes
+            delegate: Item {
+                id: lane
+                required property var modelData
+                required property int index
+                readonly property color tint: timeline.laneColors[(modelData.index ?? index) % timeline.laneColors.length]
+                y: index * (timeline.laneHeight + 8)
+                width: laneArea.width
+                height: timeline.laneHeight + 8
+                Rectangle { y: 4; width: parent.width; height: timeline.laneHeight; radius: 2; color: Theme.muted; opacity: 0.6 }
+                Repeater {
+                    model: lane.modelData.ranges.filter(r => r.b > timeline.viewStart && r.a < timeline.viewEnd)
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property real x0: Math.max(0, timeline.xOf(modelData.a))
+                        x: x0
+                        y: 4
+                        width: Math.max(1.5, timeline.xOf(Math.min(modelData.b, timeline.viewEnd)) - x0)
+                        height: timeline.laneHeight
+                        radius: 1
+                        color: lane.tint
+                    }
+                }
+                Text {
+                    x: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: lane.modelData.name
+                    color: Theme.foreground
+                    style: Text.Outline
+                    styleColor: Theme.background
+                    font.family: Theme.font
+                    font.pixelSize: 10
+                }
+            }
+        }
+        // playhead through the lanes
+        Rectangle {
+            visible: timeline.playhead >= timeline.viewStart && timeline.playhead <= timeline.viewEnd
+            x: timeline.xOf(timeline.playhead) - 1
+            width: 2
+            height: parent.height
+            color: Theme.warning
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => timeline.seek(timeline.clamp(timeline.timeAt(mouse.x), timeline.boundsStart, timeline.boundsEnd))
         }
     }
 

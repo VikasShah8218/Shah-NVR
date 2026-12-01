@@ -387,6 +387,17 @@ Item {
                         }
                     }
                     Item { Layout.fillWidth: true }
+                    // the recordings of the cameras on this grid (first 6) in sync, from one minute ago
+                    AppButton {
+                        objectName: "liveToPlayback"
+                        visible: Auth.pages.playback === true && Live.onView.length > 0
+                        text: "Playback these cameras"
+                        iconName: "history"
+                        variant: "outline"
+                        size: "sm"
+                        tip: "Play the recordings of the cameras on this grid (first 6) in sync, from 1 minute ago"
+                        onClicked: Router.go("playback", 0, { cameras: Live.onView.slice(0, 6), t: Date.now() - 60000 })
+                    }
                     AppButton { text: "Clear"; iconName: "trash-2"; variant: "outline"; size: "sm"; onClicked: Live.clearAll() }
                     AppButton {
                         readonly property bool on: root.appWindow ? root.appWindow.immersive : false

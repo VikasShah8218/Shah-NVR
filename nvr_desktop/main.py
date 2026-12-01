@@ -107,6 +107,7 @@ def build_app():
     from app.features.events.store import EventsStore
     from app.features.playback.bookmarks_store import BookmarksStore
     from app.features.playback.store import PlaybackStore
+    from app.features.playback.sync_store import SyncStore
     from app.features.schedules.store import SchedulesStore
     from app.features.settings.store import SettingsStore
     from app.video import register_video_types
@@ -134,6 +135,7 @@ def build_app():
     schedules = SchedulesStore(ctx, [cameras.refresh, cameras._refresh_tracked, camera_detail.refresh, groups.refreshAll])
     cameras.saved.connect(lambda _id: schedules.notify_camera_changed())
     bookmarks = BookmarksStore(ctx, playback)
+    sync = SyncStore(ctx, cameras, nodes, playback)  # synchronized multi-camera playback
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -164,6 +166,7 @@ def build_app():
         "Ptz": PtzStore(ctx),
         "PtzWs": PtzWsStore(ctx, cameras, nodes),
         "Playback": playback,
+        "Sync": sync,
         "Bookmarks": bookmarks,
         "Events": EventsStore(ctx, playback, bookmarks),
         "SettingsPage": SettingsStore(ctx),

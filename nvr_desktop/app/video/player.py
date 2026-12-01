@@ -28,6 +28,8 @@ How it works
   The same timer covers a load that waits for the render context ("render-ready"), which used to be a silent,
   overlay-less "idle" state. `reconnect()` (the ↻ button) drops the connection and starts a fresh one at once.
   The last state changes are kept per player and logged when the watchdog fires (diagnosis on real systems).
+* Playback suspend (synchronized playback, tiles hidden by the layout): pause only, no watchdog / reconnect; a
+  source set while hidden loads on resume. At the end of a playlist (keep-open pauses there) `eofReached` fires.
 * Playback extras: `frameStep()` / `frameBackStep()` use mpv's exact frame stepping. Reverse play
   (`startReverse` / `stopReverse`) pauses and chains seeks backwards from a QTimer, anchored to wall
   time (maths in app/features/playback/transport.py); a tick waits for the previous seek to finish
@@ -349,6 +351,8 @@ class MpvPlayer(QObject):
             # keep-open=yes: a dropped live stream pauses at its end instead of sending end-file
             if payload and self._mode == "live" and not self._stopped and not self._retry_timer.isActive():
                 self._on_end_file(mpv.MpvEventEndFile.EOF)
+            elif payload and self._mode == "playback" and not self._stopped:
+                self.eofReached.emit()  # keep-open: the playlist end pauses instead of sending end-file
         elif kind == "end-file":
             self._on_end_file(payload["reason"])
 
@@ -700,12 +704,31 @@ class MpvPlayer(QObject):
 
     def _set_suspended(self, value: bool) -> None:
         value = bool(value)
-        if value == self._suspended or self._mode != "live":
+        if value == self._suspended:
+            return
+        if self._mode == "playback":
+            self._set_playback_suspended(value)
+            return
+        if self._mode != "live":
             return
         if value:
             self._suspend()
         else:
             self._resume()
+        self.suspendedChanged.emit()
+
+    def _set_playback_suspended(self, value: bool) -> None:
+        """Playback tile hidden by the sync layout: pause (mpv stops reading once its cache is full) and keep the
+        last frame. Resume only loads a source that changed while hidden; the sync store sets pause / seeks after."""
+        self._suspended = value
+        if value:
+            self._suspended_at = time.monotonic()
+            self.stopReverse()
+            if self.mpv is not None:
+                self.mpv["pause"] = True
+        elif self._reload_on_resume:
+            self._reload_on_resume = False
+            self._load_active_source()
         self.suspendedChanged.emit()
 
     def _get_paused(self) -> bool:

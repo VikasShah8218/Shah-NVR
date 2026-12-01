@@ -11,6 +11,9 @@ import "../events"
 // camera / profile / day pickers, HH:MM:SS go-to, VLC URL, the recording player with its wall clock,
 // frame step / reverse / speed, the day timeline (zoom, pan, click-to-play, bookmark markers, hover
 // previews), bookmarks (add, search, open) and the chunks in view (click to play, download MP4).
+// Synchronized playback (2-6 cameras, store `Sync`, docs/DESKTOP_PARITY_IMPLEMENTATION.md): "+ Add camera" turns
+// the player into SyncGrid with its own control bar; the ★ camera stays `Playback.cameraId`, so the panels,
+// markers, bookmarks, exports and chunks below follow it.
 PageScroll {
     id: root
     objectName: "playbackPage"
@@ -18,7 +21,10 @@ PageScroll {
     readonly property var appWindow: ApplicationWindow.window
     readonly property bool fullscreen: !!appWindow && appWindow.immersive
     readonly property var player: video.player
-    readonly property bool hasSource: Playback.playlistUrl !== ""
+    readonly property bool hasSource: !Sync.active && Playback.playlistUrl !== ""
+    readonly property bool syncReady: Sync.active && Sync.started
+    // the moment shown (bookmark / mark event): the sync clock or the single player's playhead
+    readonly property double currentT: root.syncReady ? Sync.displayT : root.hasSource ? Playback.playhead : 0
     readonly property var zooms: [
         { value: 86400000, label: "24h" }, { value: 21600000, label: "6h" },
         { value: 3600000, label: "1h" }, { value: 600000, label: "10m" }
@@ -26,17 +32,29 @@ PageScroll {
 
     function openFromRouter() {
         const p = Router.params ?? {}
-        if (p.camera)
+        if (p.cameras && p.cameras.length) {      // Live "Playback these cameras"
+            Sync.openMany(p.cameras, p.t ?? 0)
+        } else if (p.camera) {
+            Sync.clear()
             Playback.openAt(p.camera, p.profile ?? "", p.t ?? 0)
+        }
     }
 
-    Component.onCompleted: { openFromRouter(); Events.setScope("camera"); Events.setActive(true) }
+    Component.onCompleted: { openFromRouter(); Sync.setPageShown(true); Events.setScope("camera"); Events.setActive(true) }
     property string panelTab: "bookmarks"  // bookmarks | events
 
     // , / . step one frame, K / Space play-pause (text fields keep their own typing). Arrows stay with zoom.
     Shortcut { sequence: ","; enabled: root.hasSource; onActivated: video.player.frameBackStep() }
     Shortcut { sequence: "."; enabled: root.hasSource; onActivated: video.player.frameStep() }
     Shortcut { sequences: ["K", "Space"]; enabled: root.hasSource; onActivated: root.togglePlay() }
+    // sync mode: the same keys drive the master clock; ← / → 10 s (no digital zoom there); Esc leaves the enlarged tile
+    Shortcut { sequence: ","; enabled: root.syncReady; onActivated: Sync.stepFrame(-1) }
+    Shortcut { sequence: "."; enabled: root.syncReady; onActivated: Sync.stepFrame(1) }
+    Shortcut { sequences: ["K", "Space"]; enabled: root.syncReady; onActivated: Sync.toggle() }
+    Shortcut { sequence: "Left"; enabled: root.syncReady; onActivated: Sync.seekBy(-10) }
+    Shortcut { sequence: "Right"; enabled: root.syncReady; onActivated: Sync.seekBy(10) }
+    // (not in fullscreen: Main.qml owns Esc there; two enabled Shortcuts with one key would both stay silent)
+    Shortcut { sequence: "Esc"; enabled: Sync.active && Sync.enlargedId > 0 && !root.fullscreen; onActivated: Sync.clearEnlarge() }
 
     function togglePlay() {
         if (video.player.reversing)
@@ -44,7 +62,7 @@ PageScroll {
         else
             video.player.paused = !video.player.paused
     }
-    Component.onDestruction: { Events.setActive(false); if (appWindow) appWindow.immersive = false }
+    Component.onDestruction: { Sync.setPageShown(false); Events.setActive(false); if (appWindow) appWindow.immersive = false }
     Connections {
         target: Router
         function onChanged() { if (Router.page === "playback") root.openFromRouter() }
@@ -70,12 +88,23 @@ PageScroll {
 
         CameraPicker {
             objectName: "playbackCameraPicker"
+            visible: !Sync.active
             store: PlaybackCameras
             value: Playback.cameraId
             label: Playback.cameraName
             onPicked: id => Playback.setCamera(id)
         }
+        CameraPicker {
+            objectName: "syncAddCamera"
+            visible: !Sync.active && Playback.cameraId > 0
+            store: PlaybackCameras
+            triggerText: "Add camera"
+            tip: "Play more cameras in sync (up to " + Sync.maxCameras + ")"
+            exclude: [Playback.cameraId]
+            onPicked: id => Sync.addCamera(id)
+        }
         AppSelect {
+            visible: !Sync.active
             implicitWidth: 112
             options: Playback.profiles
             value: Playback.profile
@@ -122,7 +151,7 @@ PageScroll {
             iconName: "bookmark-plus"
             variant: "outline"
             enabled: Playback.cameraId > 0
-            onClicked: bookmarkDialog.openAdd(root.hasSource ? Playback.playhead : 0)
+            onClicked: bookmarkDialog.openAdd(root.currentT)
         }
         AppButton {
             objectName: "markEventButton"
@@ -130,9 +159,9 @@ PageScroll {
             text: "Mark event"
             iconName: "flag"
             variant: "outline"
-            tip: root.hasSource ? "Mark an event at the playhead" : "Mark an event now (keeps the video around it in event recording mode)"
+            tip: root.currentT > 0 ? "Mark an event at the playhead" : "Mark an event now (keeps the video around it in event recording mode)"
             enabled: Playback.cameraId > 0
-            onClicked: Events.mark(Playback.cameraId, root.hasSource ? Playback.playhead : 0)
+            onClicked: Events.mark(Playback.cameraId, root.currentT)
         }
         AppButton {
             visible: Auth.allowed["3"] === true
@@ -142,11 +171,65 @@ PageScroll {
             onClicked: exportDialog.openDefault()
         }
         AppButton {
+            visible: !Sync.active
             text: "VLC URL"
             iconName: "copy"
             variant: "outline"
             enabled: root.hasSource
             onClicked: Utils.copy(Playback.shareUrl(), Auth.enabled ? "Playlist URL copied (open it in VLC within 10 minutes)" : "Playlist URL copied (open it in VLC)")
+        }
+    }
+
+    // sync mode: one chip per camera (click = ★, × = remove) + "Add" (its own wrapping row: up to 6 chips)
+    Flow {
+        objectName: "syncChips"
+        visible: root.hasCameras && Sync.active
+        Layout.fillWidth: true
+        spacing: 6
+        // sync mode: one chip per camera (click = ★, × = remove)
+        Repeater {
+            model: Sync.active ? Sync.order : []
+            delegate: Rectangle {
+                id: chip
+                required property var modelData
+                required property int index
+                readonly property bool star: modelData === Sync.focus
+                objectName: "syncChip"
+                implicitHeight: 32
+                implicitWidth: chipRow.implicitWidth + 16
+                radius: 16
+                color: star ? Theme.alpha(Theme.primary, 0.18) : Theme.alpha(Theme.card, 0.8)
+                border.color: star ? Theme.primary : Theme.border
+                RowLayout {
+                    id: chipRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Rectangle { width: 8; height: 8; radius: 4; color: Theme.chart.concat(["#81a1c1"])[chip.index % 6] }
+                    Icon { visible: chip.star; name: "star"; size: 12; color: Theme.warning }
+                    AppText {
+                        text: Sync.tiles.length > chip.index ? Sync.tiles[chip.index].name : ""
+                        Layout.maximumWidth: 150
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Sync.setFocus(chip.modelData) }
+                    }
+                    AppButton {
+                        objectName: "syncChipRemove"
+                        variant: "ghost"; size: "icon"; iconName: "x"
+                        implicitWidth: 20; implicitHeight: 20
+                        tip: "Remove from synchronized playback"
+                        onClicked: Sync.removeCamera(chip.modelData)
+                    }
+                }
+            }
+        }
+        CameraPicker {
+            objectName: "syncAddChip"
+            store: PlaybackCameras
+            triggerText: "Add"
+            implicitHeight: 32
+            tip: Sync.canAdd ? "Add a camera (up to " + Sync.maxCameras + ")" : "Up to " + Sync.maxCameras + " cameras"
+            enabled: Sync.canAdd
+            exclude: Sync.order
+            onPicked: id => Sync.addCamera(id)
         }
     }
 
@@ -157,8 +240,10 @@ PageScroll {
         visible: root.hasCameras
         Layout.fillWidth: true
         // Height-capped so the timeline below stays on screen (web: max-w-[calc(55vh*16/9)]).
-        readonly property real videoHeight: Math.min(width * 9 / 16, (root.appWindow ? root.appWindow.height : 900) * 0.55)
-        implicitHeight: videoHeight + controls.implicitHeight
+        readonly property real videoHeight: Sync.active
+            ? Math.min(width / Math.max(0.5, Sync.aspect), (root.appWindow ? root.appWindow.height : 900) * 0.6)
+            : Math.min(width * 9 / 16, (root.appWindow ? root.appWindow.height : 900) * 0.55)
+        implicitHeight: videoHeight + (Sync.active ? syncBar.implicitHeight + syncNotes.implicitHeight : controls.implicitHeight)
 
         Rectangle {
             id: playerFrame
@@ -175,8 +260,16 @@ PageScroll {
                 anchors.margins: playerFrame.border.color === "transparent" ? 0 : 1
                 spacing: 0
 
+                // synchronized playback: the grid of 2-6 tiles instead of the single player
+                SyncGrid {
+                    visible: Sync.active
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+
                 // viewport: the video is scaled/panned inside it (digital zoom); overlays stay unscaled
                 Item {
+                    visible: !Sync.active
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
@@ -185,7 +278,7 @@ PageScroll {
                         id: video
                         anchors.fill: parent
                         mode: "playback"
-                        source: Playback.playlistUrl
+                        source: Sync.active ? "" : Playback.playlistUrl
                         player.muted: !Playback.hasAudio
                         player.volume: Prefs.playbackVolume
                         showInfo: false
@@ -247,9 +340,104 @@ PageScroll {
                     }
                 }
 
+                // sync control bar (the master clock)
+                Rectangle {
+                    id: syncBar
+                    objectName: "syncBar"
+                    visible: Sync.active
+                    Layout.fillWidth: true
+                    implicitHeight: visible ? 48 : 0
+                    color: Theme.alpha(Theme.card, 0.6)
+                    Rectangle { width: parent.width; height: 1; color: Theme.border }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 6
+                        AppButton { variant: "ghost"; size: "icon"; iconName: "skip-back"; tip: "Back 1 min"; enabled: root.syncReady; onClicked: Sync.seekBy(-60) }
+                        AppButton { variant: "ghost"; size: "icon"; iconName: "rewind"; tip: "Back 10 s ( ← )"; enabled: root.syncReady; onClicked: Sync.seekBy(-10) }
+                        AppButton { variant: "ghost"; size: "icon"; iconName: "chevron-left"; tip: "Previous frame of ★ ( , )"; enabled: root.syncReady; onClicked: Sync.stepFrame(-1) }
+                        AppButton {
+                            objectName: "syncPlayButton"
+                            size: "icon"
+                            iconName: Sync.playing ? "pause" : "play"
+                            implicitWidth: 36
+                            implicitHeight: 36
+                            radius: 18
+                            enabled: Sync.active
+                            onClicked: Sync.toggle()
+                        }
+                        AppButton { variant: "ghost"; size: "icon"; iconName: "chevron-right"; tip: "Next frame of ★ ( . )"; enabled: root.syncReady; onClicked: Sync.stepFrame(1) }
+                        AppButton { variant: "ghost"; size: "icon"; iconName: "fast-forward"; tip: "Forward 10 s ( → )"; enabled: root.syncReady; onClicked: Sync.seekBy(10) }
+                        AppButton { variant: "ghost"; size: "icon"; iconName: "skip-forward"; tip: "Forward 1 min"; enabled: root.syncReady; onClicked: Sync.seekBy(60) }
+                        AppText {
+                            Layout.leftMargin: 8
+                            text: root.syncReady ? Fmt.dateTime(Sync.displayT) : "—"
+                            variant: "muted"
+                        }
+                        AppText {
+                            visible: Sync.waitingFor !== ""
+                            text: "Waiting for " + Sync.waitingFor + "…"
+                            color: Theme.warning
+                            variant: "small"
+                        }
+                        Item { Layout.fillWidth: true }
+                        AppSelect {
+                            objectName: "syncLayout"
+                            implicitWidth: 150
+                            implicitHeight: 30
+                            options: Sync.layouts
+                            value: Sync.layout
+                            onPicked: v => Sync.setLayout(v)
+                        }
+                        AppButton {
+                            visible: Sync.focusHasAudio
+                            variant: "ghost"; size: "icon"
+                            iconName: Sync.listen ? "volume-2" : "volume-x"
+                            tip: Sync.listen ? "Mute ★ audio" : "Listen to the ★ camera"
+                            onClicked: Sync.setListen(!Sync.listen)
+                        }
+                        AppSelect {
+                            implicitWidth: 84
+                            implicitHeight: 30
+                            options: Sync.rates
+                            value: Sync.speed
+                            onPicked: v => Sync.setSpeed(v)
+                        }
+                        AppButton {
+                            variant: "ghost"
+                            size: "icon"
+                            iconName: root.fullscreen ? "minimize" : "maximize"
+                            tip: root.fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"
+                            onClicked: root.appWindow.immersive = !root.appWindow.immersive
+                        }
+                    }
+                }
+                // heavy-load warning / enlarged hint
+                Rectangle {
+                    id: syncNotes
+                    readonly property string text: [Sync.heavy, Sync.enlargedId > 0 ? "One camera enlarged · double-click or Esc to go back" : ""]
+                        .filter(t => t !== "").join("   ·   ")
+                    visible: Sync.active && text !== ""
+                    Layout.fillWidth: true
+                    implicitHeight: visible ? 26 : 0
+                    color: Theme.alpha(Theme.card, 0.6)
+                    AppText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        width: parent.width - 24
+                        text: syncNotes.text
+                        color: Sync.heavy !== "" ? Theme.warning : Theme.mutedForeground
+                        variant: "small"
+                    }
+                }
+
                 // control bar
                 Rectangle {
                     id: controls
+                    visible: !Sync.active
                     Layout.fillWidth: true
                     implicitHeight: 48
                     color: Theme.alpha(Theme.card, 0.6)
@@ -393,18 +581,19 @@ PageScroll {
             visible: Playback.error === ""
             Layout.fillWidth: true
             barHeight: 64
-            ranges: Playback.ranges
-            accentRanges: Playback.backfillRanges
+            ranges: Sync.active ? Sync.unionRanges : Playback.ranges
+            accentRanges: Sync.active ? [] : Playback.backfillRanges
+            lanes: Sync.active ? Sync.lanes : []
             ticks: Playback.ticks
             viewStart: Playback.viewStart
             viewEnd: Playback.viewEnd
             boundsStart: Playback.day
             boundsEnd: Playback.day + 86400000
-            playhead: root.hasSource ? Playback.playhead : -1
+            playhead: Sync.active ? (Sync.started ? Sync.displayT : -1) : root.hasSource ? Playback.playhead : -1
             pannable: Playback.zoom < 86400000
             markers: Bookmarks.markers.concat(Events.markers)
             thumbAt: ms => Playback.thumbAt(ms)
-            onSeek: ms => Playback.seek(ms)
+            onSeek: ms => Sync.active ? Sync.startAt(ms) : Playback.seek(ms)
             onPan: start => Playback.pan(start)
         }
     }
