@@ -142,6 +142,12 @@ export function PlaybackPage() {
     () => (cameraId != null && playFrom ? playbackUrl(settings.centralUrl, cameraId, profile, playFrom, playTo, access, true) : null),
     [settings.centralUrl, cameraId, profile, playFrom, playTo, access],
   )
+  // keyframes only, the whole day (so the playhead can be dragged back before playFrom): above 4x and while dragging
+  const trickSrc = useMemo(
+    () => (cameraId != null && playFrom ? playbackUrl(settings.centralUrl, cameraId, profile, new Date(dayStart), playTo, access, true, true) : null),
+    [settings.centralUrl, cameraId, profile, playFrom, dayStart, playTo, access],
+  )
+  const [scrubAt, setScrubAt] = useState<number | null>(null)
   const hasRecordedAudio = segments.some((segment) =>
     !!segment.audio_codec || /(^|\+)(aac|opus|g711|g711a|g711u|g722|lpcm|g726)(\+|$)/i.test(segment.codec ?? ""),
   )
@@ -169,10 +175,11 @@ export function PlaybackPage() {
       ranges: syncTimelines[i]?.data ? mergeRanges(segs) : null,
       hevc: segs.some((sg) => isHevc(sg.codec)),
       srcFor: (from: Date) => playbackUrl(settings.centralUrl, id, camProfile, from, until(), camAccess, true),
+      trickSrcFor: () => playbackUrl(settings.centralUrl, id, camProfile, new Date(dayStart), until(), camAccess, true, true),
       audioSrcFor: audio ? (from: Date) => playbackAudioUrl(settings.centralUrl, id, camProfile, from, until(), camAccess) : null,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [order, profile, dayEnd, settings.centralUrl, settings.nodeAccess, nodes.data, detected.data, syncDataKey])
+  }), [order, profile, dayStart, dayEnd, settings.centralUrl, settings.nodeAccess, nodes.data, detected.data, syncDataKey])
   const syncNames = useMemo(() => new Map(syncCameras.map((c) => [c.id, c.name])), [syncCameras])
   const syncRanges = useMemo(() => new Map(syncCameras.map((c) => [c.id, c.ranges])), [syncCameras])
   const sync = useSyncPlayback({
@@ -396,7 +403,8 @@ export function PlaybackPage() {
         <SyncGrid cameras={syncCameras} order={order} focus={cameraId} layout={layout} sync={sync} started={syncStarted}
           onFocus={setCameraId} onSwap={swapCameras} onLayout={setLayout} />
       ) : (
-        <VodPlayer src={src} audioSrc={audioSrc} onTime={setPlayhead} viewKey={`${cameraId}/${profile}/${day.getTime()}`} />
+        <VodPlayer src={src} trickSrc={trickSrc} from={playFrom} scrubAt={scrubAt} audioSrc={audioSrc} onTime={setPlayhead}
+          viewKey={`${cameraId}/${profile}/${day.getTime()}`} />
       )}
 
       <Card className="gap-3 py-4">
@@ -443,6 +451,12 @@ export function PlaybackPage() {
               thumbAt={thumbAt}
               height={64}
               lanes={lanes}
+              onScrubStart={headMs != null ? () => (syncMode ? sync.scrubStart() : setScrubAt(headMs)) : undefined}
+              onScrub={(t) => (syncMode ? sync.scrubTo(t) : setScrubAt(t))}
+              onScrubEnd={(t) => {
+                if (syncMode) sync.scrubEnd(t)
+                else { setScrubAt(null); seek(t) }
+              }}
             />
           )}
         </CardContent>

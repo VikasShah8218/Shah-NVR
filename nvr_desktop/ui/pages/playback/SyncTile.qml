@@ -46,6 +46,7 @@ Item {
         sourceComponent: VideoView {
             mode: "playback"
             source: tile.info ? tile.info.url : ""
+            player.trickSource: tile.info ? tile.info.trickUrl : ""   // SyncStore turns player.trick on above 4x
             showInfo: false
             player.volume: Prefs.playbackVolume
         }

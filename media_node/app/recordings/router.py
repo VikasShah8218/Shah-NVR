@@ -24,6 +24,7 @@ from app.recordings.services import file_exists, read_slice
 from app.recordings.thumbnails import ThumbnailError, clamp_width, thumb_slot, thumbnails
 from app.recordings.utils import (
     Mp4IndexError,
+    keyframe_segment,
     rebase_timestamps,
     video_only_init,
     video_only_part,
@@ -83,6 +84,29 @@ async def media_part(segment_id: UUID, index: int, video_only: bool = False):
             except Mp4IndexError as exc:  # not MediaMTX's layout: the original part is still correct
                 logger.warning("Serving segment %s part %d with all tracks: %s", segment_id, index, exc)
     return Response(bytes(data), media_type="video/mp4", headers=CACHE_HEADERS)
+
+
+KEYFRAME_MAX_PARTS = 8
+
+
+@router.get(
+    "/media/{segment_id}/keyframes/{index}.m4s",
+    summary="Keyframes only of parts index..index+count-1 (fast playback / scrubbing; pair with init.mp4?video_only)",
+)
+async def media_keyframes(segment_id: UUID, index: int, count: int = Query(default=1, ge=1, le=KEYFRAME_MAX_PARTS)):
+    """Each keyframe lasts until the next one, so the segment plays as long as the parts it replaces."""
+    seg, root = await _segment(segment_id)
+    if not 0 <= index < len(seg.parts):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Part not found")
+    last = seg.parts[min(len(seg.parts), index + count) - 1]
+    start, end = seg.parts[index]["o"], last["o"] + last["s"]
+    try:
+        data = await asyncio.to_thread(
+            keyframe_segment, root / seg.rel_path, seg.init_size, start, end, seg.tracks, seg.start_time, index + 1,
+        )
+    except Mp4IndexError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No keyframes: {exc}") from exc
+    return Response(data, media_type="video/mp4", headers=CACHE_HEADERS)
 
 
 @router.get("/media/{segment_id}/file.mp4")

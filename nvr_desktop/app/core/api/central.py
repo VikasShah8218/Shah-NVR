@@ -270,9 +270,15 @@ class CentralApi:
         return Timeline.model_validate(self._request("GET", f"/api/v1/cameras/{camera_id}/recordings", params=params))
 
     def playlist_url(self, camera_id: int, profile: str, start: datetime, end: datetime,
-                     access: str = "lan", audio: bool = False) -> str:
-        query = urlencode({"profile": profile, "start": start.isoformat(), "end": end.isoformat(),
-                           "access": access})
+                     access: str = "lan", audio: bool = False, trick: bool = False, fill_gaps: bool = False) -> str:
+        """`fill_gaps`: for our libmpv player (playlist time = real time, so seeks past a recording gap land right);
+        not for VLC links. `trick`: keyframes only (fast playback / scrubbing)."""
+        params = {"profile": profile, "start": start.isoformat(), "end": end.isoformat(), "access": access}
+        if trick:
+            params["trick"] = "true"
+        if fill_gaps:
+            params["fill_gaps"] = "true"
+        query = urlencode(params)
         media = "audio.m3u8" if audio else "index.m3u8"
         return f"{self.base_url}/api/v1/playback/{camera_id}/{media}?{query}"
 

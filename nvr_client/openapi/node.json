@@ -232,6 +232,69 @@
         }
       }
     },
+    "/api/v1/media/{segment_id}/keyframes/{index}.m4s": {
+      "get": {
+        "tags": [
+          "Recorded media"
+        ],
+        "summary": "Keyframes only of parts index..index+count-1 (fast playback / scrubbing; pair with init.mp4?video_only)",
+        "description": "Each keyframe lasts until the next one, so the segment plays as long as the parts it replaces.",
+        "operationId": "media_keyframes_api_v1_media__segment_id__keyframes__index__m4s_get",
+        "parameters": [
+          {
+            "name": "segment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Segment Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 8,
+              "minimum": 1,
+              "default": 1,
+              "title": "Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/media/{segment_id}/file.mp4": {
       "get": {
         "tags": [

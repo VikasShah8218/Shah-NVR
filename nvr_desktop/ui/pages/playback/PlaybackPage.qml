@@ -22,6 +22,7 @@ PageScroll {
     readonly property bool fullscreen: !!appWindow && appWindow.immersive
     readonly property var player: video.player
     readonly property bool hasSource: !Sync.active && Playback.playlistUrl !== ""
+    property bool scrubbing: false  // the playhead is being dragged (keyframes-only playlist)
     readonly property bool syncReady: Sync.active && Sync.started
     // the moment shown (bookmark / mark event): the sync clock or the single player's playhead
     readonly property double currentT: root.syncReady ? Sync.displayT : root.hasSource ? Playback.playhead : 0
@@ -279,6 +280,11 @@ PageScroll {
                         anchors.fill: parent
                         mode: "playback"
                         source: Sync.active ? "" : Playback.playlistUrl
+                        // keyframes only above 4x (docs/IFRAME_SCRUBBING_PLAN.md): the player switches by itself
+                        player.trickSource: Sync.active ? "" : Playback.trickUrl
+                        // paused = exact frames again (the normal playlist); reverse play pauses but keeps going fast
+                        player.trick: root.scrubbing
+                                      || (player.speed >= Playback.trickMinRate && (!player.paused || player.reversing))
                         player.muted: !Playback.hasAudio
                         player.volume: Prefs.playbackVolume
                         showInfo: false
@@ -397,6 +403,10 @@ PageScroll {
                             iconName: Sync.listen ? "volume-2" : "volume-x"
                             tip: Sync.listen ? "Mute ★ audio" : "Listen to the ★ camera"
                             onClicked: Sync.setListen(!Sync.listen)
+                        }
+                        KeyframesChip {
+                            visible: Sync.trick
+                            Layout.alignment: Qt.AlignVCenter
                         }
                         AppSelect {
                             implicitWidth: 84
@@ -523,6 +533,10 @@ PageScroll {
                                 border.color: Theme.card
                             }
                         }
+                        KeyframesChip {
+                            visible: video.player.trickActive
+                            Layout.alignment: Qt.AlignVCenter
+                        }
                         AppSelect {
                             implicitWidth: 84
                             implicitHeight: 30
@@ -591,9 +605,30 @@ PageScroll {
             boundsEnd: Playback.day + 86400000
             playhead: Sync.active ? (Sync.started ? Sync.displayT : -1) : root.hasSource ? Playback.playhead : -1
             pannable: Playback.zoom < 86400000
+            // drag the playhead: keyframes follow the mouse, the exact frame plays on release
+            scrubbable: Sync.active ? Sync.started : root.hasSource
             markers: Bookmarks.markers.concat(Events.markers)
             thumbAt: ms => Playback.thumbAt(ms)
             onSeek: ms => Sync.active ? Sync.startAt(ms) : Playback.seek(ms)
+            onScrubStarted: {
+                if (Sync.active) {
+                    Sync.scrubStart()
+                    return
+                }
+                video.player.stopReverse()
+                video.player.paused = true
+                root.scrubbing = true
+            }
+            onScrubbed: ms => Sync.active ? Sync.scrubTo(ms) : video.player.seekToWallClock(ms)
+            onScrubEnded: ms => {
+                if (Sync.active) {
+                    Sync.scrubEnd(ms)
+                    return
+                }
+                root.scrubbing = false
+                video.player.paused = false
+                Playback.seek(ms)  // the exact frame from the normal playlist, playing (like a click)
+            }
             onPan: start => Playback.pan(start)
         }
     }

@@ -42,6 +42,7 @@ class Track:
     timescale: int = 0
     codec: str | None = None
     default_duration: int = 0
+    default_size: int = 0
     default_flags: int = 0
     config_signature: str | None = None
     sample_rate: int | None = None
@@ -101,7 +102,7 @@ def _find(data: bytes, start: int, end: int, typ: bytes):
 
 def _parse_moov(moov: bytes) -> dict[int, Track]:
     tracks: dict[int, Track] = {}
-    trex: dict[int, tuple[int, int]] = {}
+    trex: dict[int, tuple[int, int, int]] = {}
     for typ, s, e in _children(moov):
         if typ == b"trak":
             tkhd = _find(moov, s, e, b"tkhd")
@@ -135,11 +136,12 @@ def _parse_moov(moov: bytes) -> dict[int, Track]:
         elif typ == b"mvex":
             for t2, s2, _ in _children(moov, s, e):
                 if t2 == b"trex":
-                    tid, _sdi, ddur, _dsize, dflags = struct.unpack_from(">IIIII", moov, s2 + 4)
-                    trex[tid] = (ddur, dflags)
-    for tid, (ddur, dflags) in trex.items():
+                    tid, _sdi, ddur, dsize, dflags = struct.unpack_from(">IIIII", moov, s2 + 4)
+                    trex[tid] = (ddur, dsize, dflags)
+    for tid, (ddur, dsize, dflags) in trex.items():
         if tid in tracks:
             tracks[tid].default_duration = ddur
+            tracks[tid].default_size = dsize
             tracks[tid].default_flags = dflags
     return tracks
 
@@ -426,6 +428,174 @@ def video_only_part(data: bytes, video_ids: set[int]) -> bytes:
             _copy_samples(data, moof_start, traf, mdat, mdat_base)
         out += _box(b"moof", b"".join(boxes)) + _box(b"mdat", bytes(mdat))
     return bytes(out)
+
+
+# ---------------------------------------------------------------- keyframe-only ("trick") segments
+#
+# Fast playback (above 4x) and playhead dragging use a playlist whose segments hold only the keyframes of the
+# video track, each one lasting until the next keyframe (docs/IFRAME_SCRUBBING_PLAN.md). Any HLS player plays it
+# like a normal recording, so 16x decodes ~16 frames/s instead of ~480 and only keyframe bytes leave the node.
+# Built from box headers, moof boxes and the keyframe bytes only: the rest of the video is never read.
+
+SYNC_SAMPLE_FLAGS = 0x02000000  # sample_depends_on = 2 (I-frame), non-sync bit clear
+
+
+@dataclass
+class VideoSample:
+    dts: int       # decode time in the track timescale, as stored in the file (not rebased)
+    duration: int
+    offset: int    # file offset of the sample bytes
+    size: int
+    cts: int       # composition time offset (signed)
+    sync: bool
+
+
+def _traf_samples(moof: bytes, moof_pos: int, s: int, e: int, track: Track) -> list[VideoSample] | None:
+    """Every sample of one traf (None when the traf belongs to another track)."""
+    def_dur, def_size, def_flags = track.default_duration, track.default_size, track.default_flags
+    base = moof_pos
+    base_time = 0
+    samples: list[VideoSample] = []
+    cursor: int | None = None
+    for typ, ps, _pe in _children(moof, s, e):
+        if typ == b"tfhd":
+            flags = int.from_bytes(moof[ps + 1 : ps + 4], "big")
+            if struct.unpack_from(">I", moof, ps + 4)[0] != track.track_id:
+                return None
+            p = ps + 8
+            if flags & 0x01:
+                base = struct.unpack_from(">Q", moof, p)[0]
+                p += 8
+            if flags & 0x02:
+                p += 4
+            if flags & 0x08:
+                def_dur = struct.unpack_from(">I", moof, p)[0]
+                p += 4
+            if flags & 0x10:
+                def_size = struct.unpack_from(">I", moof, p)[0]
+                p += 4
+            if flags & 0x20:
+                def_flags = struct.unpack_from(">I", moof, p)[0]
+        elif typ == b"tfdt":
+            base_time = struct.unpack_from(">Q" if moof[ps] == 1 else ">I", moof, ps + 4)[0]
+        elif typ == b"trun":
+            version = moof[ps]
+            flags = int.from_bytes(moof[ps + 1 : ps + 4], "big")
+            count = struct.unpack_from(">I", moof, ps + 4)[0]
+            p = ps + 8
+            if flags & 0x001:
+                cursor = base + struct.unpack_from(">i", moof, p)[0]
+                p += 4
+            elif cursor is None:
+                cursor = base
+            first_flags = None
+            if flags & 0x004:
+                first_flags = struct.unpack_from(">I", moof, p)[0]
+                p += 4
+            dts = samples[-1].dts + samples[-1].duration if samples else base_time
+            for i in range(count):
+                dur, size, sflags, cts = def_dur, def_size, def_flags, 0
+                if flags & 0x100:
+                    dur = struct.unpack_from(">I", moof, p)[0]
+                    p += 4
+                if flags & 0x200:
+                    size = struct.unpack_from(">I", moof, p)[0]
+                    p += 4
+                if flags & 0x400:
+                    sflags = struct.unpack_from(">I", moof, p)[0]
+                    p += 4
+                if flags & 0x800:
+                    cts = struct.unpack_from(">i" if version else ">I", moof, p)[0]
+                    p += 4
+                if i == 0 and first_flags is not None:
+                    sflags = first_flags
+                samples.append(VideoSample(dts, dur, cursor, size, cts, not sflags & SAMPLE_IS_NON_SYNC))
+                dts += dur
+                cursor += size
+    return samples
+
+
+def _video_samples(f, start: int, end: int, track: Track) -> list[VideoSample]:
+    """Video samples of the moof+mdat boxes in file bytes [start, end): reads box headers and moofs only."""
+    samples: list[VideoSample] = []
+    pos = start
+    while pos + 8 <= end:
+        f.seek(pos)
+        header = f.read(16)
+        if len(header) < 8:
+            break
+        size, typ = struct.unpack_from(">I4s", header)
+        hdr = 8
+        if size == 1:
+            size, hdr = struct.unpack_from(">Q", header, 8)[0], 16
+        if size < hdr or pos + size > end:
+            break
+        if typ == b"moof":
+            moof = f.read(size - hdr) if hdr == 16 else header[8:] + f.read(size - 16)
+            for t, s, e in _children(moof):
+                if t == b"traf":
+                    found = _traf_samples(moof, pos, s, e, track)
+                    if found:
+                        samples.extend(found)
+        pos += size
+    return samples
+
+
+def _rebased(dts: int, tracks: dict[str, dict], track_id: int, start_time: datetime) -> int:
+    track = tracks.get(str(track_id)) if tracks else None
+    if not track:  # legacy index: served with the file's own timestamps, like media_part
+        return dts
+    offset_seconds = (start_time - TIMELINE_EPOCH).total_seconds()
+    return max(dts - track["t0"] + round(offset_seconds * track["ts"]), 0)
+
+
+def keyframe_segment(
+    path: Path, init_size: int, start: int, end: int, tracks: dict[str, dict], start_time: datetime, sequence: int = 1,
+) -> bytes:
+    """One moof+mdat holding only the keyframes of the video samples in file bytes [start, end).
+
+    Each keyframe lasts until the next one; the first starts at the range start and the last ends at the range end,
+    so consecutive segments join without gaps and the segment lasts exactly as long as the parts it replaces.
+    A range without a keyframe (GOP longer than the range) shows the last keyframe before it in the same chunk.
+    Pair it with the video-only init (`video_only_init`)."""
+    with open(path, "rb") as f:
+        init = f.read(init_size)
+        moov = _find(init, 0, len(init), b"moov")
+        if not moov:
+            raise Mp4IndexError("no moov in init")
+        videos = [t for t in _parse_moov(init[moov[0] : moov[1]]).values() if t.handler == "vide"]
+        if not videos:
+            raise Mp4IndexError("no video track")
+        track = videos[0]
+        samples = _video_samples(f, start, end, track)
+        if not samples:
+            raise Mp4IndexError("no video samples in range")
+        range_start, range_end = samples[0].dts, samples[-1].dts + samples[-1].duration
+        keys = [s for s in samples if s.sync]
+        if not keys or keys[0].dts > range_start:
+            earlier = [s for s in _video_samples(f, init_size, start, track) if s.sync]
+            if earlier:
+                keys.insert(0, earlier[-1])
+        if not keys:
+            raise Mp4IndexError("no keyframe in range or before it")
+        payload = bytearray()
+        for k in keys:
+            f.seek(k.offset)
+            payload += f.read(k.size)
+
+    rows = bytearray()
+    for i, k in enumerate(keys):
+        t = range_start if i == 0 else k.dts
+        nxt = keys[i + 1].dts if i + 1 < len(keys) else range_end
+        rows += struct.pack(">IIIi", max(nxt - t, 1), k.size, SYNC_SAMPLE_FLAGS, k.cts)
+    tfhd = _box(b"tfhd", struct.pack(">II", 0x020000, track.track_id))
+    tfdt = _box(b"tfdt", struct.pack(">IQ", 0x01000000, _rebased(range_start, tracks, track.track_id, start_time)))
+    trun_size = 8 + 12 + len(rows)
+    mfhd = _box(b"mfhd", struct.pack(">II", 0, sequence))
+    moof_size = 8 + len(mfhd) + 8 + len(tfhd) + len(tfdt) + trun_size
+    trun = _box(b"trun", struct.pack(">IIi", 0x01000F01, len(keys), moof_size + 8) + bytes(rows))
+    moof = _box(b"moof", mfhd + _box(b"traf", tfhd + tfdt + trun))
+    return moof + _box(b"mdat", bytes(payload))
 
 
 # ---------------------------------------------------------------- recording paths

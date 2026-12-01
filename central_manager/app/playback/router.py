@@ -28,6 +28,9 @@ async def vod_playlist(
     minutes: int | None = Query(default=None, ge=1, description="Shortcut: the last N minutes"),
     access: Literal["lan", "public"] = Query(default="lan", description="Node addresses embedded in the playlist"),
     video_only: bool = Query(default=False, description="Video track alone, for browsers (audio: audio.m3u8)"),
+    trick: bool = Query(default=False, description="Keyframes only (fast playback above 4x / scrubbing); video only"),
+    fill_gaps: bool = Query(default=False, description="EXTINF covers recording gaps (playlist time = real time): "
+                            "seeks in FFmpeg-based players (libmpv) land right after a gap"),
 ):
     if not await Camera.exists(id=camera_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -35,7 +38,7 @@ async def vod_playlist(
 
     segments = await find_segments(camera_id, profile, start, end)
     nodes = {n.id: n for n in await MediaNode.filter(id__in={s.node_id for s in segments})}
-    playlist = build_vod_playlist(segments, nodes, start, end, access, video_only)
+    playlist = build_vod_playlist(segments, nodes, start, end, access, video_only, trick, fill_gaps)
     if playlist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No playable recordings in this range")
     return PlainTextResponse(playlist, media_type=HLS_MEDIA_TYPE, headers={"Cache-Control": "no-cache"})
