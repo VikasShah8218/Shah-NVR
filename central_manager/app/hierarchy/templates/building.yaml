@@ -1,0 +1,16 @@
+name: Building (Building > Floor > Room > Wall)
+description: Indoor sites such as offices, campuses, hospitals and malls.
+levels:
+  - key: building
+    name: Building
+    has_geo: true
+    fields:
+      - {key: address, label: Address, type: text}
+  - key: floor
+    name: Floor
+  - key: room
+    name: Room
+  - key: wall
+    name: Wall
+    fields:
+      - {key: side, label: Side, type: select, options: [North, East, South, West, Left, Right, Front, Back]}

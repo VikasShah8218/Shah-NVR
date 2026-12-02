@@ -8,6 +8,16 @@ import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
   CameraEventsApply,
+  HierarchySchema,
+  HierarchyTemplate,
+  ImportResult,
+  LocationNode,
+  LocationNodeCreate,
+  LocationNodeDetail,
+  LocationNodeUpdate,
+  Placement,
+  PlacementIn,
+  SchemaPlan,
   CameraEventsProbe,
   Assignment,
   AssignmentHistory,
@@ -118,10 +128,17 @@ export interface CameraScope {
   groupId?: number
   ungrouped?: boolean
   recursive?: boolean
+  /** location hierarchy: at this location or anywhere below it */
+  locationNodeId?: number
+  /** on no location */
+  unplaced?: boolean
+  /** with locationNodeId: only cameras on that location itself, not below it */
+  locationDirect?: boolean
 }
 
 const scopeQuery = (s: CameraScope) => ({
   group_id: s.groupId, ungrouped: s.ungrouped || undefined, recursive: s.recursive || undefined,
+  location_node_id: s.locationNodeId, unplaced: s.unplaced || undefined, location_direct: s.locationDirect || undefined,
 })
 
 export interface CameraQuery extends CameraScope {
@@ -626,7 +643,8 @@ function useCentralMutation<TVars, TResult>(
     onSuccess: (result, vars) => {
       const keys = opts.invalidate ?? ["cameras", "nodes", "assignments", "cluster-health"]
       keys.forEach((k) => qc.invalidateQueries({ queryKey: [url, k] }))
-      if (opts.success) toast.success(typeof opts.success === "function" ? opts.success(result, vars) : opts.success)
+      const text = typeof opts.success === "function" ? opts.success(result, vars) : opts.success
+      if (text) toast.success(text)
     },
     onError: (err: Error) => toast.error(opts.errorText ? opts.errorText(err) : err.message),
   })
@@ -736,6 +754,152 @@ export const useAssignCameras = () =>
       success: (r, v) => `${r.updated} camera${r.updated === 1 ? "" : "s"} ${v.groupId == null ? "removed from group" : "moved"}`,
     },
   )
+
+// ---------------------------------------------------------------- location hierarchy (20_HIERARCHY_PLAN.md)
+
+export const LOCATION_PAGE = 50
+const HIER_KEYS = ["hierarchy", "cameras"]
+
+export function useHierarchySchema() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "hierarchy", "schema"],
+    queryFn: () => unwrap<HierarchySchema>(api.GET("/api/v1/hierarchy/schema")),
+  })
+}
+
+export function useHierarchyTemplates(active = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "hierarchy", "templates"],
+    enabled: active,
+    staleTime: Infinity,
+    queryFn: () => unwrap<HierarchyTemplate[]>(api.GET("/api/v1/hierarchy/templates")),
+  })
+}
+
+/** Children of one location (or the top level), 50 at a time. Only mounted (= expanded) tree nodes poll. */
+export function useLocationChildren(parentId: number | null, active = true) {
+  const { url, api, poll } = useCentral()
+  return useInfiniteQuery({
+    queryKey: [url, "hierarchy", "children", parentId],
+    enabled: active,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => unwrap<Paged<LocationNode>>(api.GET("/api/v1/hierarchy/nodes", {
+      params: { query: { parent_id: parentId ?? undefined, limit: LOCATION_PAGE, offset: pageParam } },
+    })),
+    getNextPageParam: nextOffset,
+    refetchInterval: poll * 2,
+  })
+}
+
+export function useLocation(nodeId: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "hierarchy", "one", nodeId],
+    enabled: nodeId != null,
+    queryFn: () => unwrap<LocationNodeDetail>(api.GET("/api/v1/hierarchy/nodes/{node_id}", {
+      params: { path: { node_id: nodeId! } },
+    })),
+  })
+}
+
+/** Locations whose name contains `q` (or whose code is `q`), optionally on one level. */
+export function useLocationSearch(q: string, level?: string, limit = 20) {
+  const { url, api } = useCentral()
+  const term = q.trim()
+  return useQuery({
+    queryKey: [url, "hierarchy", "search", term, level ?? null, limit],
+    enabled: term !== "" || !!level,
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<Paged<LocationNode>>(api.GET("/api/v1/hierarchy/nodes/search", {
+      params: { query: { q: term || undefined, level: level || undefined, limit } },
+    })),
+  })
+}
+
+export const usePutSchema = () =>
+  useCentralMutation(
+    (api, { text, dryRun }: { text: string; dryRun: boolean }) =>
+      unwrap<SchemaPlan>(api.PUT("/api/v1/hierarchy/schema", { params: { query: { dry_run: dryRun } }, body: { text } })),
+    { invalidate: HIER_KEYS, success: (p) => (p.applied ? "Location hierarchy saved" : "") },
+  )
+
+export const useCreateLocation = () =>
+  useCentralMutation(
+    (api, body: LocationNodeCreate) => unwrap<LocationNodeDetail>(api.POST("/api/v1/hierarchy/nodes", { body })),
+    { invalidate: HIER_KEYS, success: (n) => `${n.level_name} "${n.name}" added` },
+  )
+
+export const useUpdateLocation = () =>
+  useCentralMutation(
+    (api, { id, body }: { id: number; body: LocationNodeUpdate }) =>
+      unwrap<LocationNodeDetail>(api.PATCH("/api/v1/hierarchy/nodes/{node_id}", { params: { path: { node_id: id } }, body })),
+    { invalidate: HIER_KEYS, success: "Location saved" },
+  )
+
+export const useDeleteLocation = () =>
+  useCentralMutation(
+    (api, { id, subtree }: { id: number; subtree: boolean }) =>
+      unwrap<{ nodes: number; cameras_moved: number }>(api.DELETE("/api/v1/hierarchy/nodes/{node_id}", {
+        params: { path: { node_id: id }, query: { subtree } },
+      })),
+    {
+      invalidate: HIER_KEYS,
+      success: (r) => `${r.nodes} location${r.nodes === 1 ? "" : "s"} deleted`
+        + (r.cameras_moved ? `, ${r.cameras_moved} camera${r.cameras_moved === 1 ? "" : "s"} moved up` : ""),
+    },
+  )
+
+/** Put cameras on a location (`nodeId: null` = take them off the tree). */
+export const useAssignLocation = () =>
+  useCentralMutation(
+    (api, { cameraIds, nodeId }: { cameraIds: number[]; nodeId: number | null }) =>
+      unwrap<{ updated: number }>(api.POST("/api/v1/hierarchy/placements/assign", {
+        body: { camera_ids: cameraIds, node_id: nodeId },
+      })),
+    {
+      invalidate: HIER_KEYS,
+      success: (r, v) => `${r.updated} camera${r.updated === 1 ? "" : "s"} ${v.nodeId == null ? "taken off their location" : "placed"}`,
+    },
+  )
+
+export const useSetPlacement = () =>
+  useCentralMutation(
+    (api, { cameraId, body }: { cameraId: number; body: PlacementIn }) =>
+      unwrap<Placement | null>(api.PUT("/api/v1/cameras/{camera_id}/placement", {
+        params: { path: { camera_id: cameraId } }, body,
+      })),
+    { invalidate: HIER_KEYS },
+  )
+
+export const useImportCsv = () =>
+  useCentralMutation(
+    (api, { kind, csv, dryRun }: { kind: "nodes" | "placements"; csv: string; dryRun: boolean }) =>
+      unwrap<ImportResult>(kind === "nodes"
+        ? api.POST("/api/v1/hierarchy/nodes/import", { body: { csv, dry_run: dryRun } })
+        : api.POST("/api/v1/hierarchy/placements/import", { body: { csv, dry_run: dryRun } })),
+    { invalidate: HIER_KEYS },
+  )
+
+/** Download a CSV export (sent with the access token, saved by the browser). */
+export function useCsvDownload() {
+  const { api } = useCentral()
+  return async (kind: "nodes" | "placements") => {
+    const path = kind === "nodes" ? "/api/v1/hierarchy/nodes/export" : "/api/v1/hierarchy/placements/export"
+    try {
+      const text = await unwrap<string>(api.GET(path, { parseAs: "text" }))
+      const blob = new Blob([text], { type: "text/csv;charset=utf-8" })
+      const a = document.createElement("a")
+      a.href = URL.createObjectURL(blob)
+      a.download = kind === "nodes" ? "locations.csv" : "camera_locations.csv"
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+}
 
 const BACKFILL_KEYS = ["backfill", "backfill-jobs", "timeline"]
 

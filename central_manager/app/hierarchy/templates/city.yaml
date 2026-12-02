@@ -1,0 +1,12 @@
+name: City (State > City > Zone > Site)
+description: City surveillance over several states and zones.
+levels:
+  - key: state
+    name: State
+  - key: city
+    name: City
+  - key: zone
+    name: Zone
+  - key: site
+    name: Site
+    has_geo: true

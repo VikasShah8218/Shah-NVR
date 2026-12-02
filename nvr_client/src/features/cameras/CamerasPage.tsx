@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/auth/useAuth"
 import { Camera as CameraIcon, History, MonitorPlay, MoreHorizontal, Pencil, Plus, Radar, Search, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
-import { type CameraQuery, useDeleteCamera, usePagedCameras, useUpdateCamera } from "@/api/queries"
+import { type CameraQuery, useDeleteCamera, useHierarchySchema, usePagedCameras, useUpdateCamera } from "@/api/queries"
 import type { Camera } from "@/api/types"
 import { ConfirmDialog, EmptyState, ErrorState, Loading, PageHeader } from "@/components/common"
 import { Pager } from "@/components/Pager"
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { GroupPicker } from "@/components/GroupPicker"
+import { LocationPicker } from "@/components/LocationPicker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -34,6 +35,7 @@ const FILTERS: Record<string, { label: string; query: Partial<CameraQuery> }> = 
   not_recording: { label: "Not recording", query: { enabled: true, status: "NOT_RECORDING" } },
   connecting: { label: "Connecting", query: { enabled: true, status: "CONNECTING" } },
   ungrouped: { label: "Ungrouped", query: { ungrouped: true } },
+  unplaced: { label: "No location", query: { unplaced: true } },
 }
 
 export function CamerasPage() {
@@ -44,10 +46,16 @@ export function CamerasPage() {
   const [groupId, setGroupId] = useState<number | null>(null)
   const [editing, setEditing] = useState<Camera | "new" | null>(null)
   const groupScope = groupId != null && filter !== "ungrouped" ? { groupId, recursive: true } : {}
-  const cameras = usePagedCameras({ q: paged.query, ...FILTERS[filter].query, ...groupScope, limit: paged.limit, offset: paged.offset })
+  // location filter: the location and everything below it (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md)
+  const hasLocations = (useHierarchySchema().data?.levels.length ?? 0) > 0
+  const [locationId, setLocationId] = useState<number | null>(null)
+  const locationScope = locationId != null && filter !== "unplaced" ? { locationNodeId: locationId } : {}
+  const cameras = usePagedCameras({
+    q: paged.query, ...FILTERS[filter].query, ...groupScope, ...locationScope, limit: paged.limit, offset: paged.offset,
+  })
   useClampPage(paged, cameras.data?.total)
   const list = cameras.data?.items ?? []
-  const filtered = paged.query !== "" || filter !== "all" || groupId != null
+  const filtered = paged.query !== "" || filter !== "all" || groupId != null || locationId != null
 
   return (
     <div>
@@ -63,11 +71,16 @@ export function CamerasPage() {
             <Select value={filter} onValueChange={(v) => { setFilter(v); paged.setPage(1) }}>
               <SelectTrigger className="w-full sm:w-40" aria-label="Filter cameras"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {Object.entries(FILTERS).map(([k, f]) => <SelectItem key={k} value={k}>{f.label}</SelectItem>)}
+                {Object.entries(FILTERS).filter(([k]) => k !== "unplaced" || hasLocations)
+                  .map(([k, f]) => <SelectItem key={k} value={k}>{f.label}</SelectItem>)}
               </SelectContent>
             </Select>
             <GroupPicker className="w-full sm:w-48" value={filter === "ungrouped" ? null : groupId} noneLabel="Any group"
               onChange={(id) => { setGroupId(id); if (id != null && filter === "ungrouped") setFilter("all"); paged.setPage(1) }} />
+            {hasLocations && (
+              <LocationPicker className="w-full sm:w-48" value={filter === "unplaced" ? null : locationId} noneLabel="Any location"
+                onChange={(id) => { setLocationId(id); if (id != null && filter === "unplaced") setFilter("all"); paged.setPage(1) }} />
+            )}
             {manage && (
               <>
                 <Button variant="outline" asChild>
@@ -105,6 +118,7 @@ export function CamerasPage() {
                 <TableHead className="w-12 pl-4">#</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Group</TableHead>
+                {hasLocations && <TableHead>Location</TableHead>}
                 <TableHead>Streams</TableHead>
                 <TableHead>Media node</TableHead>
                 <TableHead>Retention</TableHead>
@@ -115,7 +129,7 @@ export function CamerasPage() {
             </TableHeader>
             <TableBody>
               {list.map((c) => (
-                <CameraRow key={c.id} camera={c} onEdit={() => setEditing(c)} />
+                <CameraRow key={c.id} camera={c} showLocation={hasLocations} onEdit={() => setEditing(c)} />
               ))}
             </TableBody>
           </Table>
@@ -159,13 +173,14 @@ function MobileCameraCard({ camera: c, onEdit }: { camera: Camera; onEdit: () =>
       <div><div className="text-muted-foreground">Media node</div><div className="truncate">{c.assignment?.node_name ?? "Unassigned"}</div></div>
       <div><div className="text-muted-foreground">Retention</div><div>{retentionLabel(c.retention_days)}</div></div>
       {c.group_path && <div className="col-span-2 truncate"><span className="text-muted-foreground">Group: </span>{c.group_path}</div>}
+      {c.location?.path_label && <div className="col-span-2 truncate"><span className="text-muted-foreground">Location: </span>{c.location.path_label}</div>}
       <div className="col-span-2"><span className="text-muted-foreground">Last recording: </span>{lastSegment ? timeAgo(lastSegment) : "—"}</div>
     </div>
     <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={`Delete ${c.name}?`} description="Only cameras without recordings can be deleted. Disable cameras with recordings to preserve their history." confirmLabel="Delete camera" destructive onConfirm={() => del.mutate(c.id)} />
   </Card>
 }
 
-function CameraRow({ camera: c, onEdit }: { camera: Camera; onEdit: () => void }) {
+function CameraRow({ camera: c, onEdit, showLocation }: { camera: Camera; onEdit: () => void; showLocation?: boolean }) {
   const manage = useAuth().can(Perm.CAMERAS_MANAGE)
   const navigate = useNavigate()
   const update = useUpdateCamera()
@@ -193,6 +208,18 @@ function CameraRow({ camera: c, onEdit }: { camera: Camera; onEdit: () => void }
           <span className="text-xs text-muted-foreground">—</span>
         )}
       </TableCell>
+      {showLocation && (
+        <TableCell onClick={(e) => e.stopPropagation()}>
+          {c.location?.node_id != null ? (
+            <Link to={`/locations?loc=${c.location.node_id}`} className="block max-w-48 truncate text-xs hover:text-primary"
+              title={c.location.path_label ?? undefined}>
+              {c.location.path_label}
+            </Link>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          )}
+        </TableCell>
+      )}
       <TableCell>
         <div className="flex flex-wrap gap-1.5">
           {c.streams.map((s) => (
