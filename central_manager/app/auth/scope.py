@@ -25,6 +25,8 @@ async def _load(p: Principal) -> dict:
     cache["loaded"] = True
     cache["all"] = p.is_admin
     cache["group_paths"], cache["camera_ids"] = [], []
+    if p.api_client is not None:
+        return await _load_api_client(p.api_client, cache)
     if p.is_admin:
         return cache
     who = Q(subject_type="user", subject=p.user_id)
@@ -36,6 +38,27 @@ async def _load(p: Principal) -> dict:
         return cache
     cache["group_paths"] = sorted({g.group.path for g in grants if g.group is not None})
     cache["camera_ids"] = sorted({g.camera_id for g in grants if g.camera_id is not None})
+    return cache
+
+
+async def _load_api_client(client, cache: dict) -> dict:
+    """External API client (40_EXTERNAL_STREAM_API_PLAN.md D-E1): all cameras, or groups (+ sub-groups),
+    locations (+ everything below) and single cameras."""
+    from app.extapi.models import ApiClientScope
+    from app.hierarchy.models import CameraNodeIndex
+
+    cache["all"] = bool(client.all_cameras)
+    if cache["all"]:
+        return cache
+    rows = await ApiClientScope.filter(client_id=client.id).values_list("kind", "ref_id")
+    groups = [r for k, r in rows if k == "group"]
+    locations = [r for k, r in rows if k == "location"]
+    cameras = {r for k, r in rows if k == "camera"}
+    if groups:
+        cache["group_paths"] = sorted(set(await CameraGroup.filter(id__in=groups).values_list("path", flat=True)))
+    if locations:
+        cameras.update(await CameraNodeIndex.filter(node_id__in=locations).values_list("camera_id", flat=True))
+    cache["camera_ids"] = sorted(cameras)
     return cache
 
 

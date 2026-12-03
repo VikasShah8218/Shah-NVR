@@ -102,6 +102,16 @@ class Settings(BaseSettings):
     # Disk protection: above MAX, delete oldest recordings until below TARGET.
     STORAGE_CHECK_INTERVAL_SECONDS: float = 10
     ADDRESS_CHECK_INTERVAL_SECONDS: float = 120  # re-detect the LAN IP (PUBLIC_HOST=auto)  # health / space of every storage volume
+
+    # Signed media links (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md §6). Off = everything plays without
+    # a token, as before. On = MediaMTX asks this agent about every new viewer (RTSP / HLS / WebRTC) and recorded
+    # media / export files need a valid token; viewers on this PC (127.0.0.1) are always allowed.
+    MEDIA_AUTH: bool = False
+    MEDIA_TOKEN_SECRET: str = ""  # the same as central's (never commit it)
+    MEDIA_TOKEN_SECRET_OLD: str = ""
+    # Recorded HLS keeps playing past the link's expiry while the player keeps fetching (D-E9, §6.5)
+    HLS_STICKY_IDLE_SECONDS: int = 30
+    HLS_STICKY_MAX_HOURS: float = 0  # 0 = no limit
     DISK_MAX_USED_PERCENT: float = 95.0
     DISK_TARGET_USED_PERCENT: float = 92.0
     DISK_MIN_KEEP_HOURS: float = 1.0  # never auto-delete recordings younger than this

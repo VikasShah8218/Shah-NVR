@@ -67,9 +67,14 @@ class ExportJob(Model):
     finished_at = fields.DatetimeField(null=True)
     expires_at = fields.DatetimeField(null=True)
     updated_at = fields.DatetimeField(auto_now=True)
+    # Clips asked for through the external API (40_EXTERNAL_STREAM_API_PLAN.md §4.7): the client, and its own
+    # reference (e.g. Preksha's alert id) that makes the request idempotent.
+    api_client = fields.ForeignKeyField("models.ApiClient", related_name="clips", null=True, on_delete=fields.SET_NULL)
+    external_ref = fields.CharField(max_length=128, null=True)
 
     class Meta:
         table = "export_jobs"
+        unique_together = (("api_client_id", "external_ref"),)
         indexes = (("camera_id", "created_at"), ("node_id", "state", "created_at"))
         ordering = ["-created_at"]
 

@@ -40,6 +40,12 @@ import type {
   ClusterHealth,
   AccessGrants,
   AccessGrantsIn,
+  ApiClient,
+  ApiClientIn,
+  ApiClientKey,
+  ApiClientUpdate,
+  ApiClientUsageRow,
+  DuplicateName,
   AccessSubjects,
   AccessSummary,
   AuditEvent,
@@ -308,6 +314,25 @@ export function useCamerasById(cameraIds: number[]) {
       queryFn: () => unwrap<Camera>(api.GET("/api/v1/cameras/{camera_id}", { params: { path: { camera_id: cameraId } } })),
     })),
   })
+}
+
+/**
+ * Signed media token for node URLs the app builds itself (timeline thumbnails, MP4 downloads). null while the
+ * server's MEDIA_AUTH is off, so URLs stay as before. Refreshed well before its 2 h lifetime ends.
+ */
+export function useMediaToken(cameraIds: number[] | "*" | null): string | null {
+  const { url, api } = useCentral()
+  const key = cameraIds === "*" ? "*" : (cameraIds ?? []).slice().sort((a, b) => a - b).join(",")
+  const q = useQuery({
+    queryKey: [url, "media-token", key],
+    enabled: !!key,
+    queryFn: () => unwrap<{ token: string | null; expires_at: string | null }>(
+      api.GET("/api/v1/media/token", { params: { query: { camera_ids: key } } })),
+    staleTime: 60 * 60_000,
+    refetchInterval: 60 * 60_000,
+    retry: 1,
+  })
+  return q.data?.token ?? null
 }
 
 export function useLive(cameraId: number | null) {
@@ -1198,3 +1223,74 @@ export const useApplyCameraEvents = () =>
     (api, body: CameraEventsApply) => unwrap<{ updated: number }>(api.POST("/api/v1/onvif/events/apply", { body })),
     { invalidate: ["cameras"], success: (r, v) => `Camera events ${v.enabled ? "on" : "off"} for ${r.updated} camera${r.updated === 1 ? "" : "s"}` },
   )
+
+// ---------------------------------------------------------------- external API clients (40_EXTERNAL_STREAM_API_PLAN.md)
+
+export function useApiClients() {
+  const { url, api } = useCentral()
+  return useQuery({ queryKey: [url, "api-clients"], queryFn: () => unwrap<ApiClient[]>(api.GET("/api/v1/api-clients")) })
+}
+
+export function useApiClientUsage(clientId: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "api-clients", clientId, "usage"],
+    enabled: clientId != null,
+    queryFn: () => unwrap<ApiClientUsageRow[]>(api.GET("/api/v1/api-clients/{client_id}/usage", {
+      params: { path: { client_id: clientId! }, query: { limit: 200 } },
+    })),
+    refetchInterval: 15_000,
+  })
+}
+
+export const useCreateApiClient = () =>
+  useCentralMutation((api, body: ApiClientIn) => unwrap<ApiClientKey>(api.POST("/api/v1/api-clients", { body })), {
+    invalidate: ["api-clients"], success: (r) => `API client "${r.client.name}" created`,
+  })
+
+export const useUpdateApiClient = () =>
+  useCentralMutation((api, { id, body }: { id: number; body: ApiClientUpdate }) =>
+    unwrap<ApiClient>(api.PATCH("/api/v1/api-clients/{client_id}", { params: { path: { client_id: id } }, body })), {
+    invalidate: ["api-clients"], success: (c) => `Saved "${c.name}"`,
+  })
+
+export const useRotateApiKey = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<ApiClientKey>(api.POST("/api/v1/api-clients/{client_id}/rotate", { params: { path: { client_id: id } } })), {
+    invalidate: ["api-clients"], success: "New key made: the old key no longer works",
+  })
+
+export const useRevokeApiLinks = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<ApiClient>(api.POST("/api/v1/api-clients/{client_id}/revoke-links", { params: { path: { client_id: id } } })), {
+    invalidate: ["api-clients"], success: "Issued links revoked: new viewers are refused within seconds",
+  })
+
+export const useDeleteApiClient = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<null>(api.DELETE("/api/v1/api-clients/{client_id}", { params: { path: { client_id: id } } }) as never), {
+    invalidate: ["api-clients"], success: "API client deleted",
+  })
+
+export function useDuplicateCameraNames(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "cameras", "duplicate-names"],
+    enabled,
+    queryFn: () => unwrap<DuplicateName[]>(api.GET("/api/v1/camera-names/duplicates")),
+    staleTime: 30_000,
+  })
+}
+
+export function useCameraNameCheck(name: string, excludeId?: number) {
+  const { url, api } = useCentral()
+  const trimmed = name.trim()
+  return useQuery({
+    queryKey: [url, "cameras", "name-check", trimmed.toLowerCase(), excludeId ?? null],
+    enabled: trimmed.length > 0,
+    queryFn: () => unwrap<number[]>(api.GET("/api/v1/camera-names/check", {
+      params: { query: { name: trimmed, ...(excludeId != null ? { exclude_id: excludeId } : {}) } },
+    })),
+    staleTime: 10_000,
+  })
+}

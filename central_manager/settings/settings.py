@@ -91,6 +91,24 @@ class Settings(BaseSettings):
     AUTH_MAX_STALENESS_SECONDS: int = 0  # 0 = keep serving through an outage (token lifetime is the limit)
     AUDIT_RETENTION_DAYS: int = 365
 
+    # ---------------- External stream API + signed media links (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md)
+    # MEDIA_AUTH on: our own users' live / recorded / export links are signed too, and the media nodes (their own
+    # MEDIA_AUTH=on) refuse unsigned ones. Outside API clients always get signed links.
+    MEDIA_AUTH: bool = False
+    # Shared with every media node's .env (never commit it). Empty = a random one per run (fine while MEDIA_AUTH
+    # is off; recorded links then stop working after a central restart). At least 32 characters when on.
+    MEDIA_TOKEN_SECRET: str = ""
+    MEDIA_TOKEN_SECRET_OLD: str = ""  # accepted while the secret is being changed
+    MEDIA_TOKEN_TTL_SECONDS: int = 7200  # our own users' links
+    EXT_LINK_TTL_DEFAULT: int = 7200
+    EXT_VOD_TTL_MAX: int = 43200  # recorded links: range length + 1 h, capped here
+    EXT_RATE_PER_SEC: float = 20.0
+    EXT_RATE_BURST: int = 60
+    EXT_CLIP_MAX_SECONDS: int = 1800
+    # Central's address in the recorded-video links it returns (e.g. "http://192.168.1.3:8000"). Empty = the address
+    # the outside server used to call the API (right unless central sits behind a proxy / NAT).
+    EXT_PUBLIC_URL: str = ""
+
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]

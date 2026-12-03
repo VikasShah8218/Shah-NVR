@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { exportDownloadUrl, mediaFileUrl, playbackAudioUrl, playbackUrl } from "@/api/client"
-import { useBookmarks, useCamera, useCameraOptions, useCamerasById, useCancelExport, useEvents, useExports, useNodes, useTimeline, useTimelines } from "@/api/queries"
+import { useBookmarks, useCamera, useCameraOptions, useCamerasById, useCancelExport, useEvents, useExports, useMediaToken, useNodes, useTimeline, useTimelines } from "@/api/queries"
 import type { Bookmark, NvrEvent, Segment } from "@/api/types"
 import { CameraPicker } from "@/components/CameraPicker"
 import { EmptyState, ErrorState, PageHeader } from "@/components/common"
@@ -107,6 +107,8 @@ export function PlaybackPage() {
   const exports = useExports(cameraId, { limit: EXPORTS_PER_PAGE, offset: (exportPage - 1) * EXPORTS_PER_PAGE })
   const cancelExport = useCancelExport()
   const segments: Segment[] = useMemo(() => timeline.data?.segments ?? [], [timeline.data])
+  // MEDIA_AUTH on: thumbnails and MP4 downloads come straight from the node and need a signed token (null when off)
+  const mediaToken = useMediaToken(cameraId != null ? [cameraId] : null)
   // This camera's bookmarks for the day (incl. camera-wide ones) -> timeline markers.
   const dayBookmarks = useBookmarks(
     { cameraId, profile, start: new Date(dayStart), end: new Date(dayEnd), limit: 1000 },
@@ -133,8 +135,8 @@ export function PlaybackPage() {
   const thumbAt = useCallback((t: number) => {
     const target = thumbTarget(segments, t)
     const apiUrl = target && nodeUrl.get(target.nodeId)
-    return target && apiUrl ? { url: thumbnailUrl(apiUrl, target.segmentId, target.atMs), at: target.slotStart } : null
-  }, [segments, nodeUrl])
+    return target && apiUrl ? { url: thumbnailUrl(apiUrl, target.segmentId, target.atMs, 240, mediaToken), at: target.slotStart } : null
+  }, [segments, nodeUrl, mediaToken])
 
   const viewEnd = viewStart + zoom
   // The browser plays the video track alone (audio: audioSrc); the VLC link keeps every track.
@@ -491,7 +493,7 @@ export function PlaybackPage() {
                       <span>{formatDuration(s.duration_ms)}</span><span>{formatBytes(s.size_bytes)}</span><span>{s.audio_codec ? s.audio_codec.toUpperCase() : "No audio"}</span><span>node {s.node_id}</span>
                     </div>
                   </div>
-                  {apiUrl && <a href={mediaFileUrl(apiUrl, s.id)} download title="Download MP4" aria-label="Download recording" onClick={(e) => e.stopPropagation()} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent"><Download className="size-4" /></a>}
+                  {apiUrl && <a href={mediaFileUrl(apiUrl, s.id, mediaToken)} download title="Download MP4" aria-label="Download recording" onClick={(e) => e.stopPropagation()} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent"><Download className="size-4" /></a>}
                 </button>
               })}
             </div>
@@ -522,7 +524,7 @@ export function PlaybackPage() {
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         {apiUrl && (
                           <Button variant="ghost" size="icon" className="size-8" asChild>
-                            <a href={mediaFileUrl(apiUrl, s.id)} download title="Download MP4">
+                            <a href={mediaFileUrl(apiUrl, s.id, mediaToken)} download title="Download MP4">
                               <Download className="size-4" />
                             </a>
                           </Button>

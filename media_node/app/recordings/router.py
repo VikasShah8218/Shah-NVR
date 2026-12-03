@@ -15,9 +15,10 @@ import logging
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
+from app.mediaauth import service as mediaauth
 from app.recordings.models import LocalSegment
 from app.recordings.schemas import LocalSegmentOut, LocalSegmentPage
 from app.recordings.services import file_exists, read_slice
@@ -33,7 +34,8 @@ from app.recordings.utils import (
 from app.storage.services import storage
 from settings.settings import settings
 
-router = APIRouter(prefix="/api/v1", tags=["Recorded media"])
+# MEDIA_AUTH on: every media request needs ?t= (checked in _segment once the camera is known; 40_EXTERNAL_STREAM_API_PLAN §6.2)
+router = APIRouter(prefix="/api/v1", tags=["Recorded media"], dependencies=[Depends(mediaauth.capture_request)])
 logger = logging.getLogger("node.recordings")
 _audio_jobs = asyncio.Semaphore(4)
 
@@ -45,6 +47,7 @@ async def _segment(segment_id: UUID) -> tuple[LocalSegment, Path]:
     seg = await LocalSegment.get_or_none(id=segment_id)
     if seg is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Recording not found on this node")
+    mediaauth.require("rec", seg.camera_id, sticky=True)
     volume = storage.get(seg.volume_id)
     if volume is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The storage holding this recording was removed")

@@ -105,6 +105,8 @@ class HeartbeatIn(BaseModel):
     onvif: list[OnvifHealthIn] = []  # fresh ONVIF checks of this node's cameras
     onvif_events: list[OnvifEventsStatusIn] = []  # camera event subscriptions that changed state
     onvif_server: dict[str, Any] | None = None
+    # signed media links (40_EXTERNAL_STREAM_API_PLAN.md §6.3): {"enabled": bool, "secret_fp": "ab12cd34"}
+    media_auth: dict[str, Any] | None = None
     extra: dict[str, Any] | None = None
 
 
@@ -128,6 +130,9 @@ class HeartbeatOut(BaseModel):
     volumes: list[VolumeConfig] = []
     onvif_server: dict[str, Any] = {}
     webrtc_additional_hosts: list[str] = []
+    # {"secret_fp": central's fingerprint, "revoked": {"a:<client id>": not-before epoch}}: links of those clients
+    # issued before that moment are refused (disabled / deleted clients: every link)
+    media_auth: dict[str, Any] = {}
 
 
 class StreamAssignment(BaseModel):
@@ -250,6 +255,8 @@ class NodeOut(BaseModel):
     last_heartbeat_at: datetime | None
     metrics: dict[str, Any] | None
     assigned_cameras: int = 0
+    # signed media links as the node reports them: {"enabled", "secret_ok"}; None = node too old to say
+    media_auth: dict[str, Any] | None = None
 
 
 class NodeUpdate(BaseModel):

@@ -338,6 +338,12 @@ class CentralApi:
             "GET", f"/api/v1/cameras/{camera_id}/live", params={"access": access},
         ))
 
+    def media_token(self, camera_ids: list[int] | str) -> str | None:
+        """Signed token for node URLs the app builds itself (thumbnails, chunk downloads); None while the server's
+        MEDIA_AUTH is off (40_EXTERNAL_STREAM_API_PLAN.md §7)."""
+        ids = camera_ids if isinstance(camera_ids, str) else ",".join(str(i) for i in sorted(set(camera_ids)))
+        return self._request("GET", "/api/v1/media/token", params={"camera_ids": ids}).get("token")
+
     def timeline(self, camera_id: int, profile: str, start: datetime, end: datetime) -> Timeline:
         params = {"profile": profile, "start": start.isoformat(), "end": end.isoformat()}
         return Timeline.model_validate(self._request("GET", f"/api/v1/cameras/{camera_id}/recordings", params=params))

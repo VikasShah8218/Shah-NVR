@@ -74,6 +74,13 @@ async def guard(request: Request) -> None:
     if rule.internal:  # node -> central (its own key: plan §7.6)
         set_current(local_admin())
         return
+    if rule.external:  # outside application (40_EXTERNAL_STREAM_API_PLAN.md): its API key, whatever AUTH_ENABLED says
+        from app.extapi.services import authenticate_api_client
+
+        principal = await authenticate_api_client(request)
+        set_current(principal)
+        request.state.principal = principal
+        return
     if rule.public:
         principal = local_admin() if not settings.AUTH_ENABLED else ANONYMOUS
         set_current(principal)

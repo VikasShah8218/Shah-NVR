@@ -1,6 +1,6 @@
 import { Info, Plus, Trash2 } from "lucide-react"
-import { useState } from "react"
-import { useCreateCamera, useHierarchySchema, useSetPlacement, useSyncStreams, useUpdateCamera } from "@/api/queries"
+import { useDeferredValue, useState } from "react"
+import { useCameraNameCheck, useCreateCamera, useHierarchySchema, useSetPlacement, useSyncStreams, useUpdateCamera } from "@/api/queries"
 import type { Camera, RecordingMode, StreamIn } from "@/api/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -213,6 +213,7 @@ export function CameraFormSheet({
           <div className="grid gap-1.5">
             <Label htmlFor="name">Name</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Gate camera" />
+            <DuplicateNameHint name={name} cameraId={camera?.id} />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="desc">Description</Label>
@@ -393,5 +394,19 @@ export function CameraFormSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Names are how outside applications find cameras (external API): warn when another camera already uses this one. */
+function DuplicateNameHint({ name, cameraId }: { name: string; cameraId?: number }) {
+  const deferred = useDeferredValue(name)
+  const check = useCameraNameCheck(deferred, cameraId)
+  const ids = check.data ?? []
+  if (!name.trim() || ids.length === 0) return null
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-warning" data-testid="duplicate-name-hint">
+      <Info className="mt-0.5 size-3.5 shrink-0" />
+      <span>Camera{ids.length === 1 ? "" : "s"} {ids.map((id) => `#${id}`).join(", ")} already use{ids.length === 1 ? "s" : ""} this name. Outside applications that ask by name will get an "ambiguous" answer.</span>
+    </p>
   )
 }

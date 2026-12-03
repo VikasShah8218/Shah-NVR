@@ -6,12 +6,24 @@ Desktop protocols: "auto" = RTSP (lowest delay), falling back to LL-HLS when RTS
 
 from __future__ import annotations
 
+from app.core import media_links
+
 EMPTY = {"source": "", "fallback": "", "protocol": "", "rtsp": "", "error": ""}
 
 
 def streams_by_profile(live: dict) -> dict[str, dict]:
-    """Index live streams without dropping capability metadata (notably audio)."""
-    return {s["profile"]: dict(s) for s in live.get("streams", [])}
+    """Index live streams without dropping capability metadata (notably audio).
+
+    Signed URLs (server MEDIA_AUTH on) are kept token-less here, so a token refresh does not restart a tile; the
+    player adds the newest token on every load (app/core/media_links.py)."""
+    out = {}
+    for s in live.get("streams", []):
+        row = dict(s)
+        for key in ("rtsp", "hls", "webrtc", "whep"):
+            if row.get(key):
+                row[key] = media_links.remember(row[key])
+        out[s["profile"]] = row
+    return out
 
 
 def pick_sources(streams: dict[str, dict] | None, profile: str, protocol: str, error: str = "") -> dict:

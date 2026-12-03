@@ -26,6 +26,8 @@ class Principal:
     role_keys: tuple[str, ...] = ()
     # per-request cache of the camera scope (app/auth/scope.py)
     scope_cache: dict = field(default_factory=dict, repr=False, compare=False)
+    # an outside application of the external API (app/extapi): its ApiClient row; no permissions, own camera scope
+    api_client: object | None = field(default=None, repr=False, compare=False)
 
     def has(self, perm: int) -> bool:
         return self.is_admin or int(perm) in self.perms

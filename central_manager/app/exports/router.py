@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
 from app.auth import scope
+from app.auth.principal import current
+from app.extapi import media
 from app.cameras.models import Camera, CameraStream
 from app.exports.schemas import ClaimIn, ClaimedExportOut, CompleteIn, ExportCreate, ExportOut, FailIn, ProgressIn, ProgressOut
 from app.nodes.models import MediaNode, NodeState
@@ -35,6 +37,12 @@ async def create_export(body: ExportCreate):
     camera = await Camera.get_or_none(id=body.camera_id)
     if camera is None:
         raise HTTPException(404, "Camera not found")
+    return _out(await queue_export(camera, body))
+
+
+async def queue_export(camera: Camera, body: ExportCreate, **extra) -> ExportJob:
+    """Check the request and queue the job on the node holding most of the recording (also used by the external
+    API's clips, which pass api_client_id / external_ref in `extra`)."""
     if body.end_time <= body.start_time:
         raise HTTPException(422, "Export end must be after start")
     if body.end_time - body.start_time > timedelta(hours=settings.EXPORT_MAX_HOURS):
@@ -68,8 +76,8 @@ async def create_export(body: ExportCreate):
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in camera.name)[:80]
     job = await ExportJob.create(id=uuid4(), camera_id=camera.id, node_id=node_id, profile=body.profile,
         start_time=body.start_time, end_time=body.end_time, mode=body.mode, options=options,
-        gap_seconds=gap_seconds, output_name=f"{safe_name}_{body.profile}_{stamp}.mp4")
-    return _out(job)
+        gap_seconds=gap_seconds, output_name=f"{safe_name}_{body.profile}_{stamp}.mp4", **extra)
+    return job
 
 
 @router.get("", response_model=Page[ExportOut], summary="Export jobs, newest first (paged)")
@@ -111,7 +119,9 @@ async def download_export(job_id: UUID, access: str = Query("lan", pattern="^(la
         raise HTTPException(404, "Export not found")
     if job.state != ExportState.READY or job.node is None:
         raise HTTPException(409, "Export is not ready for download")
-    return RedirectResponse(f"{job.node.api_url_for(access).rstrip('/')}/api/v1/exports/{job.id}/file")
+    token = media.internal_token(current(), "clip", job.camera_id, x=str(job.id))
+    return RedirectResponse(media.with_token(f"{job.node.api_url_for(access).rstrip('/')}/api/v1/exports/{job.id}/file",
+                                             token))
 
 
 @internal_router.post("/claim", response_model=ClaimedExportOut | None)

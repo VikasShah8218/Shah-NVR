@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -19,11 +20,14 @@ from app.cameras.schemas import (
 from app.cameras.services import create_camera_with_streams
 from app.cameras.utils import camera_options_out, camera_to_out, cameras_to_out
 from app.auth import scope as access
+from app.auth.principal import current
+from app.extapi import media
 from app.groups.services import camera_scope, check_group_id
 from app.hierarchy.services import location_scope
 from app.recordings.models import RecordingSegment
 from app.schedules.services import check_camera_recording
 from settings.settings import settings
+from utilities.common import utcnow
 from utilities.pagination import MAX_LIMIT, Page, PageParams, paginate
 
 router = APIRouter(prefix="/api/v1/cameras", tags=["Cameras"])
@@ -244,24 +248,30 @@ async def get_live(
         if not streams:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Stream profile not found")
 
+    principal = current()
+    expires_at = None
+    out_streams = []
+    for s in streams:
+        token = media.internal_token(principal, "live", camera.id, s.profile)
+        if token:
+            expires_at = utcnow() + timedelta(seconds=settings.MEDIA_TOKEN_TTL_SECONDS)
+        urls = media.live_urls(node, s, access, token)
+        out_streams.append(LiveStreamUrls(
+            profile=s.profile,
+            rtsp=urls["rtsp"],
+            hls=urls["hls"],
+            webrtc=urls["webrtc"],
+            whep=urls["whep"],
+            audio_state=s.audio_state,
+            audio_codec=s.audio_codec,
+            audio_sample_rate=s.audio_sample_rate,
+            audio_channels=s.audio_channels,
+        ))
     return LiveOut(
         camera_id=camera.id,
         node_id=node.id,
         node_name=node.name,
         generation=assignment.generation,
-        streams=[
-            LiveStreamUrls(
-                profile=s.profile,
-                rtsp=f"rtsp://{node.media_host_for(access)}:{node.rtsp_port_for(access)}/{s.path_name()}",
-                hls=(f"{node.media_scheme_for(access)}://{node.media_host_for(access)}:"
-                     f"{node.hls_port_for(access)}/{s.path_name()}/index.m3u8"),
-                webrtc=(f"{node.media_scheme_for(access)}://{node.media_host_for(access)}:"
-                        f"{node.webrtc_port_for(access)}/{s.path_name()}"),
-                audio_state=s.audio_state,
-                audio_codec=s.audio_codec,
-                audio_sample_rate=s.audio_sample_rate,
-                audio_channels=s.audio_channels,
-            )
-            for s in streams
-        ],
+        expires_at=expires_at,
+        streams=out_streams,
     )
