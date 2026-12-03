@@ -26,6 +26,8 @@ Item {
     // last frame kept) and resume quietly on return, so page switches are instant both ways.
     property bool away: false
     readonly property bool searching: sidebarSearch.text.trim() !== ""
+    // the sidebar tab shown: "locations" only while a location hierarchy exists
+    readonly property string sideTab: Prefs.liveSidebarTab === "locations" && !Locations.hasLevels ? "all" : Prefs.liveSidebarTab
 
     // Tiles [0, releasedTiles) have destroyed their players (keep-alive expired), one per tick so the
     // UI-thread cost (~100 ms each) never shows up as one long freeze.
@@ -39,6 +41,7 @@ Item {
 
     onAwayChanged: {
         LiveGroups.setActive(!away)
+        LiveLocations.setActive(!away)
         if (away) {
             expandDialog.close()
             Live.muteAll()
@@ -76,8 +79,8 @@ Item {
         expandDialog.open()
     }
 
-    Component.onCompleted: { LiveGroups.setActive(true); for (const id of Live.onView) Live.ensureUrls(id) }
-    Component.onDestruction: { LiveGroups.setActive(false); Live.muteAll(); Ptz.close(); PtzWs.close(); if (appWindow) appWindow.immersive = false }
+    Component.onCompleted: { LiveGroups.setActive(true); LiveLocations.setActive(true); for (const id of Live.onView) Live.ensureUrls(id) }
+    Component.onDestruction: { LiveGroups.setActive(false); LiveLocations.setActive(false); Live.muteAll(); Ptz.close(); PtzWs.close(); if (appWindow) appWindow.immersive = false }
     Connections {
         target: Qt.application
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) Live.muteAll() }
@@ -116,14 +119,16 @@ Item {
                     visible: !root.searching
                     Layout.leftMargin: 12
                     Layout.bottomMargin: 8
-                    options: [{ value: "groups", label: "Groups" }, { value: "all", label: "All cameras" }]
-                    value: Prefs.liveSidebarTab
+                    options: Locations.hasLevels
+                             ? [{ value: "groups", label: "Groups" }, { value: "locations", label: "Locations" }, { value: "all", label: "All" }]
+                             : [{ value: "groups", label: "Groups" }, { value: "all", label: "All cameras" }]
+                    value: root.sideTab
                     onPicked: v => Prefs.liveSidebarTab = v
                 }
 
                 GroupTree {
                     objectName: "liveGroupTree"
-                    visible: !root.searching && Prefs.liveSidebarTab === "groups"
+                    visible: !root.searching && root.sideTab === "groups"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.leftMargin: 8
@@ -140,6 +145,25 @@ Item {
                     onPlayGroup: row => Live.playGroup(row.id, row.name)
                     canManage: Auth.allowed["22"] === true  // GROUPS_MANAGE
                     onManageGroup: row => Router.go("groups", row.id)
+                }
+
+                LocationTree {
+                    objectName: "liveLocationTree"
+                    visible: !root.searching && root.sideTab === "locations"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    Layout.bottomMargin: 12
+                    store: LiveLocations
+                    showActions: true
+                    dragItems: true
+                    dragGhost: ghost
+                    dragRoot: root
+                    onView: Live.onView
+                    emptyText: "No locations yet. Set them up on the Locations page."
+                    onCameraClicked: row => Live.place(row.id)
+                    onPlayLocation: row => Live.playLocation(row.id, row.name)
                 }
 
                 // search: matching groups (click = show in the tree, ▶ = play) above the matching cameras
@@ -205,14 +229,14 @@ Item {
                 }
 
                 LoadingState {
-                    visible: (root.searching || Prefs.liveSidebarTab === "all")
+                    visible: (root.searching || root.sideTab === "all")
                              && LiveCameras.loading && LiveCameras.listModel.count === 0 && LiveCameras.error === ""
                 }
-                ErrorState { visible: root.searching || Prefs.liveSidebarTab === "all"; text: LiveCameras.error; Layout.margins: 8 }
+                ErrorState { visible: root.searching || root.sideTab === "all"; text: LiveCameras.error; Layout.margins: 8 }
 
                 ListView {
                     id: cameraList
-                    visible: root.searching || Prefs.liveSidebarTab === "all"
+                    visible: root.searching || root.sideTab === "all"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     leftMargin: 8
@@ -350,11 +374,11 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             x: 8
                             spacing: 4
-                            Icon { name: "folder"; size: 14; color: Theme.alpha(Theme.primary, 0.85) }
+                            Icon { name: Live.scopeKind === "location" ? "map-pin" : "folder"; size: 14; color: Theme.alpha(Theme.primary, 0.85) }
                             AppText { text: Live.scopeName; Layout.maximumWidth: 160 }
                             AppButton {
                                 variant: "ghost"; size: "icon"; iconName: "x"; implicitHeight: 24
-                                tip: "Stop playing this group"
+                                tip: Live.scopeKind === "location" ? "Stop playing this location" : "Stop playing this group"
                                 onClicked: Live.clearScope()
                             }
                         }

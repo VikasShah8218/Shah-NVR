@@ -199,10 +199,11 @@ Rectangle {
     DropArea {
         id: dropArea
         anchors.fill: parent
-        keys: ["camera", "group"]
-        // a camera goes into this tile; a group fills the grid with its cameras (Play group)
+        keys: ["camera", "group", "location"]
+        // a camera goes into this tile; a group / location fills the grid with its cameras (Play group / location)
         onDropped: drop => drop.source.kind === "group" ? Live.playGroup(drop.source.groupId, drop.source.label)
-                                                       : Live.place(drop.source.cameraId, tile.index)
+                         : drop.source.kind === "location" ? Live.playLocation(drop.source.locationId, drop.source.label)
+                         : Live.place(drop.source.cameraId, tile.index)
     }
 
     AppMenu {

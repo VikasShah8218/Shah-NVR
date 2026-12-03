@@ -11,12 +11,17 @@ PageScroll {
     id: root
 
     readonly property bool filtered: Cameras.query !== "" || Cameras.filter !== "all" || Cameras.groupFilter > 0
+                                     || Cameras.locationFilter > 0
     property string groupFilterLabel: ""
+    property string locationFilterLabel: ""
+    readonly property bool showLocation: Locations.hasLevels  // location hierarchy column + filter
     readonly property var columns: [
-        { title: "#", width: 40 }, { title: "Name", width: 0 }, { title: "Group", width: 150 }, { title: "Streams", width: 280 },
+        { title: "#", width: 40 }, { title: "Name", width: 0 }, { title: "Group", width: 150 }
+    ].concat(showLocation ? [{ title: "Location", width: 170 }] : []).concat([
+        { title: "Streams", width: 280 },
         { title: "Media node", width: 150 }, { title: "Retention", width: 90 }, { title: "Last recording", width: 120 },
         { title: "Enabled", width: 70 }, { title: "", width: 36 }
-    ]
+    ])
 
     PageHeader {
         title: "Cameras"
@@ -31,7 +36,7 @@ PageScroll {
         AppSelect {
             objectName: "cameraFilter"
             implicitWidth: 150
-            options: Cameras.filterOptions
+            options: Cameras.filterOptions.filter(o => o.value !== "unplaced" || root.showLocation)
             value: Cameras.filter
             onPicked: v => Cameras.setFilter(v)
         }
@@ -42,6 +47,15 @@ PageScroll {
             label: root.groupFilterLabel
             noneLabel: "Any group"
             onPicked: (id, label) => { root.groupFilterLabel = label; Cameras.setGroupFilter(id) }
+        }
+        LocationPicker {
+            visible: root.showLocation
+            objectName: "cameraLocationFilter"
+            implicitWidth: 190
+            value: Cameras.filter === "unplaced" ? 0 : Cameras.locationFilter
+            label: root.locationFilterLabel
+            noneLabel: "Any location"
+            onPicked: (id, label) => { root.locationFilterLabel = label; Cameras.setLocationFilter(id) }
         }
         AppButton { visible: Auth.allowed["20"] === true; text: "Discover"; iconName: "search"; variant: "outline"; onClicked: Router.go("discover") }
         AppButton { visible: Auth.allowed["20"] === true; text: "Add camera"; iconName: "plus"; onClicked: form.openFor(null) }
@@ -102,6 +116,22 @@ PageScroll {
                             width: Math.min(implicitWidth, parent.width)
                             onActivated: Router.go("groups", row.model.group_id)
                             AppToolTip { visible: groupLink.hovered && groupLink.truncated; text: row.model.group_path ?? "" }
+                        }
+                    }
+                    Item {
+                        visible: root.showLocation
+                        Layout.preferredWidth: 170
+                        implicitHeight: locationLink.implicitHeight
+                        LinkText {
+                            id: locationLink
+                            readonly property var place: row.model.location
+                            text: place && place.path_label ? place.path_label : "—"
+                            active: !!place && !!place.node_id
+                            variant: "small"
+                            color: !active ? Theme.mutedForeground : hovered ? Theme.primary : Theme.foreground
+                            width: Math.min(implicitWidth, parent.width)
+                            onActivated: Router.go("locations", place.node_id)
+                            AppToolTip { visible: locationLink.hovered && locationLink.truncated; text: locationLink.text }
                         }
                     }
                     Flow {

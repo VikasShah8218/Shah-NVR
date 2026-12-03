@@ -30,6 +30,13 @@ from app.core.api.models import (
     CameraGroup,
     CameraOption,
     ClusterHealth,
+    CsvImportResult,
+    HierarchySchema,
+    HierarchyTemplate,
+    LocationDetail,
+    LocationNode,
+    Placement,
+    SchemaPlan,
     LiveInfo,
     MediaNode,
     NvrEvent,
@@ -58,10 +65,15 @@ def _clean(params: dict) -> dict:
     return {k: v for k, v in params.items() if v is not None and v != ""}
 
 
-def _scope(group_id: int | None, ungrouped: bool, recursive: bool) -> dict:
-    """Camera group filter: directly in a group, its whole subtree (recursive) or no group (ungrouped)."""
+def _scope(group_id: int | None, ungrouped: bool, recursive: bool, location_node_id: int | None = None,
+           location_direct: bool = False, unplaced: bool = False) -> dict:
+    """Camera group filter (directly in a group, its whole subtree, no group) and location filter (at a location and
+    everything below it, only on the location itself, on no location)."""
     return {"group_id": group_id, "ungrouped": True if ungrouped else None,
-            "recursive": True if recursive and group_id is not None else None}
+            "recursive": True if recursive and group_id is not None else None,
+            "location_node_id": location_node_id,
+            "location_direct": True if location_direct and location_node_id is not None else None,
+            "unplaced": True if unplaced else None}
 
 
 class TokenSource(Protocol):
@@ -153,10 +165,12 @@ class CentralApi:
     # ------------------------------------------------------------------ cameras
     def cameras(self, *, q: str | None = None, enabled: bool | None = None, node_id: int | None = None,
                 status: str | None = None, limit: int = 50, offset: int = 0, group_id: int | None = None,
-                ungrouped: bool = False, recursive: bool = False) -> tuple[list[Camera], int]:
+                ungrouped: bool = False, recursive: bool = False, location_node_id: int | None = None,
+                location_direct: bool = False, unplaced: bool = False) -> tuple[list[Camera], int]:
         """One page of full camera rows, ordered by name. Returns (cameras, total)."""
         params = _clean({"q": (q or "").strip(), "enabled": enabled, "node_id": node_id, "status": status,
-                         "limit": limit, "offset": offset, **_scope(group_id, ungrouped, recursive)})
+                         "limit": limit, "offset": offset,
+                         **_scope(group_id, ungrouped, recursive, location_node_id, location_direct, unplaced)})
         return _page(self._request("GET", "/api/v1/cameras", params=params), Camera)
 
     def cameras_by_ids(self, ids: list[int]) -> list[Camera]:
@@ -169,11 +183,70 @@ class CentralApi:
 
     def camera_options(self, *, q: str | None = None, enabled: bool | None = None, node_id: int | None = None,
                        limit: int = 50, offset: int = 0, group_id: int | None = None, ungrouped: bool = False,
-                       recursive: bool = False) -> tuple[list[CameraOption], int]:
+                       recursive: bool = False, location_node_id: int | None = None, location_direct: bool = False,
+                       unplaced: bool = False) -> tuple[list[CameraOption], int]:
         """Small searchable camera rows for pickers, the live sidebar and the group tree. Returns (rows, total)."""
         params = _clean({"q": (q or "").strip(), "enabled": enabled, "node_id": node_id, "limit": limit,
-                         "offset": offset, **_scope(group_id, ungrouped, recursive)})
+                         "offset": offset,
+                         **_scope(group_id, ungrouped, recursive, location_node_id, location_direct, unplaced)})
         return _page(self._request("GET", "/api/v1/cameras/options", params=params), CameraOption)
+
+    # ------------------------------------------------------------------ location hierarchy (20_HIERARCHY_PLAN.md)
+    def hierarchy_schema(self) -> HierarchySchema:
+        return HierarchySchema.model_validate(self._request("GET", "/api/v1/hierarchy/schema"))
+
+    def put_hierarchy_schema(self, text: str, dry_run: bool) -> SchemaPlan:
+        """Upload the levels as the text of a YAML / JSON file. dry_run: only report the changes (and errors)."""
+        return SchemaPlan.model_validate(self._request("PUT", "/api/v1/hierarchy/schema", params={"dry_run": dry_run},
+                                                       json={"text": text}))
+
+    def hierarchy_templates(self) -> list[HierarchyTemplate]:
+        return [HierarchyTemplate.model_validate(t) for t in self._request("GET", "/api/v1/hierarchy/templates")]
+
+    def locations(self, parent_id: int | None = None, limit: int = 50, offset: int = 0) -> tuple[list[LocationNode], int]:
+        """Children of one location (None = the top level). Returns (rows, total)."""
+        params = _clean({"parent_id": parent_id, "limit": limit, "offset": offset})
+        return _page(self._request("GET", "/api/v1/hierarchy/nodes", params=params), LocationNode)
+
+    def location(self, node_id: int) -> LocationDetail:
+        return LocationDetail.model_validate(self._request("GET", f"/api/v1/hierarchy/nodes/{node_id}"))
+
+    def location_search(self, q: str = "", level: str | None = None, limit: int = 20,
+                        offset: int = 0) -> tuple[list[LocationNode], int]:
+        """Locations whose name contains `q` (or whose code is `q`), on one level (key) or all."""
+        params = _clean({"q": (q or "").strip(), "level": level, "limit": limit, "offset": offset})
+        return _page(self._request("GET", "/api/v1/hierarchy/nodes/search", params=params), LocationNode)
+
+    def create_location(self, body: dict) -> LocationDetail:
+        """{parent_id, name, code, lat, lon, attrs}: the level follows from the parent."""
+        return LocationDetail.model_validate(self._request("POST", "/api/v1/hierarchy/nodes", json=body))
+
+    def update_location(self, node_id: int, body: dict) -> LocationDetail:
+        return LocationDetail.model_validate(self._request("PATCH", f"/api/v1/hierarchy/nodes/{node_id}", json=body))
+
+    def delete_location(self, node_id: int, subtree: bool = False) -> dict:
+        """{nodes, cameras_moved}. Cameras move up to the parent location; they are never deleted."""
+        return self._request("DELETE", f"/api/v1/hierarchy/nodes/{node_id}", params={"subtree": subtree})
+
+    def assign_location(self, camera_ids: list[int], node_id: int | None) -> int:
+        """Put cameras on a location (None = take them off the tree), at most 500. Returns how many."""
+        body = {"camera_ids": sorted(set(camera_ids))[:500], "node_id": node_id}
+        return self._request("POST", "/api/v1/hierarchy/placements/assign", json=body)["updated"]
+
+    def set_placement(self, camera_id: int, body: dict) -> Placement | None:
+        """{node_id, lat, lon, heading}; all empty = remove the placement."""
+        result = self._request("PUT", f"/api/v1/cameras/{camera_id}/placement", json=body)
+        return Placement.model_validate(result) if result else None
+
+    def import_csv(self, kind: str, csv: str, dry_run: bool) -> CsvImportResult:
+        """kind: nodes | placements. dry_run: the full import, rolled back, so the report is exact."""
+        path = "/api/v1/hierarchy/nodes/import" if kind == "nodes" else "/api/v1/hierarchy/placements/import"
+        return CsvImportResult.model_validate(self._request("POST", path, json={"csv": csv, "dry_run": dry_run},
+                                                            timeout=300))
+
+    def export_csv(self, kind: str) -> str:
+        path = "/api/v1/hierarchy/nodes/export" if kind == "nodes" else "/api/v1/hierarchy/placements/export"
+        return self._request("GET", path, raw=True, timeout=120).content.decode("utf-8-sig")
 
     # ------------------------------------------------------------------ camera groups (lazy tree)
     def groups(self, parent_id: int | None = None, limit: int = 50, offset: int = 0) -> tuple[list[CameraGroup], int]:

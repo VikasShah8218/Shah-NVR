@@ -97,6 +97,8 @@ def build_app():
     from app.features.dashboard.store import DashboardStore
     from app.features.groups.store import GroupsStore
     from app.features.groups.tree_store import LiveGroupsStore, ManageGroupsStore, PickerGroupsStore
+    from app.features.hierarchy.store import LocationsStore
+    from app.features.hierarchy.tree_store import LiveLocationsStore, ManageLocationsStore, PickerLocationsStore
     from app.features.live.store import LiveStore
     from app.features.live.ptz_store import PtzStore
     from app.features.live.ptz_ws_store import PtzWsStore
@@ -131,6 +133,10 @@ def build_app():
     live_groups, manage_groups, picker_groups = LiveGroupsStore(ctx), ManageGroupsStore(ctx), PickerGroupsStore(ctx)
     groups = GroupsStore(ctx, [live_groups, manage_groups, picker_groups])
     camera_detail = CameraDetailStore(ctx, nodes)
+    # location hierarchy (docs/ESSI-Service-doc/21_HIERARCHY_DESKTOP_PLAN.md)
+    location_trees = [LiveLocationsStore(ctx), ManageLocationsStore(ctx), PickerLocationsStore(ctx)]
+    locations = LocationsStore(ctx, location_trees, [cameras.refresh, cameras._refresh_tracked, camera_detail.refresh])
+    cameras.saved.connect(lambda _id: [tree.invalidate() for tree in location_trees])
     # recording schedules: after an apply / a schedule change the camera pages show the new recording mode
     schedules = SchedulesStore(ctx, [cameras.refresh, cameras._refresh_tracked, camera_detail.refresh, groups.refreshAll])
     cameras.saved.connect(lambda _id: schedules.notify_camera_changed())
@@ -153,6 +159,10 @@ def build_app():
         "ManageGroups": manage_groups,
         "PickerGroups": picker_groups,
         "Groups": groups,
+        "LiveLocations": location_trees[0],
+        "ManageLocations": location_trees[1],
+        "PickerLocations": location_trees[2],
+        "Locations": locations,
         "Schedules": schedules,
         "Nodes": nodes,
         "Discover": DiscoverStore(ctx, cameras, nodes),
