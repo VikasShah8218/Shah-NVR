@@ -106,6 +106,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/{segment_id}/keyframes/{index}.m4s": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keyframes only of parts index..index+count-1 (fast playback / scrubbing; pair with init.mp4?video_only)
+         * @description Each keyframe lasts until the next one, so the segment plays as long as the parts it replaces.
+         */
+        get: operations["media_keyframes_api_v1_media__segment_id__keyframes__index__m4s_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/{segment_id}/file.mp4": {
         parameters: {
             query?: never;
@@ -1485,6 +1505,40 @@ export interface operations {
         parameters: {
             query?: {
                 video_only?: boolean;
+            };
+            header?: never;
+            path: {
+                segment_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_keyframes_api_v1_media__segment_id__keyframes__index__m4s_get: {
+        parameters: {
+            query?: {
+                count?: number;
             };
             header?: never;
             path: {

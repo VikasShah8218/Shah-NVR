@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   arrange, autoLayout, clockAt, driftAction, heavyWarning, isHevc, loadUnits, mediaTimeFor, nextRecorded, nextRecordedAny,
-  reanchor, recordedAt, wallFor,
+  reanchor, recordedAt, TRICK_BEHIND_MIN_MS, trickDriftAction, wallFor,
 } from "../src/features/playback/syncClock.ts"
 import { playbackLinkFor, readPlaybackUrl, writePlaybackUrl } from "../src/features/playback/syncUrl.ts"
 
@@ -120,4 +120,16 @@ test("media time -> wall time (the tile's own clock), round trip with mediaTimeF
     assert.ok("time" in m)
     assert.equal(wallFor(frags, m.time), T)
   }
+})
+
+test("keyframes-only tiles: one GOP behind is fine, no nudge; paused (dragging) seeks to the keyframe at T", () => {
+  const T = T0
+  assert.equal(trickDriftAction(T - 3000, T, 8, true).kind, "none")
+  assert.equal(trickDriftAction(T - TRICK_BEHIND_MIN_MS - 1, T, 8, true).kind, "seek")
+  assert.equal(trickDriftAction(T - 7000, T, 16, true).kind, "none")
+  assert.equal(trickDriftAction(T - 9000, T, 16, true, 10_000).kind, "none")
+  assert.equal(trickDriftAction(T + 2000, T, 16, true).kind, "seek")
+  assert.equal(trickDriftAction(T - 800, T, 16, false).kind, "none")
+  assert.equal(trickDriftAction(T - 1500, T, 16, false).kind, "seek")
+  assert.equal(trickDriftAction(T + 200, T, 16, false).kind, "seek")
 })

@@ -34,6 +34,9 @@ How it works
   (`startReverse` / `stopReverse`) pauses and chains seeks backwards from a QTimer, anchored to wall
   time (maths in app/features/playback/transport.py); a tick waits for the previous seek to finish
   ("playback-restart"), so a slow decoder shows fewer frames instead of queueing seeks.
+* Keyframe-only ("trick") playback: the owner sets `trickSource` (the keyframes-only playlist of the same range)
+  and turns `trick` on above 4x or while the playhead is dragged (docs/IFRAME_SCRUBBING_PLAN.md). The player then
+  loads the other playlist at the current position; pause, speed and reverse play carry on.
 
 Threads
 -------
@@ -204,6 +207,7 @@ class MpvPlayer(QObject):
     suspendedChanged = Signal()
     eofReached = Signal()
     reversingChanged = Signal()
+    trickChanged = Signal()
     # for the surface (GUI thread)
     mpvCreated = Signal()  # the mpv.MPV now exists: create the render context
     frameReady = Signal()  # a new frame can be drawn
@@ -212,6 +216,8 @@ class MpvPlayer(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._source = ""
+        self._trick_source = ""
+        self._trick = False
         self._fallback_source = ""
         self._active_source = ""
         self._mode = "live"
@@ -258,6 +264,12 @@ class MpvPlayer(QObject):
         self._play_timer.setSingleShot(True)
         self._play_timer.setInterval(0)
         self._play_timer.timeout.connect(self.play)
+        # trick on/off is applied one event-loop turn later: a new source set in the same turn (a rebuilt playlist)
+        # then wins and loads the wanted playlist once, instead of two loads
+        self._trick_timer = QTimer(self)
+        self._trick_timer.setSingleShot(True)
+        self._trick_timer.setInterval(0)
+        self._trick_timer.timeout.connect(self._switch_trick)
 
         self._reversing = False
         self._reverse_anchor: ReverseAnchor | None = None
@@ -502,12 +514,29 @@ class MpvPlayer(QObject):
         self._reload_on_resume = False
         self._retry_timer.stop()
         self._failures = 0
-        self._set_active_source(self._source)  # back to the preferred protocol
+        self._set_active_source(self._wanted_source())  # back to the preferred protocol
         self.mpv["pause"] = False
         self._load_active_source()
 
+    def _wanted_source(self) -> str:
+        if self._mode == "playback" and self._trick and self._trick_source:
+            return self._trick_source
+        return self._source
+
     @Slot()
-    def _load_active_source(self) -> None:
+    def _switch_trick(self) -> None:
+        """Playback: move to the normal / keyframes-only playlist at the current position (same range)."""
+        wanted = self._wanted_source()
+        if (self._mode != "playback" or self._stopped or self.mpv is None or self._play_timer.isActive()
+                or wanted == self._active_source or not wanted):
+            return  # a pending play() picks the right source itself
+        self._retry_timer.stop()
+        self._failures = 0
+        self._set_active_source(wanted)
+        self._load_active_source(start=self._time_pos if self._time_pos > 0 else None)
+
+    @Slot()
+    def _load_active_source(self, start: float | None = None) -> None:
         if self._stopped or not self._active_source:
             return
         if self._suspended:
@@ -525,7 +554,10 @@ class MpvPlayer(QObject):
             return
         self._apply_mode_options()
         logger.debug("Loading %s (%s)", self._active_source, self._mode)
-        self.mpv.loadfile(_signed(self._active_source))
+        if start is not None:  # absolute playlist time (rebase-start-time=no): resume where we were
+            self.mpv.loadfile(_signed(self._active_source), start=f"{start:.3f}")
+        else:
+            self.mpv.loadfile(_signed(self._active_source))
 
     # ------------------------------------------------------------------ QML API
     @Slot()
@@ -539,7 +571,7 @@ class MpvPlayer(QObject):
         self._stopped = False
         self._failures = 0
         self._retry_timer.stop()
-        self._set_active_source(self._source)
+        self._set_active_source(self._wanted_source())
         self._ensure_mpv()
         self._load_active_source()
 
@@ -660,6 +692,27 @@ class MpvPlayer(QObject):
             self.sourceChanged.emit()
             self._play_timer.start()
 
+    def _get_trick_source(self) -> str:
+        return self._trick_source
+
+    def _set_trick_source(self, value: str) -> None:
+        if value != self._trick_source:
+            self._trick_source = value
+            self.trickChanged.emit()
+            self.activeSourceChanged.emit()  # trickActive
+            if self._trick:
+                self._trick_timer.start()
+
+    def _get_trick(self) -> bool:
+        return self._trick
+
+    def _set_trick(self, value: bool) -> None:
+        value = bool(value)
+        if value != self._trick:
+            self._trick = value
+            self.trickChanged.emit()
+            self._trick_timer.start()
+
     def _get_fallback(self) -> str:
         return self._fallback_source
 
@@ -769,6 +822,11 @@ class MpvPlayer(QObject):
 
     source = Property(str, _get_source, _set_source, notify=sourceChanged)
     fallbackSource = Property(str, _get_fallback, _set_fallback, notify=fallbackSourceChanged)
+    trickSource = Property(str, _get_trick_source, _set_trick_source, notify=trickChanged)
+    trick = Property(bool, _get_trick, _set_trick, notify=trickChanged)
+    # the keyframes-only playlist is the one playing (the "Keyframes" chip)
+    trickActive = Property(bool, lambda self: bool(self._trick_source) and self._active_source == self._trick_source,
+                           notify=activeSourceChanged)
     mode = Property(str, _get_mode, _set_mode, notify=modeChanged)
     liveBufferSeconds = Property(int, _get_live_buffer_seconds, _set_live_buffer_seconds,
                                  notify=liveBufferSecondsChanged)

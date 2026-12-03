@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { type ClockAnchor, clockAt, nextRecordedAny, type Range, reanchor, recordedAt } from "./syncClock"
 import type { TileReport } from "./SyncTile"
+import { usesTrick } from "./transport"
 
 /** A loading tile holds the others for at most this long, then they go on without it (plan S5). */
 export const HOLD_LIMIT_MS = 3000
@@ -14,6 +15,8 @@ const DISPLAY_MS = 250
  * - when every visible tile is in a recording gap, T jumps to the next recording of any of them (nothing more today →
  *   pause);
  * - T stops at `endAt()` (end of the day, or now).
+ * Keyframes only (`trick`): above 4x while playing, and while the playhead is dragged (scrubStart / scrubTo / scrubEnd:
+ * the clock pauses, tiles show the keyframe at T; on release it plays again if it was playing).
  */
 export function useSyncPlayback({ startAt, endAt, rangesOf, visibleIds, names }: {
   startAt: Date | null
@@ -28,6 +31,8 @@ export function useSyncPlayback({ startAt, endAt, rangesOf, visibleIds, names }:
   const [speed, setSpeedState] = useState(1)
   const [displayT, setDisplayT] = useState<number | null>(startAt?.getTime() ?? null)
   const [waitingFor, setWaitingFor] = useState<string | null>(null)
+  const [scrubbing, setScrubbing] = useState(false)
+  const scrubResume = useRef(false)
   const reports = useRef(new Map<number, TileReport>())
   const [reportVersion, setReportVersion] = useState(0)
   const holdSince = useRef<number | null>(null)
@@ -61,6 +66,17 @@ export function useSyncPlayback({ startAt, endAt, rangesOf, visibleIds, names }:
     set({ wall: Math.min(t, live.current.endAt()) })
   }, [])
   const seekBy = useCallback((seconds: number) => seek(getT() + seconds * 1000), [seek, getT])
+  const scrubStart = useCallback(() => {
+    scrubResume.current = live.current.playing
+    setScrubbing(true)
+    pause()
+  }, [pause])
+  const scrubEnd = useCallback((t: number) => {
+    setScrubbing(false)
+    seek(t)
+    if (scrubResume.current) play()
+  }, [seek, play])
+  const trick = scrubbing || (playing && usesTrick(speed))
 
   const report = useCallback((cameraId: number, r: TileReport) => {
     reports.current.set(cameraId, r)
@@ -122,8 +138,8 @@ export function useSyncPlayback({ startAt, endAt, rangesOf, visibleIds, names }:
   }, [])
 
   return {
-    getT, playing, speed, displayT, waitingFor, reports: reports.current, reportVersion,
-    play, pause, toggle, setSpeed, seek, seekBy, report,
+    getT, playing, speed, displayT, waitingFor, reports: reports.current, reportVersion, trick, scrubbing,
+    play, pause, toggle, setSpeed, seek, seekBy, report, scrubStart, scrubTo: seek, scrubEnd,
   }
 }
 

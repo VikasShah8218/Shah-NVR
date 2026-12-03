@@ -29,6 +29,7 @@ from app.features.cameras.options_store import CameraOptionsStore
 from app.features.cameras.store import CamerasStore
 from app.features.nodes.store import NodesStore
 from app.features.playback.thumbs import thumb_target, thumbnail_url
+from app.features.playback.transport import TRICK_MIN_RATE
 from app.features.playback.timeline import DAY, local_midnight, merge_ranges, parse_clock, ticks, to_ms
 
 
@@ -339,17 +340,30 @@ class PlaybackStore(BaseStore):
         self.timelineChanged.emit()
         self.exportsChanged.emit()
 
-    def _playlist_url(self) -> str:
+    def _playlist_url(self, fill_gaps: bool = True) -> str:
+        """The player's playlist (`fill_gaps`: seeks past a recording gap land right, see central build_vod_playlist)."""
         if not (self._camera_id and self._play_from):
             return ""
-        return self.api.playlist_url(self._camera_id, self._profile, _utc(self._play_from), _utc(self._play_to), self._access)
+        return self.api.playlist_url(self._camera_id, self._profile, _utc(self._play_from), _utc(self._play_to), self._access,
+                                     fill_gaps=fill_gaps)
 
     playlistUrl = Property(str, _playlist_url, notify=playChanged)
+
+    def _trick_url(self) -> str:
+        """Keyframes only, from the start of the day (so the playhead can be dragged back before `playFrom`) to the
+        same end: the player switches to it above 4x and while scrubbing, at its current position."""
+        if not (self._camera_id and self._play_from):
+            return ""
+        return self.api.playlist_url(self._camera_id, self._profile, _utc(self._day), _utc(self._play_to),
+                                     self._access, trick=True, fill_gaps=True)
+
+    trickUrl = Property(str, _trick_url, notify=playChanged)
+    trickMinRate = Property(float, lambda self: TRICK_MIN_RATE, constant=True)
 
     @Slot(result=str)
     def shareUrl(self) -> str:
         """The playlist URL for another player (VLC). With sign-in it carries a token that works for ~10 minutes."""
-        url = self._playlist_url()
+        url = self._playlist_url(fill_gaps=False)  # VLC: the plain playlist
         return self.ctx.auth.sign_url(url) if url and self.ctx.auth else url
     playhead = Property(float, lambda self: self._playhead, notify=playChanged)
     playFrom = Property(float, lambda self: self._play_from, notify=playChanged)

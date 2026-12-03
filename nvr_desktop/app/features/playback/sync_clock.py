@@ -73,6 +73,24 @@ def drift_action(tile_wall: float, t: float, speed: float, playing: bool, nudgin
     return Drift("none", speed)
 
 
+TRICK_BEHIND_MIN_MS = 4000  # keyframes-only tiles: never seek for less than this behind
+
+
+def trick_drift_action(tile_wall: float, t: float, speed: float, gop_ms: float = 0.0, lead_ms: float = 0.0,
+                       playing: bool = True) -> Drift:
+    """A tile playing the keyframes-only playlist shows each keyframe until the next one, so its position runs
+    behind T by up to one GOP (`gop_ms`, estimated from the keyframe steps; 0 = unknown) and never nudges: it
+    seeks only when clearly off. `lead_ms` = how far ahead the last seek aimed (it lands ahead on purpose).
+    Paused (the playhead is dragged): the keyframe at or before T, so up to one GOP (min 1 s) behind."""
+    d = tile_wall - t
+    if not playing:
+        return Drift("seek") if d > PAUSED_SEEK_MS or -d > max(1000, 1.5 * gop_ms) else Drift("none", speed)
+    behind_ok = max(TRICK_BEHIND_MIN_MS, 500 * speed, 1.5 * gop_ms)
+    if d > lead_ms + 1000 or -d > behind_ok:
+        return Drift("seek")
+    return Drift("none", speed)
+
+
 # ---------------------------------------------------------------- recorded ranges / gaps
 def recorded_at(ranges: list[Range], t: float) -> bool:
     """Merged, sorted recorded ranges of one camera; the end is exclusive."""

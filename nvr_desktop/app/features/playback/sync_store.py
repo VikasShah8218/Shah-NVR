@@ -31,10 +31,10 @@ from app.core.context import AppContext
 from app.core.store import BaseStore
 from app.features.playback.sync_clock import (
     LAYOUT_TITLES, LAYOUTS, MAX_SYNC_CAMERAS, Arrangement, ClockAnchor, Range, arrange, clock_at, drift_action,
-    enlarged, heavy_warning, next_recorded, next_recorded_any, reanchor, recorded_at,
+    enlarged, heavy_warning, next_recorded, next_recorded_any, reanchor, recorded_at, trick_drift_action,
 )
 from app.features.playback.timeline import DAY, local_midnight, merge_ranges
-from app.features.playback.transport import RATES
+from app.features.playback.transport import RATES, uses_trick
 
 logger = logging.getLogger(__name__)
 
@@ -42,12 +42,14 @@ TICK_MS = 250
 HOLD_LIMIT_MS = 3000       # a loading tile holds the others at most this long
 RELOAD_THROTTLE_MS = 3000  # a tile's playlist is rebuilt at most this often
 SEEK_SETTLE_MS = 800       # after a seek, let the tile land before judging its drift again
+SCRUB_SETTLE_MS = 200      # ... while the playhead is dragged (keyframes-only seeks are cheap: follow the mouse)
 PLAYLIST_LEAD_MS = 2000    # playlists start a little before T so the first seek lands inside
 END_MARGIN_MS = 1000       # T this close to a playlist's end -> rebuild from T (today)
 TIMELINE_POLL_S = 30
 SEEK_LEAD_S = 0.4          # a seek while playing lands this late (measured): aim ahead by lead x speed
 LIVE_EDGE_MS = 150_000     # today: a camera whose last chunk ended this recently is still recording
 EDGE_POLL_MS = 5000        # timeline reload while waiting for the newest chunk
+MAX_GOP_MS = 12_000        # keyframes only: a longer step of the keyframe on screen is a jump (seek / drag), not a GOP
 STEP_MAX_JUMP_MS = 5000    # a frame step that moves the ★ tile further than this is a bad mpv position
 DEFAULT_FRAME_MS = 40.0
 
@@ -63,6 +65,9 @@ class _Cam:
     access: str = "lan"
     has_audio: bool = False
     url: str = ""
+    trick_url: str = ""                 # the same range, keyframes only (above 4x)
+    gop_ms: float = 0.0                 # keyframes-only: smallest keyframe step seen (0 = unknown)
+    last_wall: float = 0.0
     play_from: float = 0.0
     play_to: float = 0.0
     built_at: float = -1e18
@@ -96,6 +101,8 @@ class SyncStore(BaseStore):
         self._listen = False
         self._want_playing = False
         self._started = False
+        self._scrubbing = False         # the playhead is dragged: tiles show keyframes (paused clock)
+        self._scrub_resume = False
         self._anchor = ClockAnchor(wall=0.0, perf=self._mono())
         self._day = playback.day if playback is not None else local_midnight(self._wall())
         self._cams: dict[int, _Cam] = {}
@@ -217,7 +224,7 @@ class SyncStore(BaseStore):
         self._nudging.clear()
         self._ignored.clear()
         self._hold_since = None
-        self._started = self._want_playing = False
+        self._started = self._want_playing = self._scrubbing = False
         self._waiting_for, self._heavy = "", ""
         self._anchor = ClockAnchor(wall=0.0, perf=self._mono())
         if self._cameras is not None:
@@ -435,6 +442,40 @@ class SyncStore(BaseStore):
         self._hold_since = None
         self._ignored.clear()
         self._set_anchor(wall=max(self._day, min(t_ms, self._end_limit())))
+        self._tick()
+
+    # ------------------------------------------------------------------ playhead drag (scrubbing)
+    @Slot()
+    def scrubStart(self) -> None:
+        """The playhead is grabbed: the clock pauses and every tile switches to its keyframes-only playlist."""
+        if not (self._is_active() and self._started) or self._scrubbing:
+            return
+        self._scrubbing = True
+        self._scrub_resume = self._want_playing
+        self._want_playing = False
+        self._set_anchor(playing=False)
+        self.clockChanged.emit()
+        self._tick()
+
+    @Slot(float)
+    def scrubTo(self, t_ms: float) -> None:
+        if self._scrubbing:
+            self.seek(t_ms)
+
+    @Slot(float)
+    def scrubEnd(self, t_ms: float) -> None:
+        """Released: exact frames again (normal playlists, rebuilt at once when T left their range), playing again
+        if it was playing before the drag."""
+        if not self._scrubbing:
+            return
+        self._scrubbing = False
+        for cam in self._cams.values():
+            cam.built_at = -1e18
+        self.seek(t_ms)
+        if self._scrub_resume:
+            self.play()
+        else:
+            self.clockChanged.emit()
         self._tick()
 
     @Slot(float)
@@ -709,8 +750,13 @@ class SyncStore(BaseStore):
             if player is not None:
                 self._set(player, "paused", True)
             return
+        # above 4x (playing) or while the playhead is dragged, the player switches to the keyframes-only playlist at
+        # its position: one reload. (The user's play intent, not the clock: a hold - e.g. this very reload - must not
+        # switch it back.) That playlist starts at the start of the day.
+        want_trick = (uses_trick(self._anchor.speed) and self._want_playing) or self._scrubbing
         # playlist: built from T; rebuilt on a seek outside it or at its end (today)
-        outside = cam.url and (t < cam.play_from or t >= cam.play_to - END_MARGIN_MS)
+        lo = self._day if want_trick else cam.play_from
+        outside = cam.url and (t < lo or t >= cam.play_to - END_MARGIN_MS)
         if not cam.url and player is not None and not self._has_source(player):
             # a player's first source creates mpv + its GL render context on the GUI thread (~0.25 s each,
             # measured): start one new player per tick, not all at once (four together froze the UI ~1 s)
@@ -719,6 +765,8 @@ class SyncStore(BaseStore):
                 return
             self._new_players += 1
         if not cam.url or ((outside or cam.eof) and now - cam.built_at >= RELOAD_THROTTLE_MS):
+            if player is not None:  # the player applies it a turn later: the new source then loads the right one
+                self._set(player, "trick", want_trick)
             self._build_playlist(cid, t, now)
             cam.state = "loading"
             return
@@ -743,8 +791,24 @@ class SyncStore(BaseStore):
         if not (self._day - 3_600_000 <= wall <= self._day + DAY + 3_600_000):
             cam.state = "loading"  # no real position yet (fresh load / stale time-pos): don't judge drift
             return
-        if now - cam.seek_at >= SEEK_SETTLE_MS:
-            action = drift_action(wall, t, speed, self._anchor.playing, cid in self._nudging)
+        if bool(getattr(player, "trick", want_trick)) != want_trick:
+            self._set(player, "trick", want_trick)
+            cam.gop_ms = cam.last_wall = 0.0
+            cam.seek_at = now
+            cam.state = "loading"
+            return
+        trick = want_trick and bool(getattr(player, "trickActive", False))
+        if trick:  # the keyframe on screen changes in GOP steps (learnt while playing: a seek / drag jumps further)
+            step = wall - cam.last_wall
+            if self._anchor.playing and cam.last_wall and 0 < step <= MAX_GOP_MS:
+                cam.gop_ms = step if not cam.gop_ms else min(cam.gop_ms, step)
+            cam.last_wall = wall
+        if now - cam.seek_at >= (SCRUB_SETTLE_MS if self._scrubbing else SEEK_SETTLE_MS):
+            if trick:
+                lead = SEEK_LEAD_S * 1000 * speed if self._anchor.playing else 0.0
+                action = trick_drift_action(wall, t, speed, cam.gop_ms, lead, self._anchor.playing)
+            else:
+                action = drift_action(wall, t, speed, self._anchor.playing, cid in self._nudging)
             if action.kind == "seek":
                 # playing: a seek lands ~SEEK_LEAD_S late, so aim that far ahead (x speed); paused: the exact frame
                 lead = SEEK_LEAD_S * 1000 * speed if self._anchor.playing else 0.0
@@ -786,7 +850,12 @@ class SyncStore(BaseStore):
         cam = self._cams[cid]
         cam.play_from = max(self._day, t - PLAYLIST_LEAD_MS)
         cam.play_to = self._end_limit()
-        cam.url = self.api.playlist_url(cid, cam.profile, _utc(cam.play_from), _utc(cam.play_to), cam.access)
+        # fill_gaps: playlist time = real time, so drift seeks past a recording gap land right (central build_vod_playlist)
+        cam.url = self.api.playlist_url(cid, cam.profile, _utc(cam.play_from), _utc(cam.play_to), cam.access,
+                                        fill_gaps=True)
+        # keyframes only, from the start of the day: the playhead can be dragged back before play_from
+        cam.trick_url = self.api.playlist_url(cid, cam.profile, _utc(self._day), _utc(cam.play_to), cam.access,
+                                              trick=True, fill_gaps=True)
         cam.built_at, cam.eof, cam.seek_at = now, False, -1e18
         self._nudging.discard(cid)
 
@@ -829,6 +898,7 @@ class SyncStore(BaseStore):
             tiles.append({
                 "index": index, "cameraId": cid, "name": self._name(cid),
                 "url": cam.url if self._started else "",
+                "trickUrl": cam.trick_url if self._started else "",
                 "state": cam.state, "nextAt": cam.next_at, "error": cam.error, "edge": cam.edge,
                 "focused": cid == self._focus, "audible": self._listen and cid == self._focus and cam.has_audio,
                 "visible": cell is not None, "big": bool(cell and cell.big),
@@ -868,6 +938,10 @@ class SyncStore(BaseStore):
     maxCameras = Property(int, lambda self: MAX_SYNC_CAMERAS, constant=True)
     tiles = Property("QVariantList", lambda self: self._tiles, notify=tilesChanged)
     started = Property(bool, lambda self: self._started, notify=clockChanged)
+    # keyframes-only playback (above 4x while playing): the "Keyframes" chip
+    trick = Property(bool, lambda self: self._started and (self._scrubbing or (self._want_playing
+                                                                               and uses_trick(self._anchor.speed))),
+                     notify=clockChanged)
     playing = Property(bool, lambda self: self._want_playing, notify=clockChanged)
     speed = Property(float, lambda self: self._anchor.speed, notify=clockChanged)
     waitingFor = Property(str, lambda self: self._waiting_for, notify=clockChanged)

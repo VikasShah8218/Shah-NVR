@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { fmtDateTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { arrange, heavyWarning, LAYOUT_TITLES, LAYOUTS, type LayoutId, type Range } from "./syncClock"
+import { KeyframesBadge } from "./KeyframesBadge"
 import { SyncTile, type SyncTileHandle } from "./SyncTile"
 import { RATES } from "./transport"
 import type { SyncPlayback } from "./useSyncPlayback"
@@ -15,6 +16,8 @@ export interface SyncCamera {
   ranges: Range[] | null // null = timeline not loaded yet
   hevc: boolean
   srcFor: (from: Date) => string
+  /** keyframes only, the whole day (above 4x, playhead dragging) */
+  trickSrcFor: () => string
   audioSrcFor: ((from: Date) => string) | null
 }
 
@@ -85,6 +88,8 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
                 cameraId={id}
                 name={cam.name}
                 srcFor={cam.srcFor}
+                trickSrcFor={cam.trickSrcFor}
+                trick={sync.trick}
                 audioSrcFor={id === focus && !muted ? cam.audioSrcFor : null}
                 ranges={cam.ranges}
                 hevc={cam.hevc}
@@ -141,6 +146,7 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
             title={muted ? "Listen to the ★ camera's recorded audio" : "Mute"} onClick={() => setMuted((m) => !m)}>
             {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
           </Button>
+          {started && sync.trick && <KeyframesBadge />}
           <Select value={String(sync.speed)} onValueChange={(v) => sync.setSpeed(Number(v))}>
             <SelectTrigger size="sm" className="w-20" aria-label="Speed"><SelectValue /></SelectTrigger>
             <SelectContent>{RATES.map((r) => <SelectItem key={r} value={String(r)}>{r}×</SelectItem>)}</SelectContent>

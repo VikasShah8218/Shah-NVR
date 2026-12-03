@@ -5973,6 +5973,10 @@ export interface operations {
                 access?: "lan" | "public";
                 /** @description Video track alone, for browsers (audio: audio.m3u8) */
                 video_only?: boolean;
+                /** @description Keyframes only (fast playback above 4x / scrubbing); video only */
+                trick?: boolean;
+                /** @description EXTINF covers recording gaps (playlist time = real time): seeks in FFmpeg-based players (libmpv) land right after a gap */
+                fill_gaps?: boolean;
             };
             header?: never;
             path: {

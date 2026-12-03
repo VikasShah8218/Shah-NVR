@@ -3,7 +3,7 @@ import { Loader2, Star, Volume2 } from "lucide-react"
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
 import { fmtTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
-import { driftAction, type Frag, mediaTimeFor, nextRecorded, type Range, recordedAt, wallFor } from "./syncClock"
+import { driftAction, type Frag, mediaTimeFor, nextRecorded, type Range, recordedAt, trickDriftAction, wallFor } from "./syncClock"
 import { frameStepTarget } from "./transport"
 
 /** What a tile tells the page (only on change): its state and the decoded picture size (load warning). */
@@ -20,6 +20,8 @@ export interface SyncTileHandle {
 
 const TICK_MS = 250
 const RELOAD_THROTTLE_MS = 3000
+/** Keyframes only: a step of the keyframe on screen longer than this is a jump, not a GOP. */
+const MAX_GOP_MS = 12_000
 const HEVC_TYPES = ['video/mp4; codecs="hvc1.1.6.L120.90"', 'video/mp4; codecs="hev1.1.6.L120.90"']
 
 export const browserPlaysHevc = () =>
@@ -29,13 +31,18 @@ export const browserPlaysHevc = () =>
  * One camera of synchronized playback (docs/SYNC_PLAYBACK_PLAN.md §4.3): an hls.js player without its own controls
  * that follows the page's master clock. Every 250 ms: in a recording gap → wait on "No recording"; else compare its
  * wall time (EXT-X-PROGRAM-DATE-TIME) with T and seek or nudge its speed (syncClock.driftAction). A tile that is not
- * visible stops decoding and loading.
+ * visible stops decoding and loading. Above 4x and while the playhead is dragged (`trick`) it plays the keyframes-only
+ * playlist of the whole day instead (docs/IFRAME_SCRUBBING_PLAN.md): one reload on each switch, no audio.
  */
 export const SyncTile = forwardRef<SyncTileHandle, {
   cameraId: number
   name: string
   /** playlist from a wall time to the end of the day (or now) */
   srcFor: (from: Date) => string
+  /** keyframes-only playlist of the whole day (to the same end) */
+  trickSrcFor?: (() => string) | null
+  /** play the keyframes-only playlist (above 4x, or the playhead is dragged) */
+  trick?: boolean
   /** recorded audio of this camera (only the focused, unmuted tile gets one) */
   audioSrcFor?: ((from: Date) => string) | null
   /** recorded ranges of the day; null = not loaded yet */
@@ -53,7 +60,8 @@ export const SyncTile = forwardRef<SyncTileHandle, {
   className?: string
   dragProps?: React.HTMLAttributes<HTMLDivElement>
 }>(function SyncTile(props, ref) {
-  const { cameraId, name, srcFor, audioSrcFor, ranges, hevc, getT, playing, speed, visible, focused, big, onReport } = props
+  const { cameraId, name, srcFor, trickSrcFor, audioSrcFor, ranges, hevc, getT, playing, speed, visible, focused, big, onReport } = props
+  const trick = !!props.trick && !!trickSrcFor
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const hlsRef = useRef<Hls | null>(null)
@@ -63,8 +71,9 @@ export const SyncTile = forwardRef<SyncTileHandle, {
   const [error, setError] = useState<string | null>(null)
   const [wall, setWall] = useState<number | null>(null)
   const [nextAt, setNextAt] = useState<number | null>(null)
-  const live = useRef({ playing, speed, visible, ranges, srcFor, getT, audioSrcFor })
-  live.current = { playing, speed, visible, ranges, srcFor, getT, audioSrcFor }
+  const live = useRef({ playing, speed, visible, ranges, srcFor, getT, audioSrcFor, trick, trickSrcFor })
+  live.current = { playing, speed, visible, ranges, srcFor, getT, audioSrcFor, trick, trickSrcFor }
+  const gop = useRef({ ms: 0, lastWall: 0 }) // keyframes only: the smallest keyframe step seen
   const hasAudio = !!audioSrcFor
   const nudging = useRef(false)
   const lastReload = useRef(0)
@@ -109,11 +118,22 @@ export const SyncTile = forwardRef<SyncTileHandle, {
     }
   }, [src, hevc, unsupported])
 
+  // ---------------------------------------------------------------- keyframes only on / off: one reload at T
+  const [tileTrick, setTileTrick] = useState(trick)
+  if (tileTrick !== trick) { // adjusting state during render (a playlist exists only once the tile started)
+    setTileTrick(trick)
+    if (src) {
+      lastReload.current = performance.now()
+      gop.current = { ms: 0, lastWall: 0 }
+      setSrc(trick && trickSrcFor ? trickSrcFor() : srcFor(new Date(getT())))
+    }
+  }
+
   // ---------------------------------------------------------------- recorded audio (focused tile only)
   useEffect(() => {
     const audio = audioRef.current
     const audioFor = live.current.audioSrcFor
-    if (!audio || !audioFor || !src || !Hls.isSupported()) return
+    if (!audio || !audioFor || !src || tileTrick || !Hls.isSupported()) return
     const hls = new Hls({ maxBufferLength: 20, enableWorker: true })
     audioHlsRef.current = hls
     hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) hls.destroy() })
@@ -127,7 +147,7 @@ export const SyncTile = forwardRef<SyncTileHandle, {
       audio.load()
     }
     // a new video playlist (a reload from T) reloads the audio too; new function identities alone don't
-  }, [hasAudio, src])
+  }, [hasAudio, src, tileTrick])
 
   // ---------------------------------------------------------------- follow the master clock
   useEffect(() => {
@@ -138,7 +158,8 @@ export const SyncTile = forwardRef<SyncTileHandle, {
     const tick = () => {
       const video = videoRef.current
       if (!video) return
-      const { playing: on, speed: rate, visible: shown, ranges: rec, srcFor: urlFor, getT: now } = live.current
+      const { playing: on, speed: rate, visible: shown, ranges: rec, getT: now, trick: keys, trickSrcFor: keysFor } = live.current
+      const urlFor = (from: Date) => (keys && keysFor ? keysFor() : live.current.srcFor(from))
       const T = now()
       const audio = audioRef.current
       if (!shown) { // hidden: no decoding, no loading
@@ -181,7 +202,14 @@ export const SyncTile = forwardRef<SyncTileHandle, {
       // the tile's own wall time from its playlist position (hls.js playingDate lags while paused / seeking)
       const tileWall = video.seeking ? null : wallFor(frags, video.currentTime)
       if (tileWall != null) setWall(tileWall)
+      if (keys && tileWall != null) { // the keyframe on screen changes in GOP steps (learnt while playing only:
+        const g = gop.current          // a seek or a dragged playhead jumps much further)
+        const step = tileWall - g.lastWall
+        if (on && g.lastWall && step > 0 && step <= MAX_GOP_MS) g.ms = g.ms ? Math.min(g.ms, step) : step
+        g.lastWall = tileWall
+      }
       const action = video.seeking ? { kind: "none" as const, rate } : tileWall == null ? { kind: "seek" as const }
+        : keys ? trickDriftAction(tileWall, T, rate, on, gop.current.ms)
         : driftAction(tileWall, T, rate, on, nudging.current)
       if (action.kind === "seek") {
         video.currentTime = target.time
@@ -195,7 +223,8 @@ export const SyncTile = forwardRef<SyncTileHandle, {
       if (!on && !video.paused) video.pause()
       // audio follows the video of this tile
       const aHls = audioHlsRef.current
-      if (audio && aHls) {
+      if (keys && audio && !audio.paused) audio.pause()
+      if (!keys && audio && aHls) {
         audio.playbackRate = video.playbackRate
         const aLevel = aHls.levels[Math.max(0, aHls.currentLevel)]
         const aFrags: Frag[] = (aLevel?.details?.fragments ?? []).map((f) => ({ start: f.start, duration: f.duration, programDateTime: f.programDateTime }))

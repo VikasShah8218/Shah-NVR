@@ -6,6 +6,15 @@
 /** Playback speeds offered in the rate menu (forward and reverse use the same list). */
 export const RATES = [0.5, 1, 2, 4, 8, 16]
 
+/**
+ * From this speed on, play the keyframes-only ("trick") playlist: 16x then decodes ~16 frames/s instead of ~480
+ * (docs/IFRAME_SCRUBBING_PLAN.md). Between the 4x and 8x rates, so sync's ±10 % speed nudge never crosses it.
+ */
+export const TRICK_MIN_RATE = 6
+
+/** Keyframes only at this (nominal) speed? Full decode up to 4x, keyframes from 8x. */
+export const usesTrick = (rate: number): boolean => Math.abs(rate) >= TRICK_MIN_RATE
+
 /** Cameras record ~30 fps; we don't store fps per segment, so a frame step is a fixed 1/30 s nudge. */
 export const DEFAULT_FPS = 30
 

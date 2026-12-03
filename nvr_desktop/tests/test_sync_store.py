@@ -31,8 +31,10 @@ class FakeApi:
                 for x, y in self.ranges.get(cid, [])]
         return SimpleNamespace(to_qml=lambda: {"segments": segs})
 
-    def playlist_url(self, cid, profile, a, b, access):
-        url = f"http://c/{cid}/{profile}?from={a.timestamp():.0f}&to={b.timestamp():.0f}"
+    def playlist_url(self, cid, profile, a, b, access, trick=False, fill_gaps=False):
+        url = f"http://c/{cid}/{profile}?from={a.timestamp():.0f}&to={b.timestamp():.0f}" + ("&trick" if trick else "")
+        if trick:
+            return url
         self.urls.append((cid, url))
         return url
 
@@ -48,6 +50,11 @@ class FakePlayer(QObject):
         self.hwdecCurrent = "d3d11va"
         self.wall = 0.0
         self.seeks, self.steps = [], []
+        self.trick = False  # the real player then plays its trickSource (keyframes only)
+
+    @property
+    def trickActive(self):
+        return self.trick
 
     def wallClockMs(self):
         return self.wall
@@ -399,3 +406,88 @@ def test_day_change_stops_and_reloads(env):
 
 def test_timer_constants_match_web():
     assert ss.HOLD_LIMIT_MS == 3000 and ss.TICK_MS == 250
+
+
+def test_above_4x_tiles_switch_to_keyframes_and_use_the_gop_aware_drift(env):
+    s = env.store
+    s.openMany([1, 2], H10)
+    players = attach(env, 2)
+    run(env, players, 1)
+    assert all(t["trickUrl"].endswith("&trick") for t in s.tiles) and not s.trick
+    assert not any(p.trick for p in players)
+    s.setSpeed(4)
+    run(env, players, 1)
+    assert not any(p.trick for p in players)  # full decode up to 4x
+    s.setSpeed(16)
+    run(env, players)
+    assert all(p.trick for p in players) and s.trick
+    assert {t["state"] for t in s.tiles} == {"loading"}  # one reload each
+    run(env, players, 2)
+    assert all(p.speed == 16 for p in players)
+    env.clock.mono += 1000  # past the seek settle time
+    seeks = len(players[1].seeks)
+    players[1].wall = s._t() - 3000  # the keyframe on screen lags T by up to one GOP: fine, no nudge
+    run(env, players)
+    assert len(players[1].seeks) == seeks and players[1].speed == 16
+    players[1].wall = s._t() - 20_000  # really off: seek (aiming ahead by the lead)
+    run(env, players)
+    assert players[1].seeks[-1] == pytest.approx(s._t() + ss.SEEK_LEAD_S * 1000 * 16, abs=1)
+    s.pause()  # paused = exact frames again
+    run(env, players)
+    assert not any(p.trick for p in players) and not s.trick
+
+
+def test_dragging_the_playhead_shows_keyframes_and_plays_exactly_on_release(env):
+    s = env.store
+    s.openMany([1, 2], H10)
+    players = attach(env, 2)
+    run(env, players, 1)
+    s.scrubStart()
+    assert s.trick and not s.playing
+    run(env, players)
+    assert all(p.trick for p in players)
+    run(env, players, 1)
+    back = H10 - 600_000  # before the playlists' start: the keyframes playlist covers the whole day
+    s.scrubTo(back)
+    run(env, players, 1)
+    assert s._t() == pytest.approx(back)
+    assert all(p.seeks[-1] == pytest.approx(back) for p in players)  # paused: the keyframe at T, no lead
+    urls_before = len(env.api.urls)
+    players[0].wall = back - 800  # the keyframe on screen is < 1 s before T: no new seek
+    seeks = len(players[0].seeks)
+    run(env, players, 1)
+    assert len(players[0].seeks) == seeks
+    assert len(env.api.urls) == urls_before  # no playlist rebuild while dragging
+    s.scrubEnd(back)
+    run(env, players)
+    assert not s.trick and s.playing and not any(p.trick for p in players)
+    assert len(env.api.urls) == urls_before + 2  # T left the normal playlists: rebuilt at once
+    assert all(s._cams[c].play_from <= back for c in (1, 2))
+
+
+def test_scrub_end_keeps_a_paused_clock_paused(env):
+    s = env.store
+    s.openMany([1, 2], H10)
+    players = attach(env, 2)
+    run(env, players, 1)
+    s.pause()
+    s.scrubStart()
+    s.scrubTo(H10 + 30_000)
+    s.scrubEnd(H10 + 30_000)
+    assert not s.playing and s._t() == pytest.approx(H10 + 30_000)
+
+
+def test_gop_is_learnt_from_small_steps_while_playing_only(env):
+    s = env.store
+    s.openMany([1, 2], H10)
+    players = attach(env, 2)
+    run(env, players, 1)
+    s.scrubStart()
+    run(env, players, 1)
+    s.scrubTo(H10 + 3_600_000)  # a one-hour jump while dragging must not become the "GOP"
+    run(env, players, 1)
+    assert all(s._cams[c].gop_ms == 0 for c in (1, 2))
+    players[0].wall = s._t() - 30_000  # paused: 30 s behind is far more than any GOP -> seek
+    seeks = len(players[0].seeks)
+    run(env, players, 1)
+    assert len(players[0].seeks) > seeks

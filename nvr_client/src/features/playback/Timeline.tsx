@@ -7,6 +7,8 @@ import { placeMarkers, type TimelineMarker } from "./markers"
 import { THUMB_DEBOUNCE_MS } from "./thumbs"
 
 const MIN = 60_000
+/** Playhead dragging: at most one scrub position per this many ms (the player seeks keyframes meanwhile). */
+const SCRUB_MS = 120
 
 /** Tick spacing for a visible span, aiming for ~8-14 labels. */
 function tickStep(spanMs: number): number {
@@ -30,7 +32,8 @@ export function mergeRanges(segments: Segment[], toleranceMs = 2000): [number, n
 
 /**
  * Recording timeline: recorded ranges vs gaps for the visible window, hour/minute ticks,
- * a playhead and a "now" marker. Click to seek, drag to pan.
+ * a playhead and a "now" marker. Click to seek, drag to pan; drag the playhead itself to scrub (when `onScrubStart` is
+ * given: onScrub at most every SCRUB_MS while moving, onScrubEnd on release, no onSeek).
  */
 export function Timeline({
   segments,
@@ -44,6 +47,9 @@ export function Timeline({
   thumbAt,
   height = 56,
   lanes = [],
+  onScrubStart,
+  onScrub,
+  onScrubEnd,
 }: {
   segments: Segment[]
   viewStart: number
@@ -59,9 +65,16 @@ export function Timeline({
   height?: number
   /** Synchronized playback: one thin bar per camera (where it has video), under the main bar */
   lanes?: { key: string | number; label: string; color: string; ranges: [number, number][] }[]
+  /** Playhead dragging (keyframes follow the mouse; the exact frame plays on release) */
+  onScrubStart?: () => void
+  onScrub?: (t: number) => void
+  onScrubEnd?: (t: number) => void
 }) {
   const ref = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ x: number; start: number; moved: boolean } | null>(null)
+  const drag = useRef<{ x: number; start: number; moved: boolean; scrub?: boolean } | null>(null)
+  const [scrubT, setScrubT] = useState<number | null>(null)
+  const [overHead, setOverHead] = useState(false)
+  const scrubSent = useRef({ at: 0, timer: 0 })
   const [hover, setHover] = useState<number | null>(null)
   // Screen position of the hover (for the preview, which is drawn in a portal so the card can't clip it).
   const [anchor, setAnchor] = useState<{ x: number; top: number } | null>(null)
@@ -85,6 +98,7 @@ export function Timeline({
   const laneTop = (i: number) => barHeight + 2 + i * (LANE + 2)
 
   const pct = (t: number) => ((t - viewStart) / span) * 100
+  const shownHead = scrubT ?? playhead
   const timeAt = (clientX: number) => {
     const rect = ref.current!.getBoundingClientRect()
     return viewStart + ((clientX - rect.left) / rect.width) * span
@@ -96,11 +110,37 @@ export function Timeline({
   const tz = new Date(viewStart).getTimezoneOffset() * MIN
   for (let t = Math.ceil((viewStart - tz) / step) * step + tz; t <= viewEnd; t += step) ticks.push(t)
 
+  const nearPlayhead = (clientX: number) => {
+    if (!onScrubStart || playhead == null || playhead < viewStart || playhead > viewEnd || !ref.current) return false
+    const rect = ref.current.getBoundingClientRect()
+    return Math.abs(clientX - (rect.left + ((playhead - viewStart) / span) * rect.width)) <= 8
+  }
+  const sendScrub = (t: number) => {
+    const s = scrubSent.current
+    window.clearTimeout(s.timer)
+    const wait = SCRUB_MS - (performance.now() - s.at)
+    if (wait <= 0) { s.at = performance.now(); onScrub?.(t) }
+    else s.timer = window.setTimeout(() => { s.at = performance.now(); onScrub?.(t) }, wait)
+  }
   const onPointerDown = (e: React.PointerEvent) => {
     ;(e.target as Element).setPointerCapture(e.pointerId)
-    drag.current = { x: e.clientX, start: viewStart, moved: false }
+    const scrub = nearPlayhead(e.clientX)
+    drag.current = { x: e.clientX, start: viewStart, moved: false, scrub }
+    if (scrub && playhead != null) {
+      setScrubT(playhead)
+      setDragging(true)
+      onScrubStart?.()
+    }
   }
   const onPointerMove = (e: React.PointerEvent) => {
+    setOverHead(nearPlayhead(e.clientX))
+    if (drag.current?.scrub) {
+      const t = Math.max(bounds[0], Math.min(bounds[1], timeAt(e.clientX)))
+      setScrubT(t)
+      setHover(t)
+      sendScrub(t)
+      return
+    }
     setHover(timeAt(e.clientX))
     setAnchor({ x: e.clientX, top: ref.current!.getBoundingClientRect().top })
     const d = drag.current
@@ -117,6 +157,13 @@ export function Timeline({
     const d = drag.current
     drag.current = null
     setDragging(false)
+    if (d?.scrub) {
+      window.clearTimeout(scrubSent.current.timer)
+      const t = Math.max(bounds[0], Math.min(bounds[1], timeAt(e.clientX)))
+      setScrubT(null)
+      onScrubEnd?.(t)
+      return
+    }
     if (!d || d.moved) return
     // A click on a marker seeks exactly to its start, not to the pixel under the pointer.
     const markerT = (e.target as Element).closest?.("[data-marker-t]")?.getAttribute("data-marker-t")
@@ -129,12 +176,18 @@ export function Timeline({
       {thumb && anchor && createPortal(<ThumbPopover key={thumb.url} url={thumb.url} at={thumb.at} {...anchor} />, document.body)}
       <svg
         ref={ref}
-        className={cn("w-full touch-none", onPan ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
+        className={cn("w-full touch-none", scrubT != null || overHead ? "cursor-ew-resize"
+          : onPan ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
         style={{ height }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => { drag.current = null; setDragging(false) }}
+        onPointerCancel={() => {
+          if (drag.current?.scrub && scrubT != null) { window.clearTimeout(scrubSent.current.timer); onScrubEnd?.(scrubT) }
+          drag.current = null
+          setDragging(false)
+          setScrubT(null)
+        }}
         onPointerLeave={() => { setHover(null); setSettled(null); setAnchor(null) }}
       >
         <defs>
@@ -229,10 +282,10 @@ export function Timeline({
           </g>
         )}
         {/* playhead */}
-        {playhead != null && playhead >= viewStart && playhead <= viewEnd && (
-          <g pointerEvents="none">
-            <line x1={`${pct(playhead)}%`} x2={`${pct(playhead)}%`} y1="12" y2={height} stroke="var(--warning)" strokeWidth="2" />
-            <circle cx={`${pct(playhead)}%`} cy="13" r="4" fill="var(--warning)" />
+        {shownHead != null && shownHead >= viewStart && shownHead <= viewEnd && (
+          <g pointerEvents="none" data-testid="timeline-playhead">
+            <line x1={`${pct(shownHead)}%`} x2={`${pct(shownHead)}%`} y1="12" y2={height} stroke="var(--warning)" strokeWidth="2" />
+            <circle cx={`${pct(shownHead)}%`} cy="13" r={scrubT != null || overHead ? 6 : 4} fill="var(--warning)" />
           </g>
         )}
       </svg>

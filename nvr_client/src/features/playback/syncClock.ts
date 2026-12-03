@@ -57,6 +57,21 @@ export function driftAction(tileWall: number, T: number, speed: number, playing:
   return { kind: "none", rate: speed }
 }
 
+/** Keyframes-only tiles: never seek for less than this behind. */
+export const TRICK_BEHIND_MIN_MS = 4000
+
+/**
+ * A tile playing the keyframes-only playlist shows each keyframe until the next one, so it runs behind T by up to
+ * one GOP (`gopMs`, estimated from the keyframe steps; 0 = unknown) and never nudges: it seeks only when clearly off.
+ * Paused (the playhead is dragged): the keyframe at or before T, so up to one GOP (min 1 s) behind.
+ */
+export function trickDriftAction(tileWall: number, T: number, speed: number, playing: boolean, gopMs = 0): DriftAction {
+  const d = tileWall - T
+  if (!playing) return d > PAUSED_SEEK_MS || -d > Math.max(1000, 1.5 * gopMs) ? { kind: "seek" } : { kind: "none", rate: speed }
+  const behindOk = Math.max(TRICK_BEHIND_MIN_MS, 500 * speed, 1.5 * gopMs)
+  return d > 1000 || -d > behindOk ? { kind: "seek" } : { kind: "none", rate: speed }
+}
+
 // ---------------------------------------------------------------- recorded ranges / gaps
 
 export type Range = [number, number]
