@@ -1,0 +1,14 @@
+name: ESSI J&K (Region > District > Landmark > Pole)
+description: >-
+  Camera ids like ka_an_j7_p0134_a_1. Region and district codes come from the id (KA / AN), the landmark code
+  is its landmark id (J7) and the pole code its pole id (P0134). Poles carry the GPS point.
+levels:
+  - key: region
+    name: Region
+  - key: district
+    name: District
+  - key: landmark
+    name: Landmark
+  - key: pole
+    name: Pole
+    has_geo: true

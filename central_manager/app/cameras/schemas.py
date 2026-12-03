@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.cameras.models import StreamStatus
+from app.hierarchy.schemas import PlacementOut
 
 
 # Camera events from ONVIF (docs/ONVIF_EVENTS_PLAN.md). The analytics kinds are opt-in: null = the three basic kinds
@@ -157,6 +158,7 @@ class CameraOut(BaseModel):
     onvif_checked_at: datetime | None = None
     group_id: int | None = None
     group_path: str | None = None  # "Anantnag › Bijbehara"
+    location: PlacementOut | None = None  # location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md)
     created_at: datetime
     updated_at: datetime
     streams: list[StreamOut]
@@ -175,6 +177,8 @@ class CameraOption(BaseModel):
     node_id: int | None  # assigned media node, if any
     group_id: int | None = None
     group_path: str | None = None  # "Anantnag › Bijbehara"
+    location_node_id: int | None = None
+    location_path: str | None = None  # "Kashmir › Anantnag › PP Sangam › P0130"
 
 
 class LiveStreamUrls(BaseModel):

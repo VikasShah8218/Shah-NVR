@@ -661,6 +661,48 @@
             "description": "With group_id: also every sub-group's cameras"
           },
           {
+            "name": "location_node_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cameras at this location or anywhere below it",
+              "title": "Location Node Id"
+            },
+            "description": "Cameras at this location or anywhere below it"
+          },
+          {
+            "name": "unplaced",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only cameras on no location",
+              "default": false,
+              "title": "Unplaced"
+            },
+            "description": "Only cameras on no location"
+          },
+          {
+            "name": "location_direct",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With location_node_id: only cameras on that location itself",
+              "default": false,
+              "title": "Location Direct"
+            },
+            "description": "With location_node_id: only cameras on that location itself"
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -827,6 +869,48 @@
               "title": "Recursive"
             },
             "description": "With group_id: also every sub-group's cameras"
+          },
+          {
+            "name": "location_node_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cameras at this location or anywhere below it",
+              "title": "Location Node Id"
+            },
+            "description": "Cameras at this location or anywhere below it"
+          },
+          {
+            "name": "unplaced",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only cameras on no location",
+              "default": false,
+              "title": "Unplaced"
+            },
+            "description": "Only cameras on no location"
+          },
+          {
+            "name": "location_direct",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With location_node_id: only cameras on that location itself",
+              "default": false,
+              "title": "Location Direct"
+            },
+            "description": "With location_node_id: only cameras on that location itself"
           },
           {
             "name": "limit",
@@ -1590,6 +1674,747 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/schema": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "The levels of the location hierarchy",
+        "operationId": "get_schema_api_v1_hierarchy_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Upload / replace the levels (dry_run=true: only report the changes)",
+        "operationId": "put_schema_api_v1_hierarchy_schema_put",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Dry Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchemaIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaPlan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/templates": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Shipped schema templates",
+        "operationId": "list_templates_api_v1_hierarchy_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Templates Api V1 Hierarchy Templates Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/nodes": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Children of a location, or the top level (paged)",
+        "operationId": "list_nodes_api_v1_hierarchy_nodes_get",
+        "parameters": [
+          {
+            "name": "parent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for the top level",
+              "title": "Parent Id"
+            },
+            "description": "Omit for the top level"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LocationOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Create Node",
+        "operationId": "create_node_api_v1_hierarchy_nodes_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/nodes/search": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Locations whose name contains `q` (or whose code is `q`), on one level or all",
+        "operationId": "search_nodes_api_v1_hierarchy_nodes_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Level key, e.g. district",
+              "title": "Level"
+            },
+            "description": "Level key, e.g. district"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LocationOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/nodes/export": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Every location as CSV (one column pair per level)",
+        "operationId": "export_nodes_api_v1_hierarchy_nodes_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/nodes/import": {
+      "post": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Create / update locations from CSV (dry_run defaults to true)",
+        "operationId": "import_nodes_api_v1_hierarchy_nodes_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CsvImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/nodes/{node_id}": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Get Node",
+        "operationId": "get_node_api_v1_hierarchy_nodes__node_id__get",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Rename / code / geo / fields, or move (parent_id: another location of the parent's level)",
+        "operationId": "update_node_api_v1_hierarchy_nodes__node_id__patch",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Delete a location (409 when it has locations below, unless subtree=true). Its cameras move up to the parent location; cameras are never deleted.",
+        "operationId": "delete_node_api_v1_hierarchy_nodes__node_id__delete",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "subtree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Subtree"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDeleteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/placements/assign": {
+      "post": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Put cameras on a location (node_id null = take them off the tree)",
+        "operationId": "assign_api_v1_hierarchy_placements_assign_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationAssignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationAssignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/placements/export": {
+      "get": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Every camera with its location as CSV",
+        "operationId": "export_placements_api_v1_hierarchy_placements_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/placements/import": {
+      "post": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Place cameras from CSV: camera (id or name) + level columns (dry_run defaults to true)",
+        "operationId": "import_placements_api_v1_hierarchy_placements_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CsvImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hierarchy/reindex": {
+      "post": {
+        "tags": [
+          "Location hierarchy"
+        ],
+        "summary": "Rebuild the camera location index (repair tool)",
+        "operationId": "reindex_api_v1_hierarchy_reindex_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{camera_id}/placement": {
+      "get": {
+        "tags": [
+          "Location hierarchy",
+          "Cameras"
+        ],
+        "summary": "Where a camera is (null = not placed)",
+        "operationId": "get_placement_api_v1_cameras__camera_id__placement_get",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlacementOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Placement Api V1 Cameras  Camera Id  Placement Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Location hierarchy",
+          "Cameras"
+        ],
+        "summary": "Place a camera: node + optional own lat/lon/heading (all empty = remove)",
+        "operationId": "put_placement_api_v1_cameras__camera_id__placement_put",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlacementOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Put Placement Api V1 Cameras  Camera Id  Placement Put"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -8150,6 +8975,28 @@
               }
             ],
             "title": "Group Path"
+          },
+          "location_node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Node Id"
+          },
+          "location_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Path"
           }
         },
         "type": "object",
@@ -8475,6 +9322,16 @@
               }
             ],
             "title": "Group Path"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "type": "string",
@@ -9111,6 +9968,85 @@
           "recorded_seconds"
         ],
         "title": "CompleteIn"
+      },
+      "CsvImportIn": {
+        "properties": {
+          "csv": {
+            "type": "string",
+            "maxLength": 20000000,
+            "minLength": 1,
+            "title": "Csv"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "csv"
+        ],
+        "title": "CsvImportIn"
+      },
+      "CsvImportOut": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/CsvImportRowError"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run",
+          "rows",
+          "created",
+          "updated",
+          "unchanged",
+          "errors"
+        ],
+        "title": "CsvImportOut"
+      },
+      "CsvImportRowError": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "message"
+        ],
+        "title": "CsvImportRowError"
       },
       "DeletedIn": {
         "properties": {
@@ -11669,6 +12605,139 @@
         ],
         "title": "JobProgressIn"
       },
+      "LevelField": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,47}$",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "select"
+            ],
+            "title": "Type",
+            "default": "text"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "LevelField",
+        "description": "One extra field of a level's nodes, e.g. a pole's \"junction box\"."
+      },
+      "LevelIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,47}$",
+            "title": "Key",
+            "description": "Slug, also the CSV column name"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "has_geo": {
+            "type": "boolean",
+            "title": "Has Geo",
+            "default": false
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/LevelField"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "LevelIn"
+      },
+      "LevelOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth"
+          },
+          "has_geo": {
+            "type": "boolean",
+            "title": "Has Geo"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/LevelField"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "nodes": {
+            "type": "integer",
+            "title": "Nodes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name",
+          "depth",
+          "has_geo",
+          "fields",
+          "nodes"
+        ],
+        "title": "LevelOut"
+      },
       "LiveOut": {
         "properties": {
           "camera_id": {
@@ -11775,6 +12844,538 @@
           "webrtc"
         ],
         "title": "LiveStreamUrls"
+      },
+      "LocationAssignIn": {
+        "properties": {
+          "camera_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Camera Ids"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_ids",
+          "node_id"
+        ],
+        "title": "LocationAssignIn"
+      },
+      "LocationAssignOut": {
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated"
+        ],
+        "title": "LocationAssignOut"
+      },
+      "LocationCreate": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "attrs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attrs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "LocationCreate",
+        "description": "The level follows from the parent: a node under a district is a landmark (one level down)."
+      },
+      "LocationDeleteOut": {
+        "properties": {
+          "nodes": {
+            "type": "integer",
+            "title": "Nodes"
+          },
+          "cameras_moved": {
+            "type": "integer",
+            "title": "Cameras Moved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodes",
+          "cameras_moved"
+        ],
+        "title": "LocationDeleteOut"
+      },
+      "LocationDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "level_id": {
+            "type": "integer",
+            "title": "Level Id"
+          },
+          "level_key": {
+            "type": "string",
+            "title": "Level Key"
+          },
+          "level_name": {
+            "type": "string",
+            "title": "Level Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "path_label": {
+            "type": "string",
+            "title": "Path Label"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "attrs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attrs"
+          },
+          "child_nodes": {
+            "type": "integer",
+            "title": "Child Nodes"
+          },
+          "cameras_direct": {
+            "type": "integer",
+            "title": "Cameras Direct"
+          },
+          "cameras_total": {
+            "type": "integer",
+            "title": "Cameras Total"
+          },
+          "is_leaf_level": {
+            "type": "boolean",
+            "title": "Is Leaf Level"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "breadcrumb": {
+            "items": {
+              "$ref": "#/components/schemas/LocationRef"
+            },
+            "type": "array",
+            "title": "Breadcrumb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level_id",
+          "level_key",
+          "level_name",
+          "parent_id",
+          "depth",
+          "code",
+          "name",
+          "path",
+          "path_label",
+          "lat",
+          "lon",
+          "attrs",
+          "child_nodes",
+          "cameras_direct",
+          "cameras_total",
+          "is_leaf_level",
+          "created_at",
+          "updated_at",
+          "breadcrumb"
+        ],
+        "title": "LocationDetail"
+      },
+      "LocationOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "level_id": {
+            "type": "integer",
+            "title": "Level Id"
+          },
+          "level_key": {
+            "type": "string",
+            "title": "Level Key"
+          },
+          "level_name": {
+            "type": "string",
+            "title": "Level Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "path_label": {
+            "type": "string",
+            "title": "Path Label"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "attrs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attrs"
+          },
+          "child_nodes": {
+            "type": "integer",
+            "title": "Child Nodes"
+          },
+          "cameras_direct": {
+            "type": "integer",
+            "title": "Cameras Direct"
+          },
+          "cameras_total": {
+            "type": "integer",
+            "title": "Cameras Total"
+          },
+          "is_leaf_level": {
+            "type": "boolean",
+            "title": "Is Leaf Level"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level_id",
+          "level_key",
+          "level_name",
+          "parent_id",
+          "depth",
+          "code",
+          "name",
+          "path",
+          "path_label",
+          "lat",
+          "lon",
+          "attrs",
+          "child_nodes",
+          "cameras_direct",
+          "cameras_total",
+          "is_leaf_level",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "LocationOut"
+      },
+      "LocationRef": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "level_key": {
+            "type": "string",
+            "title": "Level Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "level_key"
+        ],
+        "title": "LocationRef"
+      },
+      "LocationUpdate": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "attrs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attrs"
+          }
+        },
+        "type": "object",
+        "title": "LocationUpdate",
+        "description": "Rename / re-code / geo / attrs, or move with `parent_id` (under another node of the parent's level)."
       },
       "LoginIn": {
         "properties": {
@@ -13226,6 +14827,190 @@
         ],
         "title": "Page[GroupOut]"
       },
+      "Page_LocationOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LocationOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[LocationOut]"
+      },
+      "PlacementIn": {
+        "properties": {
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          }
+        },
+        "type": "object",
+        "title": "PlacementIn"
+      },
+      "PlacementOut": {
+        "properties": {
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "path_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Label"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "effective_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Lat"
+          },
+          "effective_lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_id",
+          "node_id",
+          "path_label",
+          "lat",
+          "lon",
+          "heading",
+          "effective_lat",
+          "effective_lon"
+        ],
+        "title": "PlacementOut"
+      },
       "PreviewOut": {
         "properties": {
           "timezone": {
@@ -14215,6 +16000,104 @@
         "type": "object",
         "title": "ScheduleUpdate"
       },
+      "SchemaIn": {
+        "properties": {
+          "levels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LevelIn"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "SchemaIn",
+        "description": "Either `levels`, or `text`: the uploaded YAML / JSON file as it is (`{name?, levels: [...]}`)."
+      },
+      "SchemaOut": {
+        "properties": {
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelOut"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "nodes": {
+            "type": "integer",
+            "title": "Nodes"
+          },
+          "placed_cameras": {
+            "type": "integer",
+            "title": "Placed Cameras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "levels",
+          "nodes",
+          "placed_cameras"
+        ],
+        "title": "SchemaOut"
+      },
+      "SchemaPlan": {
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "title": "Applied"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelIn"
+            },
+            "type": "array",
+            "title": "Levels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "applied",
+          "changes",
+          "errors",
+          "levels"
+        ],
+        "title": "SchemaPlan",
+        "description": "PUT /hierarchy/schema: what changes (or would, on a dry run) and why a change is refused."
+      },
       "SegmentBatchIn": {
         "properties": {
           "node_id": {
@@ -15147,6 +17030,48 @@
           "sub"
         ],
         "title": "SuggestedOut"
+      },
+      "TemplateOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelIn"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "levels",
+          "text"
+        ],
+        "title": "TemplateOut"
       },
       "TimelineOut": {
         "properties": {

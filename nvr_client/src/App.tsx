@@ -11,6 +11,7 @@ import { SettingsProvider } from "@/lib/settings"
 
 // Each page is its own chunk, loaded on first visit.
 const GroupsPage = lazy(() => import("@/features/groups/GroupsPage").then((m) => ({ default: m.GroupsPage })))
+const LocationsPage = lazy(() => import("@/features/hierarchy/LocationsPage").then((m) => ({ default: m.LocationsPage })))
 const AssignmentsPage = lazy(() => import("@/features/assignments/AssignmentsPage").then((m) => ({ default: m.AssignmentsPage })))
 const CameraDetailPage = lazy(() => import("@/features/cameras/CameraDetailPage").then((m) => ({ default: m.CameraDetailPage })))
 const CamerasPage = lazy(() => import("@/features/cameras/CamerasPage").then((m) => ({ default: m.CamerasPage })))
@@ -51,6 +52,7 @@ export default function App() {
                   <Route path="nodes" element={<RequirePerm any={[Perm.NODES_MANAGE]}><NodesPage /></RequirePerm>} />
                   <Route path="nodes/:id" element={<RequirePerm any={[Perm.NODES_MANAGE]}><NodeDetailPage /></RequirePerm>} />
                   <Route path="groups" element={<RequirePerm any={[Perm.GROUPS_MANAGE]}><GroupsPage /></RequirePerm>} />
+                  <Route path="locations" element={<RequirePerm any={CAMERA_READ}><LocationsPage /></RequirePerm>} />
                   <Route path="assignments" element={<RequirePerm any={[Perm.ASSIGNMENTS]}><AssignmentsPage /></RequirePerm>} />
                   <Route path="access" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><AccessPage /></RequirePerm>} />
                   <Route path="audit" element={<RequirePerm any={[Perm.AUDIT_VIEW]}><AuditPage /></RequirePerm>} />

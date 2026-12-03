@@ -20,6 +20,7 @@ from app.cameras.services import create_camera_with_streams
 from app.cameras.utils import camera_options_out, camera_to_out, cameras_to_out
 from app.auth import scope as access
 from app.groups.services import camera_scope, check_group_id
+from app.hierarchy.services import location_scope
 from app.recordings.models import RecordingSegment
 from app.schedules.services import check_camera_recording
 from settings.settings import settings
@@ -77,6 +78,11 @@ def _parse_ids(ids: str | None) -> list[int] | None:
     return out
 
 
+def _and(*qs: Q | None) -> Q | None:
+    parts = [q for q in qs if q is not None]
+    return Q(*parts) if parts else None
+
+
 def _camera_query(q: str | None, enabled: bool | None, node_id: int | None, stream_status: StreamStatus | None,
                   ids: list[int] | None, sort: str, scope: Q | None = None):
     """Shared filters of the camera list and the picker list. Ordered on a unique key so pages are stable."""
@@ -107,8 +113,11 @@ async def list_cameras(
     group_id: int | None = Query(default=None, description="Cameras directly in this group"),
     ungrouped: bool = Query(default=False, description="Only cameras in no group"),
     recursive: bool = Query(default=False, description="With group_id: also every sub-group's cameras"),
+    location_node_id: int | None = Query(default=None, description="Cameras at this location or anywhere below it"),
+    unplaced: bool = Query(default=False, description="Only cameras on no location"),
+    location_direct: bool = Query(default=False, description="With location_node_id: only cameras on that location itself"),
 ):
-    scope = await camera_scope(group_id, ungrouped, recursive)
+    scope = _and(await camera_scope(group_id, ungrouped, recursive), await location_scope(location_node_id, unplaced, location_direct))
     qs = _camera_query(q, enabled, node_id, stream_status, _parse_ids(ids), sort, scope)
     if (visible := await access.camera_q()) is not None:
         qs = qs.filter(visible)
@@ -125,9 +134,12 @@ async def camera_options(
     group_id: int | None = Query(default=None, description="Cameras directly in this group"),
     ungrouped: bool = Query(default=False, description="Only cameras in no group"),
     recursive: bool = Query(default=False, description="With group_id: also every sub-group's cameras"),
+    location_node_id: int | None = Query(default=None, description="Cameras at this location or anywhere below it"),
+    unplaced: bool = Query(default=False, description="Only cameras on no location"),
+    location_direct: bool = Query(default=False, description="With location_node_id: only cameras on that location itself"),
 ):
     """`id`, `name` and what a picker or a live tile needs, without the full camera (streams, ONVIF details)."""
-    scope = await camera_scope(group_id, ungrouped, recursive)
+    scope = _and(await camera_scope(group_id, ungrouped, recursive), await location_scope(location_node_id, unplaced, location_direct))
     qs = _camera_query(q, enabled, node_id, None, _parse_ids(ids), "name", scope)
     if (visible := await access.camera_q()) is not None:
         qs = qs.filter(visible)

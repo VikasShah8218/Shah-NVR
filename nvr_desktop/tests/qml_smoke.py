@@ -358,6 +358,89 @@ Item {
             QTest.keyClick(window, Qt.Key.Key_Escape)
             settle()
 
+            # Location hierarchy (docs/ESSI-Service-doc/21_HIERARCHY_DESKTOP_PLAN.md): empty state, the page with a
+            # tree / detail / cameras, the dialogs, the Live Locations tab and the camera form Location row.
+            locations, manage_loc, live_loc = stores["Locations"], stores["ManageLocations"], stores["LiveLocations"]
+            locations._schema_loaded = True
+            locations.schemaChanged.emit()
+            router.go("locations")
+            settle()
+            assert visible("locationsPage") and "No location hierarchy yet" in texts(), texts()
+            levels = [{"id": 1, "key": "region", "name": "Region", "depth": 0, "has_geo": False, "fields": [], "nodes": 1},
+                      {"id": 2, "key": "pole", "name": "Pole", "depth": 1, "has_geo": True, "nodes": 1,
+                       "fields": [{"key": "phase", "label": "Phase", "type": "select", "options": ["1", "2"], "required": False},
+                                  {"key": "jb", "label": "Junction box", "type": "text", "options": None, "required": True}]}]
+            locations._schema = {"levels": levels, "nodes": 2, "placed_cameras": 1}
+            locations.schemaChanged.emit()
+            region = {"id": 1, "level_id": 1, "level_key": "region", "level_name": "Region", "parent_id": None, "depth": 0,
+                      "code": "KA", "name": "Kashmir", "path": "/1/", "path_label": "Kashmir", "lat": None, "lon": None,
+                      "attrs": None, "child_nodes": 1, "cameras_direct": 0, "cameras_total": 1, "is_leaf_level": False}
+            pole = {**region, "id": 2, "level_id": 2, "level_key": "pole", "level_name": "Pole", "parent_id": 1, "depth": 1,
+                    "code": "P0134", "name": "P0134", "path": "/1/2/", "path_label": "Kashmir › P0134", "lat": 34.0191716,
+                    "lon": 75.3186801, "attrs": {"jb": "JB-7", "phase": "2"}, "child_nodes": 0, "cameras_direct": 1,
+                    "is_leaf_level": True}
+            for tree in (manage_loc, live_loc):
+                tree._lists.update({"n:root": [region], "n:1": [pole], "c:2": [options[0]]})
+                tree._totals.update({"n:root": 1, "n:1": 1, "c:2": 1})
+                tree._expanded = ["loc-1", "loc-2"]
+                tree._rebuild()
+            locations._node_id = 2
+            locations._detail = {**pole, "breadcrumb": [{"id": 1, "name": "Kashmir", "level_key": "region"}]}
+            locations.changed.emit()
+            locations.cameras._apply([{**options[0], "location_node_id": 2, "location_path": "Kashmir › P0134"}], 1)
+            settle()
+            assert "Where cameras are: Region › Pole" in texts() and "34.019172, 75.318680" in texts(), texts()
+            assert "Junction box" in texts() and "JB-7" in texts() and "1 here · 1 with everything below" in texts(), texts()
+            assert "P0134" in texts() and "Kashmir › P0134" in texts() and "Gate" in texts(), texts()
+            assert window.grabWindow().save(str(output / "locations.png"))
+            from PySide6.QtCore import Q_ARG as _QA
+            schema_dialog = window.findChild(QObject, "schemaDialog")
+            QMetaObject.invokeMethod(schema_dialog, "openDialog")
+            settle()
+            assert "Location hierarchy" in texts() and visible("schemaEditor"), texts()
+            locations._plan = {"applied": False, "changes": ["Rename level 1: Region -> Zone"], "errors": [],
+                               "levels": [{"name": "Zone"}, {"name": "Pole"}]}
+            locations.planChanged.emit()
+            settle()
+            assert "Check: Zone › Pole" in texts() and "• Rename level 1: Region -> Zone" in texts(), texts()
+            assert window.grabWindow().save(str(output / "locations-schema.png"))
+            schema_dialog.close()
+            settle()
+            form_dialog = window.findChild(QObject, "locationFormDialog")
+            QMetaObject.invokeMethod(form_dialog, "openEdit", _QA("QVariant", pole))
+            settle()
+            assert "Edit pole" in texts() and visible("locationLatField") and "Junction box *" in texts(), texts()
+            assert window.grabWindow().save(str(output / "locations-form.png"))
+            form_dialog.close()
+            settle()
+            import_dialog = window.findChild(QObject, "importDialog")
+            QMetaObject.invokeMethod(import_dialog, "openFor", _QA("QVariant", "nodes"))
+            locations._import = {"dry_run": True, "rows": 124, "created": 120, "updated": 1, "unchanged": 3,
+                                 "errors": [{"row": 7, "message": "No location in this row"}]}
+            locations.importChanged.emit()
+            settle()
+            assert "Import locations" in texts() and "row 7: No location in this row" in texts(), texts()
+            assert any(t.startswith("Check (nothing saved yet): 124 rows") for t in texts()), texts()
+            import_dialog.close()
+            settle()
+            for name, method, arg in (("placeCamerasDialog", "openFor", pole), ("deleteLocationDialog", "openFor", pole)):
+                dlg = window.findChild(QObject, name)
+                QMetaObject.invokeMethod(dlg, method, _QA("QVariant", arg))
+                settle()
+                dlg.close()
+                settle()
+            stores["Prefs"].liveSidebarTab = "locations"
+            stores["Live"]._scope = {"locationId": 1, "name": "Kashmir"}
+            stores["Live"].pagesChanged.emit()
+            router.go("live")
+            settle()
+            assert visible("liveLocationTree") and "Kashmir" in texts() and "P0134" in texts(), texts()
+            assert "Locations" in texts(), texts()
+            assert window.grabWindow().save(str(output / "live-locations.png"))
+            stores["Live"]._scope = None
+            stores["Live"].pagesChanged.emit()
+            stores["Prefs"].liveSidebarTab = "all"
+
             router.go("live")
             stores["Live"].place(1, 0)
             settle()
@@ -560,6 +643,18 @@ Item {
             pre = next(o for o in walk(window) if o.objectName() == "eventPre")
             assert pre.property("text") == "5", pre.property("text")
             assert window.grabWindow().save(str(output / "camera-form-event.png"))
+            form.close()
+            QTest.qWait(300)
+            settle()
+            QMetaObject.invokeMethod(form, "openFor", Q_ARG("QVariant", {**camera, "location": {
+                "camera_id": 1, "node_id": 2, "path_label": "Kashmir › P0134", "lat": None, "lon": None, "heading": 90.0,
+                "effective_lat": 34.01, "effective_lon": 75.31}}))
+            QTest.qWait(300)
+            settle()
+            assert visible("cameraLocationPicker") and "Kashmir › P0134" in texts(), texts()
+            heading = next(o for o in walk(window) if o.objectName() == "cameraHeadingField")
+            assert heading.property("text") == "90", heading.property("text")
+            assert window.grabWindow().save(str(output / "camera-form-location.png"))
             form.close()
             QTest.qWait(300)
             settle()

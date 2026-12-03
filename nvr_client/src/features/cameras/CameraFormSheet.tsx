@@ -1,10 +1,11 @@
 import { Info, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
-import { useCreateCamera, useSyncStreams, useUpdateCamera } from "@/api/queries"
+import { useCreateCamera, useHierarchySchema, useSetPlacement, useSyncStreams, useUpdateCamera } from "@/api/queries"
 import type { Camera, RecordingMode, StreamIn } from "@/api/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { GroupPicker } from "@/components/GroupPicker"
+import { LocationPicker } from "@/components/LocationPicker"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
@@ -69,6 +70,14 @@ export function CameraFormSheet({
   const [enabled, setEnabled] = useState(camera?.enabled ?? true)
   const [hasPtz, setHasPtz] = useState(camera?.has_ptz ?? false)
   const [groupId, setGroupId] = useState<number | null>(camera?.group_id ?? null)
+  // location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md): saved separately, after the camera
+  const hierarchy = useHierarchySchema()
+  const setPlacement = useSetPlacement()
+  const place0 = camera?.location
+  const [locationId, setLocationId] = useState<number | null>(place0?.node_id ?? null)
+  const [lat, setLat] = useState(place0?.lat != null ? String(place0.lat) : "")
+  const [lon, setLon] = useState(place0?.lon != null ? String(place0.lon) : "")
+  const [heading, setHeading] = useState(place0?.heading != null ? String(place0.heading) : "")
   const [recMode, setRecMode] = useState<RecordingMode>((camera?.recording_mode as RecordingMode | undefined) ?? "always")
   const [recSchedule, setRecSchedule] = useState<number | null>(camera?.recording_schedule_id ?? null)
   const [events, setEvents] = useState<EventSettings>(camera
@@ -95,6 +104,11 @@ export function CameraFormSheet({
     if (!untilFull && (!Number.isInteger(r) || r < 1)) errs.push("Retention must be a whole number of days (1 or more).")
     if (recMode === "schedule" && recSchedule == null) errs.push("Choose a recording schedule.")
     if (!eventSettingsValid(events)) errs.push("Event seconds: before 0–60, after 0–600 (whole seconds).")
+    const la = Number(lat), lo = Number(lon), hd = Number(heading)
+    if ((lat.trim() === "") !== (lon.trim() === "")) errs.push("Location: enter latitude and longitude together.")
+    else if (lat.trim() && (Number.isNaN(la) || Number.isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180))
+      errs.push("Location: latitude -90..90, longitude -180..180.")
+    if (heading.trim() && (Number.isNaN(hd) || hd < 0 || hd >= 360)) errs.push("Location: heading 0..359 degrees.")
     return errs
   }
 
@@ -119,8 +133,9 @@ export function CameraFormSheet({
   }
 
   const save = async (used: StreamDraft[], toIn: (s: StreamDraft) => StreamIn) => {
+    let cameraId = camera?.id
     if (!camera) {
-      await create.mutateAsync({
+      cameraId = (await create.mutateAsync({
         name: name.trim(),
         description: description.trim() || null,
         username: username.trim() || null,
@@ -137,7 +152,7 @@ export function CameraFormSheet({
         onvif_events_enabled: false, // switched on in the Camera events tab (it needs the ONVIF address)
         onvif_events_store_other: false,
         streams: used.map(toIn),
-      })
+      })).id
     } else {
       await update.mutateAsync({
         id: camera.id,
@@ -172,9 +187,17 @@ export function CameraFormSheet({
         remove: camera.streams.map((s) => s.profile).filter((p) => !keep.has(p)),
       })
     }
+    const place = {
+      node_id: locationId, lat: lat.trim() ? Number(lat) : null, lon: lon.trim() ? Number(lon) : null,
+      heading: heading.trim() ? Number(heading) : null,
+    }
+    const before = { node_id: place0?.node_id ?? null, lat: place0?.lat ?? null, lon: place0?.lon ?? null, heading: place0?.heading ?? null }
+    if (cameraId != null && JSON.stringify(place) !== JSON.stringify(before)) {
+      await setPlacement.mutateAsync({ cameraId, body: place })
+    }
   }
 
-  const busy = create.isPending || update.isPending || syncStreams.isPending
+  const busy = create.isPending || update.isPending || syncStreams.isPending || setPlacement.isPending
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -199,6 +222,20 @@ export function CameraFormSheet({
             <Label>Group</Label>
             <GroupPicker className="w-full" value={groupId} onChange={(id) => setGroupId(id)} noneLabel="No group" />
           </div>
+          {(hierarchy.data?.levels.length ?? 0) > 0 && (
+            <div className="grid gap-1.5">
+              <Label>Location</Label>
+              <LocationPicker className="w-full" value={locationId} onChange={(id) => setLocationId(id)} noneLabel="No location" />
+              <div className="grid grid-cols-3 gap-2">
+                <Input aria-label="Camera latitude" inputMode="decimal" placeholder="Own latitude" value={lat} onChange={(e) => setLat(e.target.value)} />
+                <Input aria-label="Camera longitude" inputMode="decimal" placeholder="Own longitude" value={lon} onChange={(e) => setLon(e.target.value)} />
+                <Input aria-label="Camera heading" inputMode="decimal" placeholder="Heading °" value={heading} onChange={(e) => setHeading(e.target.value)} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Own point and heading are optional: without them the camera uses its location's point.
+              </p>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="user">Username</Label>

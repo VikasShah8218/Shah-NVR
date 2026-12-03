@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from app.features.events import event_settings
+from app.features.hierarchy.forms import placement_body, validate_placement
 
 PROFILE_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
 URL_RE = re.compile(r"^(rtsps?|rtmp|srt|https?)://", re.IGNORECASE)
@@ -54,7 +55,18 @@ def validate(form: dict) -> list[str]:
         errors.append("Choose a recording schedule.")
     if form.get("events") and not event_settings.valid(form["events"]):
         errors.append(event_settings.INVALID_TEXT)
+    place = form.get("placement")
+    if place:  # only when the form shows the Location row (a location hierarchy exists)
+        errors += validate_placement(place.get("lat"), place.get("lon"), place.get("heading"))
     return errors
+
+
+def placement_of(form: dict) -> dict | None:
+    """The placement body the form asks for (None = the form has no Location row)."""
+    place = form.get("placement")
+    if not place:
+        return None
+    return placement_body(place.get("node_id") or 0, place.get("lat"), place.get("lon"), place.get("heading"))
 
 
 def _schedule_id(form: dict) -> int | None:

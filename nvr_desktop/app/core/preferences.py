@@ -120,10 +120,11 @@ class Preferences(QObject):
         self._set("sidebarCollapsed", bool(value), self.sidebarCollapsedChanged)
 
     def _get_live_sidebar_tab(self) -> str:
-        return "all" if self._get("live/sidebarTab", "groups") == "all" else "groups"
+        value = self._get("live/sidebarTab", "groups")
+        return value if value in ("all", "locations") else "groups"
 
     def _set_live_sidebar_tab(self, value: str) -> None:
-        self._set("live/sidebarTab", "all" if value == "all" else "groups", self.liveSidebarTabChanged)
+        self._set("live/sidebarTab", value if value in ("all", "locations") else "groups", self.liveSidebarTabChanged)
 
     def _get_node_access(self) -> str:
         value = self._get("nodeAccess", "auto")
@@ -190,13 +191,15 @@ class Preferences(QObject):
         self._store.setValue(f"groupTrees/{key}", raw)
 
     def live_scope(self) -> dict | None:
-        """The group played on the grid ({"groupId", "name"}; docs/GROUPING_PLAN.md), or None."""
+        """The group or location played on the grid ({"groupId" | "locationId", "name"}), or None."""
         try:
             scope = json.loads(self._store.value(f"{self._profile}live/scope", "null"))
         except (TypeError, ValueError):
             return None
         if isinstance(scope, dict) and isinstance(scope.get("groupId"), int) and scope["groupId"] > 0:
             return {"groupId": scope["groupId"], "name": str(scope.get("name") or "")}
+        if isinstance(scope, dict) and isinstance(scope.get("locationId"), int) and scope["locationId"] > 0:
+            return {"locationId": scope["locationId"], "name": str(scope.get("name") or "")}
         return None
 
     def save_live_scope(self, scope: dict | None) -> None:

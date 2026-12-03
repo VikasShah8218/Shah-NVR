@@ -45,6 +45,18 @@ class Stream(ApiModel):
     audio_last_observed_at: datetime | None = None
 
 
+class Placement(ApiModel):
+    """Where a camera is on the location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md)."""
+    camera_id: int
+    node_id: int | None = None
+    path_label: str | None = None  # "Kashmir › Anantnag › PP Sangam › P0130"
+    lat: float | None = None
+    lon: float | None = None
+    heading: float | None = None
+    effective_lat: float | None = None  # own point, else the nearest location above with one
+    effective_lon: float | None = None
+
+
 class CameraOption(ApiModel):
     """Small picker / live-sidebar row (GET /api/v1/cameras/options)."""
     id: int
@@ -56,6 +68,8 @@ class CameraOption(ApiModel):
     node_id: int | None = None
     group_id: int | None = None
     group_path: str | None = None  # "Anantnag › Bijbehara"
+    location_node_id: int | None = None
+    location_path: str | None = None
 
 
 class CameraGroup(ApiModel):
@@ -78,6 +92,79 @@ class CameraGroup(ApiModel):
 
 class GroupDetail(CameraGroup):
     breadcrumb: list[dict] = []  # [{id, name}] ancestors from the top (not the group itself)
+
+
+# ---------------------------------------------------------------- location hierarchy (20_HIERARCHY_PLAN.md)
+class LevelField(ApiModel):
+    key: str
+    label: str
+    type: str = "text"  # text | number | select
+    options: list[str] | None = None
+    required: bool = False
+
+
+class HierarchyLevel(ApiModel):
+    id: int
+    key: str
+    name: str
+    depth: int
+    has_geo: bool = False
+    fields: list[LevelField] = []
+    nodes: int = 0
+
+
+class HierarchySchema(ApiModel):
+    levels: list[HierarchyLevel] = []
+    nodes: int = 0
+    placed_cameras: int = 0
+
+
+class SchemaPlan(ApiModel):
+    applied: bool
+    changes: list[str] = []
+    errors: list[str] = []
+    levels: list[dict] = []
+
+
+class HierarchyTemplate(ApiModel):
+    key: str
+    name: str
+    description: str | None = None
+    levels: list[dict] = []
+    text: str = ""
+
+
+class LocationNode(ApiModel):
+    id: int
+    level_id: int
+    level_key: str
+    level_name: str
+    parent_id: int | None = None
+    depth: int = 0
+    code: str | None = None
+    name: str
+    path: str = ""
+    path_label: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    attrs: dict[str, Any] | None = None
+    child_nodes: int = 0
+    cameras_direct: int = 0
+    cameras_total: int = 0
+    is_leaf_level: bool = False
+
+
+class LocationDetail(LocationNode):
+    breadcrumb: list[dict] = []  # [{id, name, level_key}] from the top (not the node itself)
+
+
+class CsvImportResult(ApiModel):
+    dry_run: bool
+    rows: int = 0
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    errors: list[dict] = []  # [{row, message}]
 
 
 class CameraAlert(ApiModel):
@@ -126,6 +213,7 @@ class Camera(ApiModel):
     onvif_checked_at: datetime | None = None
     group_id: int | None = None
     group_path: str | None = None
+    location: Placement | None = None  # location hierarchy; None = not placed (or an older central)
     # recording schedules (docs/RECORDING_SCHEDULES_PLAN.md); defaults = an older central without schedules
     recording_mode: str = "always"  # always | schedule | event | never
     recording_schedule_id: int | None = None

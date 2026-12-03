@@ -341,6 +341,215 @@ export interface paths {
         patch: operations["update_group_api_v1_groups__group_id__patch"];
         trace?: never;
     };
+    "/api/v1/hierarchy/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The levels of the location hierarchy */
+        get: operations["get_schema_api_v1_hierarchy_schema_get"];
+        /** Upload / replace the levels (dry_run=true: only report the changes) */
+        put: operations["put_schema_api_v1_hierarchy_schema_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shipped schema templates */
+        get: operations["list_templates_api_v1_hierarchy_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Children of a location, or the top level (paged) */
+        get: operations["list_nodes_api_v1_hierarchy_nodes_get"];
+        put?: never;
+        /** Create Node */
+        post: operations["create_node_api_v1_hierarchy_nodes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Locations whose name contains `q` (or whose code is `q`), on one level or all */
+        get: operations["search_nodes_api_v1_hierarchy_nodes_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every location as CSV (one column pair per level) */
+        get: operations["export_nodes_api_v1_hierarchy_nodes_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create / update locations from CSV (dry_run defaults to true) */
+        post: operations["import_nodes_api_v1_hierarchy_nodes_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Node */
+        get: operations["get_node_api_v1_hierarchy_nodes__node_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a location (409 when it has locations below, unless subtree=true). Its cameras move up to the parent location; cameras are never deleted. */
+        delete: operations["delete_node_api_v1_hierarchy_nodes__node_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename / code / geo / fields, or move (parent_id: another location of the parent's level) */
+        patch: operations["update_node_api_v1_hierarchy_nodes__node_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/hierarchy/placements/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put cameras on a location (node_id null = take them off the tree) */
+        post: operations["assign_api_v1_hierarchy_placements_assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/placements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every camera with its location as CSV */
+        get: operations["export_placements_api_v1_hierarchy_placements_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/placements/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Place cameras from CSV: camera (id or name) + level columns (dry_run defaults to true) */
+        post: operations["import_placements_api_v1_hierarchy_placements_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuild the camera location index (repair tool) */
+        post: operations["reindex_api_v1_hierarchy_reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/{camera_id}/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a camera is (null = not placed) */
+        get: operations["get_placement_api_v1_cameras__camera_id__placement_get"];
+        /** Place a camera: node + optional own lat/lon/heading (all empty = remove) */
+        put: operations["put_placement_api_v1_cameras__camera_id__placement_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules": {
         parameters: {
             query?: never;
@@ -2205,6 +2414,10 @@ export interface components {
             group_id?: number | null;
             /** Group Path */
             group_path?: string | null;
+            /** Location Node Id */
+            location_node_id?: number | null;
+            /** Location Path */
+            location_path?: string | null;
         };
         /** CameraOut */
         CameraOut: {
@@ -2305,6 +2518,7 @@ export interface components {
             group_id?: number | null;
             /** Group Path */
             group_path?: string | null;
+            location?: components["schemas"]["PlacementOut"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2503,6 +2717,38 @@ export interface components {
             encoder: string;
             /** Recorded Seconds */
             recorded_seconds: number;
+        };
+        /** CsvImportIn */
+        CsvImportIn: {
+            /** Csv */
+            csv: string;
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+        };
+        /** CsvImportOut */
+        CsvImportOut: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Rows */
+            rows: number;
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Errors */
+            errors: components["schemas"]["CsvImportRowError"][];
+        };
+        /** CsvImportRowError */
+        CsvImportRowError: {
+            /** Row */
+            row: number;
+            /** Message */
+            message: string;
         };
         /** DeletedIn */
         DeletedIn: {
@@ -3438,6 +3684,63 @@ export interface components {
             /** Progress Percent */
             progress_percent: number;
         };
+        /**
+         * LevelField
+         * @description One extra field of a level's nodes, e.g. a pole's "junction box".
+         */
+        LevelField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @default text
+             * @enum {string}
+             */
+            type: "text" | "number" | "select";
+            /** Options */
+            options?: string[] | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+        };
+        /** LevelIn */
+        LevelIn: {
+            /**
+             * Key
+             * @description Slug, also the CSV column name
+             */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Has Geo
+             * @default false
+             */
+            has_geo: boolean;
+            /** Fields */
+            fields?: components["schemas"]["LevelField"][];
+        };
+        /** LevelOut */
+        LevelOut: {
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Depth */
+            depth: number;
+            /** Has Geo */
+            has_geo: boolean;
+            /** Fields */
+            fields: components["schemas"]["LevelField"][];
+            /** Nodes */
+            nodes: number;
+        };
         /** LiveOut */
         LiveOut: {
             /** Camera Id */
@@ -3477,6 +3780,174 @@ export interface components {
             audio_sample_rate?: number | null;
             /** Audio Channels */
             audio_channels?: number | null;
+        };
+        /** LocationAssignIn */
+        LocationAssignIn: {
+            /** Camera Ids */
+            camera_ids: number[];
+            /** Node Id */
+            node_id: number | null;
+        };
+        /** LocationAssignOut */
+        LocationAssignOut: {
+            /** Updated */
+            updated: number;
+        };
+        /**
+         * LocationCreate
+         * @description The level follows from the parent: a node under a district is a landmark (one level down).
+         */
+        LocationCreate: {
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Name */
+            name: string;
+            /** Code */
+            code?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Attrs */
+            attrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** LocationDeleteOut */
+        LocationDeleteOut: {
+            /** Nodes */
+            nodes: number;
+            /** Cameras Moved */
+            cameras_moved: number;
+        };
+        /** LocationDetail */
+        LocationDetail: {
+            /** Id */
+            id: number;
+            /** Level Id */
+            level_id: number;
+            /** Level Key */
+            level_key: string;
+            /** Level Name */
+            level_name: string;
+            /** Parent Id */
+            parent_id: number | null;
+            /** Depth */
+            depth: number;
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Path Label */
+            path_label: string;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Attrs */
+            attrs: {
+                [key: string]: unknown;
+            } | null;
+            /** Child Nodes */
+            child_nodes: number;
+            /** Cameras Direct */
+            cameras_direct: number;
+            /** Cameras Total */
+            cameras_total: number;
+            /** Is Leaf Level */
+            is_leaf_level: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Breadcrumb */
+            breadcrumb: components["schemas"]["LocationRef"][];
+        };
+        /** LocationOut */
+        LocationOut: {
+            /** Id */
+            id: number;
+            /** Level Id */
+            level_id: number;
+            /** Level Key */
+            level_key: string;
+            /** Level Name */
+            level_name: string;
+            /** Parent Id */
+            parent_id: number | null;
+            /** Depth */
+            depth: number;
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Path Label */
+            path_label: string;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Attrs */
+            attrs: {
+                [key: string]: unknown;
+            } | null;
+            /** Child Nodes */
+            child_nodes: number;
+            /** Cameras Direct */
+            cameras_direct: number;
+            /** Cameras Total */
+            cameras_total: number;
+            /** Is Leaf Level */
+            is_leaf_level: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LocationRef */
+        LocationRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Level Key */
+            level_key: string;
+        };
+        /**
+         * LocationUpdate
+         * @description Rename / re-code / geo / attrs, or move with `parent_id` (under another node of the parent's level).
+         */
+        LocationUpdate: {
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Attrs */
+            attrs?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** LoginIn */
         LoginIn: {
@@ -3956,6 +4427,47 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[LocationOut] */
+        Page_LocationOut_: {
+            /** Items */
+            items: components["schemas"]["LocationOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** PlacementIn */
+        PlacementIn: {
+            /** Node Id */
+            node_id?: number | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Heading */
+            heading?: number | null;
+        };
+        /** PlacementOut */
+        PlacementOut: {
+            /** Camera Id */
+            camera_id: number;
+            /** Node Id */
+            node_id: number | null;
+            /** Path Label */
+            path_label: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Heading */
+            heading: number | null;
+            /** Effective Lat */
+            effective_lat: number | null;
+            /** Effective Lon */
+            effective_lon: number | null;
+        };
         /** PreviewOut */
         PreviewOut: {
             /** Timezone */
@@ -4307,6 +4819,39 @@ export interface components {
             /** Blocks */
             blocks?: components["schemas"]["ScheduleBlock"][] | null;
         };
+        /**
+         * SchemaIn
+         * @description Either `levels`, or `text`: the uploaded YAML / JSON file as it is (`{name?, levels: [...]}`).
+         */
+        SchemaIn: {
+            /** Levels */
+            levels?: components["schemas"]["LevelIn"][] | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** SchemaOut */
+        SchemaOut: {
+            /** Levels */
+            levels: components["schemas"]["LevelOut"][];
+            /** Nodes */
+            nodes: number;
+            /** Placed Cameras */
+            placed_cameras: number;
+        };
+        /**
+         * SchemaPlan
+         * @description PUT /hierarchy/schema: what changes (or would, on a dry run) and why a change is refused.
+         */
+        SchemaPlan: {
+            /** Applied */
+            applied: boolean;
+            /** Changes */
+            changes: string[];
+            /** Errors */
+            errors: string[];
+            /** Levels */
+            levels: components["schemas"]["LevelIn"][];
+        };
         /** SegmentBatchIn */
         SegmentBatchIn: {
             /** Node Id */
@@ -4633,6 +5178,19 @@ export interface components {
             main: string | null;
             /** Sub */
             sub: string | null;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Levels */
+            levels: components["schemas"]["LevelIn"][];
+            /** Text */
+            text: string;
         };
         /** TimelineOut */
         TimelineOut: {
@@ -5117,6 +5675,12 @@ export interface operations {
                 ungrouped?: boolean;
                 /** @description With group_id: also every sub-group's cameras */
                 recursive?: boolean;
+                /** @description Cameras at this location or anywhere below it */
+                location_node_id?: number | null;
+                /** @description Only cameras on no location */
+                unplaced?: boolean;
+                /** @description With location_node_id: only cameras on that location itself */
+                location_direct?: boolean;
                 /** @description Rows per page */
                 limit?: number;
                 /** @description Rows to skip */
@@ -5194,6 +5758,12 @@ export interface operations {
                 ungrouped?: boolean;
                 /** @description With group_id: also every sub-group's cameras */
                 recursive?: boolean;
+                /** @description Cameras at this location or anywhere below it */
+                location_node_id?: number | null;
+                /** @description Only cameras on no location */
+                unplaced?: boolean;
+                /** @description With location_node_id: only cameras on that location itself */
+                location_direct?: boolean;
                 /** @description Rows per page */
                 limit?: number;
                 /** @description Rows to skip */
@@ -5676,6 +6246,511 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schema_api_v1_hierarchy_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaOut"];
+                };
+            };
+        };
+    };
+    put_schema_api_v1_hierarchy_schema_put: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_hierarchy_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    list_nodes_api_v1_hierarchy_nodes_get: {
+        parameters: {
+            query?: {
+                /** @description Omit for the top level */
+                parent_id?: number | null;
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LocationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_node_api_v1_hierarchy_nodes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_nodes_api_v1_hierarchy_nodes_search_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                /** @description Level key, e.g. district */
+                level?: string | null;
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LocationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_nodes_api_v1_hierarchy_nodes_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_nodes_api_v1_hierarchy_nodes_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CsvImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_node_api_v1_hierarchy_nodes__node_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_node_api_v1_hierarchy_nodes__node_id__delete: {
+        parameters: {
+            query?: {
+                subtree?: boolean;
+            };
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDeleteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_node_api_v1_hierarchy_nodes__node_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_api_v1_hierarchy_placements_assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationAssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationAssignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_placements_api_v1_hierarchy_placements_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_placements_api_v1_hierarchy_placements_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CsvImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reindex_api_v1_hierarchy_reindex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_placement_api_v1_cameras__camera_id__placement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_placement_api_v1_cameras__camera_id__placement_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOut"] | null;
                 };
             };
             /** @description Validation Error */
