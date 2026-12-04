@@ -9761,6 +9761,11 @@
               }
             ],
             "title": "Scopes"
+          },
+          "allow_http": {
+            "type": "boolean",
+            "title": "Allow Http",
+            "default": false
           }
         },
         "type": "object",

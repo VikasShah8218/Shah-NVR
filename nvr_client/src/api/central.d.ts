@@ -2569,6 +2569,11 @@ export interface components {
             desktop_client_id?: string | null;
             /** Scopes */
             scopes?: string | null;
+            /**
+             * Allow Http
+             * @default false
+             */
+            allow_http: boolean;
         };
         /** AuthStatusOut */
         AuthStatusOut: {

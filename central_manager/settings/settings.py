@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     AUTH_WEB_CLIENT_ID: str = "snvr-web"  # public clients, handed to the apps by GET /auth/config
     AUTH_DESKTOP_CLIENT_ID: str = "snvr-desktop"
     AUTH_CLIENT_SCOPES: str = "openid profile email"
+    # Web sign-in on plain http (not https / localhost): the browser hides crypto.subtle there, so the web app
+    # uses its own SHA-256 for PKCE. Test LANs only: password and tokens cross the network unencrypted.
+    # docs/AUTH_HTTP_LAN_PLAN.md
+    AUTH_ALLOW_HTTP: bool = False
     AUTH_STATE_PATH: str = "./data/auth-state.json"  # SDK keys + revocations, so a restart works during an outage
     AUTH_INSTANCE_ID: str = ""  # name on the Auth Server's Downstream Sync page (empty = saved / random)
     AUTH_MAX_STALENESS_SECONDS: int = 0  # 0 = keep serving through an outage (token lifetime is the limit)
