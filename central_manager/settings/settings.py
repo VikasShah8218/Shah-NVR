@@ -2,6 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -86,6 +87,10 @@ class Settings(BaseSettings):
     AUTH_WEB_CLIENT_ID: str = "snvr-web"  # public clients, handed to the apps by GET /auth/config
     AUTH_DESKTOP_CLIENT_ID: str = "snvr-desktop"
     AUTH_CLIENT_SCOPES: str = "openid profile email"
+    # Web sign-in on plain http (not https / localhost): the browser hides crypto.subtle there, so the web app
+    # uses its own SHA-256 for PKCE. Test LANs only: password and tokens cross the network unencrypted.
+    # docs/AUTH_HTTP_LAN_PLAN.md
+    AUTH_ALLOW_HTTP: bool = False
     AUTH_STATE_PATH: str = "./data/auth-state.json"  # SDK keys + revocations, so a restart works during an outage
     AUTH_INSTANCE_ID: str = ""  # name on the Auth Server's Downstream Sync page (empty = saved / random)
     AUTH_MAX_STALENESS_SECONDS: int = 0  # 0 = keep serving through an outage (token lifetime is the limit)
@@ -108,6 +113,32 @@ class Settings(BaseSettings):
     # Central's address in the recorded-video links it returns (e.g. "http://192.168.1.3:8000"). Empty = the address
     # the outside server used to call the API (right unless central sits behind a proxy / NAT).
     EXT_PUBLIC_URL: str = ""
+
+    # ---------------- External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
+    # Files that did not come from our cameras (first source: ENS meeting recordings). Off = the ENS route answers 404.
+    EXTVIDEO_ENABLED: bool = False
+    EXTVIDEO_NODE_ID: int | None = None  # fixed storing node; empty = any healthy node with EXTVIDEO_ENABLED
+
+    @field_validator("EXTVIDEO_NODE_ID", mode="before")
+    @classmethod
+    def _empty_is_none(cls, v):  # "EXTVIDEO_NODE_ID=" in .env means "any node"
+        return None if isinstance(v, str) and not v.strip() else v
+
+    EXTVIDEO_TTL_DAYS: int = 30  # delete files N days after they completed (0 = keep)
+    EXTVIDEO_LINK_TTL_SECONDS: int = 21600  # signed play / download links (MEDIA_AUTH on)
+    EXTVIDEO_LEASE_SECONDS: int = 300  # a node's claim on a download; renewed by its progress reports
+    # ENS handoff: the contract of docs/essi-service-integration/ENS_VMS_INTEGRATION.md, never change it
+    ENS_HMAC_SECRET: str = ""  # shared with ENS (VMS_API_HMAC_SECRET there); never commit it
+    ENS_HMAC_SECRET_OLD: str = ""  # accepted while the key is being changed
+    ENS_HMAC_SKEW_SECONDS: int = 300
+    ENS_HANDOFF_PATH_PREFIX: str = "/api"  # ENS signs the path it calls, /api/v1/...
+    ENS_DOWNLOAD_ORIGINS: str = ""  # comma list of exact origins, e.g. https://sentinel-bridge.samsara-smartworld.com
+    ENS_MAX_ATTEMPTS: int = 5
+    ENS_MAX_RECEIPTS: int = 4096
+
+    @property
+    def ens_download_origins(self) -> list[str]:
+        return [o.strip() for o in self.ENS_DOWNLOAD_ORIGINS.split(",") if o.strip()]
 
     @property
     def cors_origins(self) -> list[str]:

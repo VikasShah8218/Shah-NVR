@@ -36,6 +36,7 @@ class AuthConfigOut(BaseModel):
     web_client_id: str | None = None
     desktop_client_id: str | None = None
     scopes: str | None = None
+    allow_http: bool = False  # oidc: web may sign in on plain http (AUTH_ALLOW_HTTP)
 
 
 class LoginIn(BaseModel):

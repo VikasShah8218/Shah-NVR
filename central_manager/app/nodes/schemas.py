@@ -107,6 +107,8 @@ class HeartbeatIn(BaseModel):
     onvif_server: dict[str, Any] | None = None
     # signed media links (40_EXTERNAL_STREAM_API_PLAN.md §6.3): {"enabled": bool, "secret_fp": "ab12cd34"}
     media_auth: dict[str, Any] | None = None
+    # External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md §6): {"enabled", "free_bytes", "used_bytes", "busy"}
+    extvideo: dict[str, Any] | None = None
     extra: dict[str, Any] | None = None
 
 

@@ -27,6 +27,7 @@ interface ConfigOut {
   mode?: "legacy" | "oidc"
   issuer?: string | null
   web_client_id?: string | null
+  allow_http?: boolean
   scopes?: string | null
 }
 
@@ -54,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((data) => {
         const mode = data.mode === "oidc" ? "oidc" : "legacy"
         const oidc = mode === "oidc" && data.issuer && data.web_client_id
-          ? { issuer: data.issuer, clientId: data.web_client_id, scopes: data.scopes || "openid profile email" }
+          ? { issuer: data.issuer, clientId: data.web_client_id, scopes: data.scopes || "openid profile email", allowHttp: !!data.allow_http }
           : null
         setConfig({ status: "ready", enabled: !!data.enabled, mode, oidc })
       })

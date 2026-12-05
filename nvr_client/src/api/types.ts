@@ -152,3 +152,11 @@ export interface NodeLogs {
   source: "agent" | "mediamtx"
   lines: string[]
 }
+
+// External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
+export type ExtVideoStatus = C["schemas"]["StatusOut"]
+export type ExtVideoCollection = C["schemas"]["CollectionSummary"]
+export type ExtVideoCollectionPage = C["schemas"]["CollectionPage"]
+export type ExtVideoCollectionDetail = C["schemas"]["CollectionDetail"]
+export type ExtVideoItem = C["schemas"]["ItemOut"]
+export type ExtVideoLink = C["schemas"]["LinkOut"]

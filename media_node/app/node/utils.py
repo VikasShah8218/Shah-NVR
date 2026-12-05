@@ -130,5 +130,27 @@ class CentralClient:
             "node_id": node_id, "code": code, "message": message[:512],
         })
 
+    # ---------------------------------------------------------------- External Video Store
+    async def extvideo_claim(self, node_id: int, free_bytes: int | None) -> dict | None:
+        return await self._request("POST", "/internal/v1/extvideo/claim", json={"node_id": node_id,
+                                                                              "free_bytes": free_bytes})
+
+    async def extvideo_progress(self, item_id: str, node_id: int, received_bytes: int) -> None:
+        await self._request("POST", f"/internal/v1/extvideo/{item_id}/progress",
+                            json={"node_id": node_id, "received_bytes": received_bytes})
+
+    async def extvideo_complete(self, item_id: str, node_id: int, **fields) -> None:
+        await self._request("POST", f"/internal/v1/extvideo/{item_id}/complete", json={"node_id": node_id, **fields})
+
+    async def extvideo_fail(self, item_id: str, node_id: int, message: str, retryable: bool = True) -> dict:
+        return await self._request("POST", f"/internal/v1/extvideo/{item_id}/fail",
+                                   json={"node_id": node_id, "message": message[:255], "retryable": retryable})
+
+    async def extvideo_deletions(self, node_id: int) -> list[dict]:
+        return await self._request("GET", "/internal/v1/extvideo/deletions", params={"node_id": node_id}) or []
+
+    async def extvideo_deleted(self, item_id: str, node_id: int) -> None:
+        await self._request("POST", f"/internal/v1/extvideo/{item_id}/deleted", json={"node_id": node_id})
+
 
 central = CentralClient()

@@ -95,6 +95,7 @@ async def heartbeat_tick() -> None:
         return
     from app.mediaauth.service import apply_central as apply_media_auth
     from app.mediaauth.service import report as media_report
+    from app.extvideo.service import report as extvideo_report
     from app.onvif_server.service import onvif_server
 
     payload = {
@@ -115,6 +116,7 @@ async def heartbeat_tick() -> None:
         "onvif_events": (event_reports := take_status()),
         "onvif_server": onvif_server.status(),
         "media_auth": media_report(),
+        "extvideo": await extvideo_report(),
     }
     try:
         data = await central.heartbeat(runtime.node_id, payload)

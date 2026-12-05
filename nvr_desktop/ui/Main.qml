@@ -27,6 +27,7 @@ ApplicationWindow {
         node: "pages/nodes/NodeDetailPage.qml",
         assignments: "pages/assignments/AssignmentsPage.qml",
         access: "pages/access/AccessPage.qml",
+        extvideo: "pages/extvideo/ExternalVideosPage.qml",
         audit: "pages/audit/AuditPage.qml",
         settings: "pages/settings/SettingsPage.qml"
     })

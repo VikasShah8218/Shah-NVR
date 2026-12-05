@@ -8,6 +8,7 @@ import {
   History,
   KeyRound,
   Plug,
+  Film,
   MapPinned,
   MonitorPlay,
   Radar,
@@ -42,6 +43,7 @@ export const NAV: NavItem[] = [
   { to: "/assignments", label: "Assignments", icon: ArrowLeftRight, perms: [Perm.ASSIGNMENTS] },
   { to: "/access", label: "Access", icon: KeyRound, perms: [Perm.ACCESS_MANAGE] },
   { to: "/api-clients", label: "API clients", icon: Plug, perms: [Perm.ACCESS_MANAGE] },
+  { to: "/external-videos", label: "External videos", icon: Film, perms: [Perm.EXTVIDEO_VIEW, Perm.EXTVIDEO_MANAGE] },
   { to: "/audit", label: "Audit log", icon: ScrollText, perms: [Perm.AUDIT_VIEW] },
   { to: "/settings", label: "Settings", icon: Settings, perms: [] },
 ]
