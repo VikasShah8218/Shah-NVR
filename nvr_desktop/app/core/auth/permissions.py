@@ -37,6 +37,7 @@ CAMERA_READ = (Perm.LIVE, Perm.PLAYBACK, Perm.EXPORT, Perm.CAMERAS_MANAGE, Perm.
 
 PERM_LABELS = {
     1: "Live view", 2: "Playback", 3: "Export", 4: "Bookmarks edit", 5: "PTZ control", 6: "PTZ admin", 7: "Audio",
+    8: "External videos view", 26: "External videos manage",
     20: "Cameras manage", 21: "Encoder", 22: "Groups manage", 23: "Nodes manage", 24: "Assignments", 25: "Backfill",
     30: "Access manage", 31: "Audit view", 40: "Dashboard",
 }
@@ -57,13 +58,14 @@ PAGE_PERMS: dict[str, tuple[int, ...]] = {
     "node": (Perm.NODES_MANAGE,),
     "assignments": (Perm.ASSIGNMENTS,),
     "access": (Perm.ACCESS_MANAGE,),
+    "extvideo": (Perm.EXTVIDEO_VIEW, Perm.EXTVIDEO_MANAGE),  # External videos (ENS recordings)
     "audit": (Perm.AUDIT_VIEW,),
     "settings": (),
 }
 
 # Sidebar order: the start page is the first of these the user may open.
 NAV_ORDER = ("dashboard", "live", "playback", "events", "cameras", "groups", "locations", "schedules", "discover", "nodes", "assignments", "access",
-             "audit", "settings")
+             "extvideo", "audit", "settings")
 
 
 def allows(is_admin: bool, permissions, any_of=()) -> bool:

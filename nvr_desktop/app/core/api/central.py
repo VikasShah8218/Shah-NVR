@@ -618,3 +618,34 @@ class CentralApi:
                          "limit": limit, "offset": offset})
         body = self._request("GET", "/api/v1/audit", params=params)
         return body["items"], body["total"]
+
+    # ------------------------------------------------------------------ external video store (ENS recordings)
+    # docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md §2. Plain dicts, like the audit log: the page only shows them.
+    def extvideo_status(self) -> dict:
+        return self._request("GET", "/api/v1/extvideo/status")
+
+    def extvideo_collections(self, *, q: str | None = None, source_system: str | None = None, state: str | None = None,
+                             limit: int = 25, offset: int = 0) -> tuple[list[dict], int]:
+        params = _clean({"q": (q or "").strip(), "source_system": source_system, "state": state,
+                         "limit": limit, "offset": offset})
+        body = self._request("GET", "/api/v1/extvideo/collections", params=params)
+        return body["items"], body["total"]
+
+    def extvideo_collection(self, collection_id: int) -> dict:
+        return self._request("GET", f"/api/v1/extvideo/collections/{collection_id}")
+
+    def extvideo_link(self, item_id: str, *, download: bool = False, access: str = "lan") -> dict:
+        """{url, expires_at}: a signed address on the storing node (play or download)."""
+        params = {"access": access if access in ("lan", "public") else "lan"}
+        if download:
+            params["download"] = "true"
+        return self._request("GET", f"/api/v1/extvideo/items/{quote(item_id, safe='')}/link", params=params)
+
+    def extvideo_retry(self, item_id: str) -> dict:
+        return self._request("POST", f"/api/v1/extvideo/items/{quote(item_id, safe='')}/retry")
+
+    def extvideo_delete(self, item_id: str) -> None:
+        self._request("DELETE", f"/api/v1/extvideo/items/{quote(item_id, safe='')}")
+
+    def extvideo_delete_collection(self, collection_id: int) -> None:
+        self._request("DELETE", f"/api/v1/extvideo/collections/{collection_id}")
