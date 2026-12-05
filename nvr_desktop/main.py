@@ -107,6 +107,7 @@ def build_app():
     from app.features.onvif.store import DiscoverStore
     from app.features.encoder.store import EncoderStore
     from app.features.events.store import EventsStore
+    from app.features.extvideo.store import ExtVideoDetailStore, ExtVideoStore
     from app.features.playback.bookmarks_store import BookmarksStore
     from app.features.playback.store import PlaybackStore
     from app.features.playback.sync_store import SyncStore
@@ -142,6 +143,7 @@ def build_app():
     cameras.saved.connect(lambda _id: schedules.notify_camera_changed())
     bookmarks = BookmarksStore(ctx, playback)
     sync = SyncStore(ctx, cameras, nodes, playback)  # synchronized multi-camera playback
+    ext_videos = ExtVideoStore(ctx)  # External videos (ENS meeting recordings)
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -182,6 +184,8 @@ def build_app():
         "SettingsPage": SettingsStore(ctx),
         "Access": AccessStore(ctx),
         "AuditLog": AuditStore(ctx),
+        "ExtVideos": ext_videos,
+        "ExtVideoDetail": ExtVideoDetailStore(ctx, ext_videos),
     }
     for name, instance in singletons.items():
         qmlRegisterSingletonInstance(type(instance), "App", 1, 0, name, instance)

@@ -99,6 +99,9 @@ def main():
                 item = next((o for o in walk(window) if o.objectName() == name), None)
                 return item is not None and bool(item.property("visible"))
 
+            def any_visible(name):  # several delegates share one name (e.g. a Play button per file)
+                return any(o.objectName() == name and bool(o.property("visible")) for o in walk(window))
+
             # Sign-in (docs/DESKTOP_AUTH_PLAN.md): with auth on and nobody signed in only the login form shows;
             # no page is loaded. The rest of the smoke runs with auth off (the built-in local admin).
             auth = stores["Auth"]
@@ -204,6 +207,73 @@ Item {
                     stores["Live"]._set_grid_total(40)  # 4 per page -> 10 grid pages
                     settle()
                     assert "10 pages" in texts() and window.findChild(QObject, "gridNext") is not None, texts()
+
+            # External videos (docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md): status tiles, meetings,
+            # the meeting panel with files / participants, the player bar and the large view.
+            from app.features.extvideo.format import collection_row
+            ext, det = stores["ExtVideos"], stores["ExtVideoDetail"]
+            ext._status = {"enabled": True, "ens_key_set": True, "ens_key_fingerprint": "68f53d7f",
+                           "ens_origins": ["http://192.168.1.3:8765"], "ttl_days": 30, "stored_bytes": 898182196,
+                           "counts": {"completed": 1, "error": 1}, "nodes": [{"node_id": 2, "name": "node-1",
+                           "online": True, "enabled": True, "free_bytes": 111e9, "chosen": True}]}
+            ext.statusChanged.emit()
+            meeting = {"id": 5, "source": "ens", "source_system": "trinetra", "external_ref": "bridge-ho1test01",
+                       "title": "Notify Meeting - Simulated session", "started_at": "2026-12-05T10:00:00Z",
+                       "created_at": "2026-12-05T11:00:00Z", "participant_count": 2, "items_total": 2,
+                       "items_ready": 1, "items_failed": 1, "items_active": 0, "total_bytes": 898182196}
+            ext._apply([collection_row(meeting)], 1)
+            ext._set_loading(False)
+            router.go("extvideo")
+            settle()
+            assert visible("nav-extvideo") and "Notify Meeting - Simulated session" in texts(), "meeting row"
+            assert "key 68f53d7f" in texts() and "1 failed" in texts(), "status tiles"
+            assert window.grabWindow().save(str(output / "extvideo.png"))
+            sheet = window.findChild(QObject, "extSheet")
+            assert sheet is not None
+            det.open(5)
+            QMetaObject.invokeMethod(sheet, "open")
+            det._apply({**meeting, "description": "Made by the smoke", "reason": "external_meeting_ended",
+                        "alert": {"message": "Simulated alert", "event_type": "test"},
+                        "created_by": {"display_name": "Control Room 1"},
+                        "participants": [{"identity": "t:1", "display_name": "Participant 1", "role": "participant"}],
+                        "files": [{"id": "ev_1", "original_filename": "1.mkv", "scope": "room_composite",
+                                   "status": "completed", "content_type": "video/mp4", "size_bytes": 898182196,
+                                   "size_expected": 979657783, "received_bytes": 979657783,
+                                   "duration_seconds": 4161.6, "attempts": 1, "node_name": "node-1",
+                                   "created_at": "2026-12-05T11:00:00Z"},
+                                  {"id": "ev_2", "original_filename": "p1.mp4", "scope": "participant",
+                                   "participant_name": "Participant 1", "status": "error", "content_type": "video/mp4",
+                                   "size_bytes": 0, "size_expected": 1000, "received_bytes": 0, "attempts": 5,
+                                   "last_error": "Link expired", "created_at": "2026-12-05T11:00:00Z"}]})
+            det._set_loading(False)
+            settle()
+            assert "Whole meeting" in texts() and "Participant: Participant 1" in texts(), texts()
+            assert "Link expired" in texts() and "Simulated alert (test)" in texts(), texts()
+            assert visible("extDeleteMeeting") and any_visible("extPlay"), "delete / play buttons"
+            assert window.grabWindow().save(str(output / "extvideo-sheet.png"))
+            det._refreshed = True  # no link refresh in the smoke (it would call central)
+            det._playing_id, det._playing_url, det._playing_label = "ev_1", (output / "none.mp4").as_uri(), "Whole meeting"
+            det._playing_seq += 1
+            det.playingChanged.emit()
+            settle()
+            assert any_visible("extSeek") and any_visible("extPlayPause"), "player bar"
+            assert window.grabWindow().save(str(output / "extvideo-player.png"))
+            large = window.findChild(QObject, "extLargeView")
+            QMetaObject.invokeMethod(large, "open")
+            settle()
+            assert large.property("opened") or large.property("visible")
+            assert window.grabWindow().save(str(output / "extvideo-large.png"))
+            QMetaObject.invokeMethod(large, "close")
+            settle()
+            det.stopPlaying()
+            QMetaObject.invokeMethod(sheet, "close")
+            settle()
+            ext._status = {"enabled": False}
+            ext.statusChanged.emit()
+            settle()
+            assert visible("extOff"), "module off"
+            router.go("dashboard")
+            settle()
 
             # Playback parity (2026-11-09): bookmark markers (point + range), the bookmarks panel, the
             # add dialog and the new transport buttons render without QML warnings.
@@ -680,6 +750,7 @@ Item {
             settle()
             assert visible("nav-live") and visible("nav-playback") and visible("nav-cameras")
             assert not visible("nav-nodes") and not visible("nav-access") and not visible("nav-audit")
+            assert not visible("nav-extvideo"), "External videos needs permission 8 or 26"
             assert visible("userMenuButton") and "Operator One" in texts(), texts()
             router.go("nodes")
             settle()

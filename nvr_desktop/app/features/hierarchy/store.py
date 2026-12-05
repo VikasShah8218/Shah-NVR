@@ -17,7 +17,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from app.core.api.errors import ApiError
 from app.core.context import AppContext
-from app.core.downloads import downloads_folder
+from app.core.downloads import downloads_folder, free_name  # noqa: F401 (free_name re-exported for tests)
 from app.core.paged_store import PagedStore
 from app.core.poller import Poller
 from app.core.store import BaseStore
@@ -39,16 +39,6 @@ def read_text_file(path_or_url: str) -> str:
     if path.stat().st_size > MAX_FILE_BYTES:
         raise ValueError(f"{path.name} is larger than 20 MB")
     return path.read_text(encoding="utf-8-sig")
-
-
-def free_name(folder: Path, name: str) -> Path:
-    """`folder/name`, or `name (2).ext`, `(3)`... when it exists: an export never overwrites a file."""
-    target = folder / name
-    stem, suffix, n = target.stem, target.suffix, 2
-    while target.exists():
-        target = folder / f"{stem} ({n}){suffix}"
-        n += 1
-    return target
 
 
 class LocationCamerasStore(PagedStore):

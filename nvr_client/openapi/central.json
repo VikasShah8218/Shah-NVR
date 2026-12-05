@@ -3754,6 +3754,513 @@
         }
       }
     },
+    "/api/v1/extvideo/status": {
+      "get": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Module switch, ENS key, storing nodes, counts",
+        "operationId": "status_api_v1_extvideo_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extvideo/collections": {
+      "get": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Meetings (collections), newest first",
+        "operationId": "list_collections_api_v1_extvideo_collections_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "source_system",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source System"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(ready|failed|active)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extvideo/collections/{collection_id}": {
+      "get": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "One meeting with its files",
+        "operationId": "get_collection_api_v1_extvideo_collections__collection_id__get",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Collection Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Delete every file of a meeting",
+        "operationId": "delete_collection_api_v1_extvideo_collections__collection_id__delete",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Collection Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extvideo/items/{item_id}/link": {
+      "get": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Signed play / download address on the node",
+        "operationId": "item_link_api_v1_extvideo_items__item_id__link_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Download"
+            }
+          },
+          {
+            "name": "access",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(lan|public)$",
+              "default": "lan",
+              "title": "Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extvideo/items/{item_id}/retry": {
+      "post": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Try a failed download again",
+        "operationId": "retry_item_api_v1_extvideo_items__item_id__retry_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extvideo/items/{item_id}": {
+      "delete": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Delete one file",
+        "operationId": "delete_item_api_v1_extvideo_items__item_id__delete",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/ens/satark-alert-meetings/{room_name}/recordings": {
+      "post": {
+        "tags": [
+          "ENS integration"
+        ],
+        "summary": "ENS hands off a finished meeting's recordings (HMAC)",
+        "operationId": "ingest_meeting_recordings_api_v1_integrations_ens_satark_alert_meetings__room_name__recordings_post",
+        "parameters": [
+          {
+            "name": "room_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/ens/satark-alert-meetings": {
+      "get": {
+        "tags": [
+          "ENS integration"
+        ],
+        "summary": "ENS meetings with their recordings, newest first",
+        "operationId": "list_meetings_api_v1_integrations_ens_satark_alert_meetings_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/ens/satark-alert-meetings/{room_name}": {
+      "get": {
+        "tags": [
+          "ENS integration"
+        ],
+        "summary": "One ENS meeting",
+        "operationId": "get_meeting_api_v1_integrations_ens_satark_alert_meetings__room_name__get",
+        "parameters": [
+          {
+            "name": "room_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/schedules": {
       "get": {
         "tags": [
@@ -7924,7 +8431,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeletedIn"
+                "$ref": "#/components/schemas/app__recordings__schemas__DeletedIn"
               }
             }
           }
@@ -7957,7 +8464,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ClaimIn"
+                "$ref": "#/components/schemas/app__backfill__schemas__ClaimIn"
               }
             }
           },
@@ -8144,7 +8651,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ClaimIn"
+                "$ref": "#/components/schemas/app__exports__schemas__ClaimIn"
               }
             }
           },
@@ -8206,7 +8713,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgressIn"
+                "$ref": "#/components/schemas/app__exports__schemas__ProgressIn"
               }
             }
           }
@@ -8259,7 +8766,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CompleteIn"
+                "$ref": "#/components/schemas/app__exports__schemas__CompleteIn"
               }
             }
           }
@@ -8305,7 +8812,289 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FailIn"
+                "$ref": "#/components/schemas/app__exports__schemas__FailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/extvideo/claim": {
+      "post": {
+        "tags": [
+          "Internal: External videos"
+        ],
+        "summary": "Claim",
+        "operationId": "claim_internal_v1_extvideo_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__extvideo__schemas__ClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ClaimOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Claim Internal V1 Extvideo Claim Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/extvideo/{item_id}/progress": {
+      "post": {
+        "tags": [
+          "Internal: External videos"
+        ],
+        "summary": "Progress",
+        "operationId": "progress_internal_v1_extvideo__item_id__progress_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__extvideo__schemas__ProgressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/extvideo/{item_id}/complete": {
+      "post": {
+        "tags": [
+          "Internal: External videos"
+        ],
+        "summary": "Complete",
+        "operationId": "complete_internal_v1_extvideo__item_id__complete_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__extvideo__schemas__CompleteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/extvideo/{item_id}/fail": {
+      "post": {
+        "tags": [
+          "Internal: External videos"
+        ],
+        "summary": "Fail",
+        "operationId": "fail_internal_v1_extvideo__item_id__fail_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__extvideo__schemas__FailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/extvideo/deletions": {
+      "get": {
+        "tags": [
+          "Internal: External videos"
+        ],
+        "summary": "Deletions",
+        "operationId": "deletions_internal_v1_extvideo_deletions_get",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeletionOut"
+                  },
+                  "title": "Response Deletions Internal V1 Extvideo Deletions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/extvideo/{item_id}/deleted": {
+      "post": {
+        "tags": [
+          "Internal: External videos"
+        ],
+        "summary": "Deleted",
+        "operationId": "deleted_internal_v1_extvideo__item_id__deleted_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__extvideo__schemas__DeletedIn"
               }
             }
           }
@@ -11538,18 +12327,69 @@
         ],
         "title": "ChangeResult"
       },
-      "ClaimIn": {
+      "ClaimOut": {
         "properties": {
-          "node_id": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "size_expected": {
             "type": "integer",
-            "title": "Node Id"
+            "title": "Size Expected"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "link_expires_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Expires At"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "collection_ref": {
+            "type": "string",
+            "title": "Collection Ref"
+          },
+          "created_date": {
+            "type": "string",
+            "title": "Created Date"
           }
         },
         "type": "object",
         "required": [
-          "node_id"
+          "id",
+          "url",
+          "filename",
+          "size_expected",
+          "content_type",
+          "attempt",
+          "max_attempts",
+          "collection_ref",
+          "created_date"
         ],
-        "title": "ClaimIn"
+        "title": "ClaimOut"
       },
       "ClaimedExportOut": {
         "properties": {
@@ -11793,42 +12633,309 @@
         ],
         "title": "ClusterHealthOut"
       },
-      "CompleteIn": {
+      "CollectionDetail": {
         "properties": {
-          "node_id": {
+          "id": {
             "type": "integer",
-            "title": "Node Id"
+            "title": "Id"
           },
-          "size_bytes": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source System"
+          },
+          "external_ref": {
+            "type": "string",
+            "title": "External Ref"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "participant_count": {
             "type": "integer",
-            "minimum": 1.0,
-            "title": "Size Bytes"
+            "title": "Participant Count"
           },
-          "sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Sha256"
+          "items_total": {
+            "type": "integer",
+            "title": "Items Total"
           },
-          "encoder": {
-            "type": "string",
-            "maxLength": 64,
-            "title": "Encoder"
+          "items_ready": {
+            "type": "integer",
+            "title": "Items Ready"
           },
-          "recorded_seconds": {
-            "type": "number",
-            "minimum": 0.0,
-            "title": "Recorded Seconds"
+          "items_failed": {
+            "type": "integer",
+            "title": "Items Failed"
+          },
+          "items_active": {
+            "type": "integer",
+            "title": "Items Active"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "handoff_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoff Type"
+          },
+          "alert": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Alert",
+            "default": {}
+          },
+          "created_by": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Created By",
+            "default": {}
+          },
+          "participants": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Participants",
+            "default": []
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
           }
         },
         "type": "object",
         "required": [
-          "node_id",
-          "size_bytes",
-          "sha256",
-          "encoder",
-          "recorded_seconds"
+          "id",
+          "source",
+          "external_ref",
+          "created_at",
+          "participant_count",
+          "items_total",
+          "items_ready",
+          "items_failed",
+          "items_active",
+          "total_bytes"
         ],
-        "title": "CompleteIn"
+        "title": "CollectionDetail"
+      },
+      "CollectionPage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "CollectionPage"
+      },
+      "CollectionSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source System"
+          },
+          "external_ref": {
+            "type": "string",
+            "title": "External Ref"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "participant_count": {
+            "type": "integer",
+            "title": "Participant Count"
+          },
+          "items_total": {
+            "type": "integer",
+            "title": "Items Total"
+          },
+          "items_ready": {
+            "type": "integer",
+            "title": "Items Ready"
+          },
+          "items_failed": {
+            "type": "integer",
+            "title": "Items Failed"
+          },
+          "items_active": {
+            "type": "integer",
+            "title": "Items Active"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "external_ref",
+          "created_at",
+          "participant_count",
+          "items_total",
+          "items_ready",
+          "items_failed",
+          "items_active",
+          "total_bytes"
+        ],
+        "title": "CollectionSummary"
       },
       "CsvImportIn": {
         "properties": {
@@ -11909,23 +13016,6 @@
         ],
         "title": "CsvImportRowError"
       },
-      "DeletedIn": {
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Ids"
-          }
-        },
-        "type": "object",
-        "required": [
-          "ids"
-        ],
-        "title": "DeletedIn"
-      },
       "DeletionItem": {
         "properties": {
           "id": {
@@ -11955,6 +13045,30 @@
           "file_path"
         ],
         "title": "DeletionItem"
+      },
+      "DeletionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "relpath": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relpath"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "DeletionOut"
       },
       "DeviceIn": {
         "properties": {
@@ -14447,30 +15561,18 @@
         ],
         "title": "ExtWebrtc"
       },
-      "FailIn": {
+      "FailOut": {
         "properties": {
-          "node_id": {
-            "type": "integer",
-            "title": "Node Id"
-          },
-          "code": {
+          "status": {
             "type": "string",
-            "maxLength": 64,
-            "title": "Code"
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 512,
-            "title": "Message"
+            "title": "Status"
           }
         },
         "type": "object",
         "required": [
-          "node_id",
-          "code",
-          "message"
+          "status"
         ],
-        "title": "FailIn"
+        "title": "FailOut"
       },
       "GapOut": {
         "properties": {
@@ -15206,6 +16308,18 @@
             ],
             "title": "Media Auth"
           },
+          "extvideo": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extvideo"
+          },
           "extra": {
             "anyOf": [
               {
@@ -15315,6 +16429,161 @@
           "pending"
         ],
         "title": "HistoryOut"
+      },
+      "ItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "original_filename": {
+            "type": "string",
+            "title": "Original Filename"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "participant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Name"
+          },
+          "participant_identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Identity"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "size_expected": {
+            "type": "integer",
+            "title": "Size Expected"
+          },
+          "received_bytes": {
+            "type": "integer",
+            "title": "Received Bytes"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "node_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "original_filename",
+          "status",
+          "content_type",
+          "size_bytes",
+          "size_expected",
+          "received_bytes",
+          "attempts",
+          "created_at"
+        ],
+        "title": "ItemOut"
       },
       "JobCompleteIn": {
         "properties": {
@@ -15532,6 +16801,31 @@
           "nodes"
         ],
         "title": "LevelOut"
+      },
+      "LinkOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "LinkOut"
       },
       "LiveOut": {
         "properties": {
@@ -18177,35 +19471,6 @@
         ],
         "title": "ProfileOut"
       },
-      "ProgressIn": {
-        "properties": {
-          "node_id": {
-            "type": "integer",
-            "title": "Node Id"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "PROCESSING",
-              "FINALIZING"
-            ],
-            "title": "State"
-          },
-          "progress_percent": {
-            "type": "number",
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Progress Percent"
-          }
-        },
-        "type": "object",
-        "required": [
-          "node_id",
-          "state",
-          "progress_percent"
-        ],
-        "title": "ProgressIn"
-      },
       "ProgressOut": {
         "properties": {
           "cancelled": {
@@ -19360,6 +20625,134 @@
         ],
         "title": "SnapshotIn"
       },
+      "StatusOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "ens_key_set": {
+            "type": "boolean",
+            "title": "Ens Key Set"
+          },
+          "ens_key_fingerprint": {
+            "type": "string",
+            "title": "Ens Key Fingerprint"
+          },
+          "ens_origins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ens Origins"
+          },
+          "ttl_days": {
+            "type": "integer",
+            "title": "Ttl Days"
+          },
+          "fixed_node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Node Id"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/StorageNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "stored_bytes": {
+            "type": "integer",
+            "title": "Stored Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "ens_key_set",
+          "ens_key_fingerprint",
+          "ens_origins",
+          "ttl_days",
+          "nodes",
+          "counts",
+          "stored_bytes"
+        ],
+        "title": "StatusOut"
+      },
+      "StorageNode": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Bytes"
+          },
+          "used_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Bytes"
+          },
+          "busy": {
+            "type": "boolean",
+            "title": "Busy",
+            "default": false
+          },
+          "chosen": {
+            "type": "boolean",
+            "title": "Chosen",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "name",
+          "online",
+          "enabled"
+        ],
+        "title": "StorageNode"
+      },
       "StreamAssignment": {
         "properties": {
           "profile": {
@@ -20433,6 +21826,275 @@
         },
         "type": "object",
         "title": "VolumeUpdate"
+      },
+      "app__backfill__schemas__ClaimIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "ClaimIn"
+      },
+      "app__exports__schemas__ClaimIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "ClaimIn"
+      },
+      "app__exports__schemas__CompleteIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          },
+          "encoder": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Encoder"
+          },
+          "recorded_seconds": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Recorded Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "size_bytes",
+          "sha256",
+          "encoder",
+          "recorded_seconds"
+        ],
+        "title": "CompleteIn"
+      },
+      "app__exports__schemas__FailIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "code",
+          "message"
+        ],
+        "title": "FailIn"
+      },
+      "app__exports__schemas__ProgressIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "FINALIZING"
+            ],
+            "title": "State"
+          },
+          "progress_percent": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "state",
+          "progress_percent"
+        ],
+        "title": "ProgressIn"
+      },
+      "app__extvideo__schemas__ClaimIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "ClaimIn"
+      },
+      "app__extvideo__schemas__CompleteIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "relpath": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Relpath"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "relpath",
+          "size_bytes"
+        ],
+        "title": "CompleteIn"
+      },
+      "app__extvideo__schemas__DeletedIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "DeletedIn"
+      },
+      "app__extvideo__schemas__FailIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "FailIn"
+      },
+      "app__extvideo__schemas__ProgressIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "received_bytes": {
+            "type": "integer",
+            "title": "Received Bytes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "ProgressIn"
+      },
+      "app__recordings__schemas__DeletedIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "DeletedIn"
       }
     }
   }

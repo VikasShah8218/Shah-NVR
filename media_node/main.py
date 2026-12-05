@@ -36,6 +36,9 @@ from app.events.router import router as events_router
 from app.events.services import event_tick
 from app.exports.router import router as exports_router
 from app.exports.service import export_cleanup_tick, export_tick
+from app.extvideo.router import router as extvideo_router
+from app.extvideo.service import cleanup_tick as extvideo_cleanup_tick
+from app.extvideo.service import download_tick as extvideo_download_tick
 from app.storage.services import storage, storage_tick
 from database.config import TORTOISE_ORM
 from database.migrate import migrate
@@ -89,6 +92,8 @@ async def lifespan(app: FastAPI):
                 ("exports", settings.EXPORT_INTERVAL_SECONDS, export_tick),
                 ("export-cleanup", 3600, export_cleanup_tick),
                 ("media-sticky", 10, media_sticky_prune),
+                ("extvideo-download", settings.EXTVIDEO_INTERVAL_SECONDS, extvideo_download_tick),
+                ("extvideo-cleanup", 600, extvideo_cleanup_tick),
             )
         ]
         logger.info("Media node '%s' started; API %s", settings.NODE_NAME, settings.api_url)
@@ -114,6 +119,7 @@ app.include_router(onvif_router)
 app.include_router(ptz_router)
 app.include_router(onvif_server_router)
 app.include_router(exports_router)
+app.include_router(extvideo_router)
 app.include_router(events_router)
 
 

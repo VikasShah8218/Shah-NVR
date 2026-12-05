@@ -7,10 +7,11 @@ Format: "v1.<base64url(payload JSON)>.<base64url(HMAC-SHA256(secret, 'v1.' + pay
   s    subject: "a:<api client id>" (outside application) or "u:<user id>" (our own user)
   c    camera id, a list of camera ids, or "*"
   p    profile or "*"
-  k    kind: "live" (MediaMTX paths), "rec" (node recorded media), "vod" (central playlist), "clip" (export file)
+  k    kind: "live" (MediaMTX paths), "rec" (node recorded media), "vod" (central playlist), "clip" (export file),
+       "xv" (External Video Store file, docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
   iat  issued at, exp  expires at (epoch seconds)
   r    vod only: [start epoch ms, end epoch ms, flags]
-  x    clip only: export id
+  x    clip: export id; xv: external video id
 Checking needs no database: signature, expiry, then the caller compares camera / kind and the revoked list.
 """
 
@@ -23,7 +24,7 @@ import json
 import time
 
 VERSION = "v1"
-KINDS = ("live", "rec", "vod", "clip")
+KINDS = ("live", "rec", "vod", "clip", "xv")
 
 
 class TokenError(Exception):

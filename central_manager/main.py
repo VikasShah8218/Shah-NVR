@@ -41,6 +41,10 @@ from app.extapi.admin_router import media_router as media_token_router
 from app.extapi.admin_router import names_router as camera_names_router
 from app.extapi.admin_router import router as api_clients_router
 from app.extapi.router import router as ext_router
+from app.extvideo.ens_router import router as ens_router
+from app.extvideo.router import internal_router as extvideo_internal_router
+from app.extvideo.router import router as extvideo_router
+from app.extvideo.services import retention_tick as extvideo_retention_tick
 from app.schedules.router import router as schedules_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
@@ -76,6 +80,7 @@ async def lifespan(app: FastAPI):
                                              backfill_scheduler_tick)),
             asyncio.create_task(run_periodic("audit-retention", 86400, prune_audit)),
             asyncio.create_task(run_periodic("event-upkeep", 60, event_upkeep_tick)),
+            asyncio.create_task(run_periodic("extvideo-retention", 600, extvideo_retention_tick)),
         ]
         check_provider_setting()
         media_links.check_settings()
@@ -120,6 +125,8 @@ for r in (
     camera_names_router,
     media_token_router,
     ext_router,
+    extvideo_router,
+    ens_router,
     schedules_router,
     recordings_router,
     playback_router,
@@ -137,6 +144,7 @@ for r in (
     recordings_internal_router,
     backfill_internal_router,
     exports_internal_router,
+    extvideo_internal_router,
     events_internal_router,
 ):
     app.include_router(r)

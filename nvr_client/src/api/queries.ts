@@ -8,6 +8,11 @@ import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
   CameraEventsApply,
+  ExtVideoCollectionDetail,
+  ExtVideoCollectionPage,
+  ExtVideoItem,
+  ExtVideoLink,
+  ExtVideoStatus,
   HierarchySchema,
   HierarchyTemplate,
   ImportResult,
@@ -1294,3 +1299,74 @@ export function useCameraNameCheck(name: string, excludeId?: number) {
     staleTime: 10_000,
   })
 }
+
+// ---------------------------------------------------------------- External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md)
+
+export interface ExtVideoFilters {
+  q?: string
+  source_system?: string
+  state?: "ready" | "failed" | "active"
+  start?: string
+  end?: string
+  limit: number
+  offset: number
+}
+
+export function useExtVideoStatus(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "status"],
+    enabled,
+    queryFn: () => unwrap<ExtVideoStatus>(api.GET("/api/v1/extvideo/status")),
+    refetchInterval: 15_000,
+  })
+}
+
+export function useExtVideoCollections(filters: ExtVideoFilters) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "collections", filters],
+    queryFn: () => unwrap<ExtVideoCollectionPage>(api.GET("/api/v1/extvideo/collections", { params: { query: filters } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 10_000,
+  })
+}
+
+export function useExtVideoCollection(id: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "collection", id],
+    enabled: id != null,
+    queryFn: () => unwrap<ExtVideoCollectionDetail>(api.GET("/api/v1/extvideo/collections/{collection_id}", {
+      params: { path: { collection_id: id! } },
+    })),
+    refetchInterval: (q) => (q.state.data?.items_active ? 3_000 : 15_000),
+  })
+}
+
+/** A signed play / download address on the storing node (fetched when the user opens a file). */
+export async function fetchExtVideoLink(api: ReturnType<typeof useCentral>["api"], itemId: string, download = false) {
+  return unwrap<ExtVideoLink>(api.GET("/api/v1/extvideo/items/{item_id}/link", {
+    params: { path: { item_id: itemId }, query: { download } },
+  }))
+}
+
+export const useRetryExtVideo = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<ExtVideoItem>(api.POST("/api/v1/extvideo/items/{item_id}/retry", { params: { path: { item_id: id } } })), {
+    invalidate: ["extvideo"], success: "Download queued again",
+  })
+
+export const useDeleteExtVideo = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<null>(api.DELETE("/api/v1/extvideo/items/{item_id}", { params: { path: { item_id: id } } }) as never), {
+    invalidate: ["extvideo"], success: "File deleted",
+  })
+
+export const useDeleteExtVideoCollection = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<null>(api.DELETE("/api/v1/extvideo/collections/{collection_id}", {
+      params: { path: { collection_id: id } },
+    }) as never), {
+    invalidate: ["extvideo"], success: "Meeting deleted",
+  })

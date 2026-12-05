@@ -112,15 +112,35 @@ class Settings(BaseSettings):
     # Recorded HLS keeps playing past the link's expiry while the player keeps fetching (D-E9, §6.5)
     HLS_STICKY_IDLE_SECONDS: int = 30
     HLS_STICKY_MAX_HOURS: float = 0  # 0 = no limit
+
+    # External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md §6): this node downloads and keeps
+    # files that did not come from our cameras (ENS meeting recordings). Its own folder, never touched by camera
+    # retention. Needs internet out to the ENS host (443).
+    EXTVIDEO_ENABLED: bool = False
+    EXTVIDEO_DIR: Path = Path("./data/external_videos")
+    EXTVIDEO_MIN_FREE_GB: float = 20.0  # never fill the disk below this
+    EXTVIDEO_DOWNLOAD_PROXY: str = ""  # e.g. http://proxy:3128 where only a proxy reaches the internet
+    EXTVIDEO_INTERVAL_SECONDS: float = 5
     DISK_MAX_USED_PERCENT: float = 95.0
     DISK_TARGET_USED_PERCENT: float = 92.0
     DISK_MIN_KEEP_HOURS: float = 1.0  # never auto-delete recordings younger than this
 
-    @field_validator("DATA_DIR", "RECORDINGS_DIR", "EXPORTS_DIR", "MEDIAMTX_BIN")
+    @field_validator("DATA_DIR", "RECORDINGS_DIR", "EXPORTS_DIR", "MEDIAMTX_BIN", "EXTVIDEO_DIR")
     @classmethod
     def relative_to_base(cls, v: Path) -> Path:
         """Relative paths in .env are relative to the media_node folder, not the working directory."""
         return (v if v.is_absolute() else BASE_DIR / v).resolve()
+
+    @field_validator("FFMPEG_BIN", "FFPROBE_BIN")
+    @classmethod
+    def bundled_ffmpeg(cls, v: str) -> str:
+        """A bare name that is not on PATH falls back to the copy shipped in media_node/bin (next to MediaMTX)."""
+        import shutil
+        if v and os.sep not in v and "/" not in v and not shutil.which(v):
+            bundled = BASE_DIR / "bin" / (v if v.lower().endswith(".exe") or os.name != "nt" else v + ".exe")
+            if bundled.is_file():
+                return str(bundled)
+        return v
 
     @property
     def public_host(self) -> str:

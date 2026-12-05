@@ -894,6 +894,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/extvideo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Module switch, ENS key, storing nodes, counts */
+        get: operations["status_api_v1_extvideo_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetings (collections), newest first */
+        get: operations["list_collections_api_v1_extvideo_collections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One meeting with its files */
+        get: operations["get_collection_api_v1_extvideo_collections__collection_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete every file of a meeting */
+        delete: operations["delete_collection_api_v1_extvideo_collections__collection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed play / download address on the node */
+        get: operations["item_link_api_v1_extvideo_items__item_id__link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try a failed download again */
+        post: operations["retry_item_api_v1_extvideo_items__item_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one file */
+        delete: operations["delete_item_api_v1_extvideo_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/ens/satark-alert-meetings/{room_name}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ENS hands off a finished meeting's recordings (HMAC) */
+        post: operations["ingest_meeting_recordings_api_v1_integrations_ens_satark_alert_meetings__room_name__recordings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/ens/satark-alert-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ENS meetings with their recordings, newest first */
+        get: operations["list_meetings_api_v1_integrations_ens_satark_alert_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/ens/satark-alert-meetings/{room_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One ENS meeting */
+        get: operations["get_meeting_api_v1_integrations_ens_satark_alert_meetings__room_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules": {
         parameters: {
             query?: never;
@@ -2135,6 +2289,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/extvideo/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim */
+        post: operations["claim_internal_v1_extvideo_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Progress */
+        post: operations["progress_internal_v1_extvideo__item_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete */
+        post: operations["complete_internal_v1_extvideo__item_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fail */
+        post: operations["fail_internal_v1_extvideo__item_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deletions */
+        get: operations["deletions_internal_v1_extvideo_deletions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deleted */
+        post: operations["deleted_internal_v1_extvideo__item_id__deleted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/nodes/{node_id}/events": {
         parameters: {
             query?: never;
@@ -3099,10 +3355,28 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** ClaimIn */
-        ClaimIn: {
-            /** Node Id */
-            node_id: number;
+        /** ClaimOut */
+        ClaimOut: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Filename */
+            filename: string;
+            /** Size Expected */
+            size_expected: number;
+            /** Content Type */
+            content_type: string;
+            /** Link Expires At */
+            link_expires_at?: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Collection Ref */
+            collection_ref: string;
+            /** Created Date */
+            created_date: string;
         };
         /** ClaimedExportOut */
         ClaimedExportOut: {
@@ -3207,18 +3481,114 @@ export interface components {
             /** Segments Total */
             segments_total: number;
         };
-        /** CompleteIn */
-        CompleteIn: {
-            /** Node Id */
-            node_id: number;
-            /** Size Bytes */
-            size_bytes: number;
-            /** Sha256 */
-            sha256: string;
-            /** Encoder */
-            encoder: string;
-            /** Recorded Seconds */
-            recorded_seconds: number;
+        /** CollectionDetail */
+        CollectionDetail: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Source System */
+            source_system?: string | null;
+            /** External Ref */
+            external_ref: string;
+            /** Title */
+            title?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Participant Count */
+            participant_count: number;
+            /** Items Total */
+            items_total: number;
+            /** Items Ready */
+            items_ready: number;
+            /** Items Failed */
+            items_failed: number;
+            /** Items Active */
+            items_active: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Description */
+            description?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Handoff Type */
+            handoff_type?: string | null;
+            /**
+             * Alert
+             * @default {}
+             */
+            alert: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created By
+             * @default {}
+             */
+            created_by: {
+                [key: string]: unknown;
+            };
+            /**
+             * Participants
+             * @default []
+             */
+            participants: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["ItemOut"][];
+        };
+        /** CollectionPage */
+        CollectionPage: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["CollectionSummary"][];
+        };
+        /** CollectionSummary */
+        CollectionSummary: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Source System */
+            source_system?: string | null;
+            /** External Ref */
+            external_ref: string;
+            /** Title */
+            title?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Participant Count */
+            participant_count: number;
+            /** Items Total */
+            items_total: number;
+            /** Items Ready */
+            items_ready: number;
+            /** Items Failed */
+            items_failed: number;
+            /** Items Active */
+            items_active: number;
+            /** Total Bytes */
+            total_bytes: number;
         };
         /** CsvImportIn */
         CsvImportIn: {
@@ -3252,11 +3622,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** DeletedIn */
-        DeletedIn: {
-            /** Ids */
-            ids: string[];
-        };
         /** DeletionItem */
         DeletionItem: {
             /**
@@ -3268,6 +3633,13 @@ export interface components {
             file_path: string;
             /** Volume Id */
             volume_id?: number | null;
+        };
+        /** DeletionOut */
+        DeletionOut: {
+            /** Id */
+            id: string;
+            /** Relpath */
+            relpath?: string | null;
         };
         /** DeviceIn */
         DeviceIn: {
@@ -4139,14 +4511,10 @@ export interface components {
             /** Page */
             page: string;
         };
-        /** FailIn */
-        FailIn: {
-            /** Node Id */
-            node_id: number;
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
+        /** FailOut */
+        FailOut: {
+            /** Status */
+            status: string;
         };
         /** GapOut */
         GapOut: {
@@ -4426,6 +4794,10 @@ export interface components {
             media_auth?: {
                 [key: string]: unknown;
             } | null;
+            /** Extvideo */
+            extvideo?: {
+                [key: string]: unknown;
+            } | null;
             /** Extra */
             extra?: {
                 [key: string]: unknown;
@@ -4475,6 +4847,48 @@ export interface components {
             /** Changes */
             changes: components["schemas"]["ChangeOut"][];
             pending: components["schemas"]["ChangeOut"] | null;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Id */
+            id: string;
+            /** Original Filename */
+            original_filename: string;
+            /** Scope */
+            scope?: string | null;
+            /** Participant Name */
+            participant_name?: string | null;
+            /** Participant Identity */
+            participant_identity?: string | null;
+            /** Status */
+            status: string;
+            /** Content Type */
+            content_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Size Expected */
+            size_expected: number;
+            /** Received Bytes */
+            received_bytes: number;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Attempts */
+            attempts: number;
+            /** Last Error */
+            last_error?: string | null;
+            /** Node Id */
+            node_id?: number | null;
+            /** Node Name */
+            node_name?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
         };
         /** JobCompleteIn */
         JobCompleteIn: {
@@ -4567,6 +4981,13 @@ export interface components {
             fields: components["schemas"]["LevelField"][];
             /** Nodes */
             nodes: number;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Url */
+            url: string;
+            /** Expires At */
+            expires_at?: string | null;
         };
         /** LiveOut */
         LiveOut: {
@@ -5397,18 +5818,6 @@ export interface components {
             /** Snapshot */
             snapshot: string | null;
         };
-        /** ProgressIn */
-        ProgressIn: {
-            /** Node Id */
-            node_id: number;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "PROCESSING" | "FINALIZING";
-            /** Progress Percent */
-            progress_percent: number;
-        };
         /** ProgressOut */
         ProgressOut: {
             /** Cancelled */
@@ -5851,6 +6260,54 @@ export interface components {
             /** Uri */
             uri: string;
         };
+        /** StatusOut */
+        StatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Ens Key Set */
+            ens_key_set: boolean;
+            /** Ens Key Fingerprint */
+            ens_key_fingerprint: string;
+            /** Ens Origins */
+            ens_origins: string[];
+            /** Ttl Days */
+            ttl_days: number;
+            /** Fixed Node Id */
+            fixed_node_id?: number | null;
+            /** Nodes */
+            nodes: components["schemas"]["StorageNode"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Stored Bytes */
+            stored_bytes: number;
+        };
+        /** StorageNode */
+        StorageNode: {
+            /** Node Id */
+            node_id: number;
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Free Bytes */
+            free_bytes?: number | null;
+            /** Used Bytes */
+            used_bytes?: number | null;
+            /**
+             * Busy
+             * @default false
+             */
+            busy: boolean;
+            /**
+             * Chosen
+             * @default true
+             */
+            chosen: boolean;
+        };
         /** StreamAssignment */
         StreamAssignment: {
             /** Profile */
@@ -6221,6 +6678,107 @@ export interface components {
             quota_gb?: number | null;
             /** Accepting */
             accepting?: boolean | null;
+        };
+        /** ClaimIn */
+        app__backfill__schemas__ClaimIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** ClaimIn */
+        app__exports__schemas__ClaimIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** CompleteIn */
+        app__exports__schemas__CompleteIn: {
+            /** Node Id */
+            node_id: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+            /** Encoder */
+            encoder: string;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+        };
+        /** FailIn */
+        app__exports__schemas__FailIn: {
+            /** Node Id */
+            node_id: number;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** ProgressIn */
+        app__exports__schemas__ProgressIn: {
+            /** Node Id */
+            node_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PROCESSING" | "FINALIZING";
+            /** Progress Percent */
+            progress_percent: number;
+        };
+        /** ClaimIn */
+        app__extvideo__schemas__ClaimIn: {
+            /** Node Id */
+            node_id: number;
+            /** Free Bytes */
+            free_bytes?: number | null;
+        };
+        /** CompleteIn */
+        app__extvideo__schemas__CompleteIn: {
+            /** Node Id */
+            node_id: number;
+            /** Relpath */
+            relpath: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Content Type */
+            content_type?: string | null;
+        };
+        /** DeletedIn */
+        app__extvideo__schemas__DeletedIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** FailIn */
+        app__extvideo__schemas__FailIn: {
+            /** Node Id */
+            node_id: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Retryable
+             * @default true
+             */
+            retryable: boolean;
+        };
+        /** ProgressIn */
+        app__extvideo__schemas__ProgressIn: {
+            /** Node Id */
+            node_id: number;
+            /**
+             * Received Bytes
+             * @default 0
+             */
+            received_bytes: number;
+        };
+        /** DeletedIn */
+        app__recordings__schemas__DeletedIn: {
+            /** Ids */
+            ids: string[];
         };
     };
     responses: never;
@@ -8354,6 +8912,311 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtClip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_extvideo_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+        };
+    };
+    list_collections_api_v1_extvideo_collections_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                source_system?: string | null;
+                state?: string | null;
+                start?: string | null;
+                end?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_api_v1_extvideo_collections__collection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_collection_api_v1_extvideo_collections__collection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_link_api_v1_extvideo_items__item_id__link_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+                access?: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_item_api_v1_extvideo_items__item_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_extvideo_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_meeting_recordings_api_v1_integrations_ens_satark_alert_meetings__room_name__recordings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_meetings_api_v1_integrations_ens_satark_alert_meetings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meeting_api_v1_integrations_ens_satark_alert_meetings__room_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -10892,7 +11755,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeletedIn"];
+                "application/json": components["schemas"]["app__recordings__schemas__DeletedIn"];
             };
         };
         responses: {
@@ -10923,7 +11786,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClaimIn"];
+                "application/json": components["schemas"]["app__backfill__schemas__ClaimIn"];
             };
         };
         responses: {
@@ -11055,7 +11918,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClaimIn"];
+                "application/json": components["schemas"]["app__exports__schemas__ClaimIn"];
             };
         };
         responses: {
@@ -11090,7 +11953,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressIn"];
+                "application/json": components["schemas"]["app__exports__schemas__ProgressIn"];
             };
         };
         responses: {
@@ -11125,7 +11988,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CompleteIn"];
+                "application/json": components["schemas"]["app__exports__schemas__CompleteIn"];
             };
         };
         responses: {
@@ -11158,7 +12021,205 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FailIn"];
+                "application/json": components["schemas"]["app__exports__schemas__FailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_internal_v1_extvideo_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__ClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_internal_v1_extvideo__item_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__ProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_internal_v1_extvideo__item_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__CompleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fail_internal_v1_extvideo__item_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__FailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletions_internal_v1_extvideo_deletions_get: {
+        parameters: {
+            query: {
+                node_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleted_internal_v1_extvideo__item_id__deleted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__DeletedIn"];
             };
         };
         responses: {

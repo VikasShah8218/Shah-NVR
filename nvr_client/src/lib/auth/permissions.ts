@@ -7,12 +7,14 @@ export const Perm = {
   PTZ: 5,
   PTZ_ADMIN: 6,
   AUDIO: 7,
+  EXTVIDEO_VIEW: 8,
   CAMERAS_MANAGE: 20,
   ENCODER: 21,
   GROUPS_MANAGE: 22,
   NODES_MANAGE: 23,
   ASSIGNMENTS: 24,
   BACKFILL: 25,
+  EXTVIDEO_MANAGE: 26,
   ACCESS_MANAGE: 30,
   AUDIT_VIEW: 31,
   DASHBOARD: 40,
@@ -25,6 +27,7 @@ export const CAMERA_READ: PermNumber[] = [Perm.LIVE, Perm.PLAYBACK, Perm.EXPORT,
 
 export const PERM_LABELS: Record<number, string> = {
   1: "Live view", 2: "Playback", 3: "Export", 4: "Bookmarks edit", 5: "PTZ control", 6: "PTZ admin", 7: "Audio",
+  8: "External videos view", 26: "External videos manage",
   20: "Cameras manage", 21: "Encoder", 22: "Groups manage", 23: "Nodes manage", 24: "Assignments", 25: "Backfill",
   30: "Access manage", 31: "Audit view", 40: "Dashboard",
 }
