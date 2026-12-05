@@ -131,6 +131,17 @@ class Settings(BaseSettings):
         """Relative paths in .env are relative to the media_node folder, not the working directory."""
         return (v if v.is_absolute() else BASE_DIR / v).resolve()
 
+    @field_validator("FFMPEG_BIN", "FFPROBE_BIN")
+    @classmethod
+    def bundled_ffmpeg(cls, v: str) -> str:
+        """A bare name that is not on PATH falls back to the copy shipped in media_node/bin (next to MediaMTX)."""
+        import shutil
+        if v and os.sep not in v and "/" not in v and not shutil.which(v):
+            bundled = BASE_DIR / "bin" / (v if v.lower().endswith(".exe") or os.name != "nt" else v + ".exe")
+            if bundled.is_file():
+                return str(bundled)
+        return v
+
     @property
     def public_host(self) -> str:
         from utilities.netaddr import public_host

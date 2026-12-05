@@ -204,24 +204,36 @@ async def probe(path: Path) -> dict:
         return {}
 
 
-async def finish(path: Path) -> tuple[float | None, str]:
-    """Duration and the content type; rewrites the file only when needed (audio -> AAC, index to the front)."""
+MP4_LIKE = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime"}
+
+
+async def finish(path: Path) -> tuple[Path, float | None, str]:
+    """(stored path, duration, content type). Rewrites the file only when needed: another container (MKV, AVI, TS...)
+    becomes MP4 (video copied, never re-encoded) so every browser plays it; audio -> AAC; index to the front."""
     info = await probe(path)
     streams = info.get("streams") or []
     if not any(s.get("codec_type") == "video" for s in streams):
         raise DownloadError("The file has no video", retryable=False)
     audio = next((s.get("codec_name") for s in streams if s.get("codec_type") == "audio"), None)
+    audio_args = ["-c:a", "copy"] if audio in (None, "aac") else ["-c:a", "aac", "-b:a", "128k"]
+    mp4 = path.suffix.lower() in MP4_LIKE
     rewrite = None
-    if audio and audio != "aac":
-        rewrite = ["-c:v", "copy", "-c:a", "aac", "-b:a", "128k"]
-    elif path.suffix.lower() in (".mp4", ".m4v", ".mov") and moov_after_mdat(path):
+    if not mp4:  # first video + first audio only: subtitle / data tracks would stop the MP4 muxer
+        rewrite = ["-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", *audio_args]
+    elif audio and audio != "aac":
+        rewrite = ["-c:v", "copy", *audio_args]
+    elif moov_after_mdat(path):
         rewrite = ["-c", "copy"]
     if rewrite:
+        target = path if mp4 else path.with_suffix(".mp4")
         tmp = path.with_name(path.stem + ".tmp.mp4")
         code, _, err = await _run(settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "error", "-y", "-i", str(path),
-                                  *rewrite, "-movflags", "+faststart", str(tmp), timeout=1800)
+                                  *rewrite, "-movflags", "+faststart", str(tmp), timeout=3600)
         if code == 0 and tmp.exists() and tmp.stat().st_size > 0:
-            tmp.replace(path)
+            tmp.replace(target)
+            if target != path:
+                path.unlink(missing_ok=True)
+                path = target
         else:
             tmp.unlink(missing_ok=True)
             logger.warning("External video %s: rewrite failed, kept as received: %s", path.name, err.strip()[:200])
@@ -235,9 +247,9 @@ async def finish(path: Path) -> tuple[float | None, str]:
             seconds = float((await probe(path)).get("format", {}).get("duration") or seconds or 0) or seconds
         except DownloadError:
             pass
-    content_type = "video/mp4" if path.suffix.lower() in (".mp4", ".m4v") else "video/quicktime" \
-        if path.suffix.lower() == ".mov" else "video/mp4"
-    return seconds, content_type
+    content_type = MP4_LIKE.get(path.suffix.lower(), "video/x-matroska" if path.suffix.lower() == ".mkv"
+                                else "application/octet-stream")
+    return path, seconds, content_type
 
 
 def _sha256(path: Path) -> str:
@@ -290,7 +302,7 @@ async def process(job: dict) -> None:
             raise DownloadError("ENS sent an empty file")
         final_dir.mkdir(parents=True, exist_ok=True)
         part.replace(final)
-        duration, content_type = await finish(final)
+        final, duration, content_type = await finish(final)
         size = final.stat().st_size
         digest = await asyncio.to_thread(_sha256, final)
         relpath = final.relative_to(root()).as_posix()

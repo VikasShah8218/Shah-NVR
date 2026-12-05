@@ -282,3 +282,52 @@ def test_file_serving_with_tokens_and_range(calls, monkeypatch):
     assert c.get(url, params={"t": clip}).status_code == 401
     local = TestClient(app, client=("127.0.0.1", 5000))
     assert local.get(url).status_code == 200  # this PC is always allowed
+
+
+def test_mkv_becomes_mp4(calls, tmp_path):
+    """Other containers are stored as MP4 (video copied) so every browser plays them; subtitles do not block it."""
+    if not HAVE_FFMPEG:
+        pytest.skip("ffmpeg not available")
+    srt = tmp_path / "s.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nhello\n", encoding="utf-8")
+    files = {}
+    for name, audio in (("ac3.mkv", "ac3"), ("aac.mkv", "aac")):
+        out = tmp_path / name
+        subprocess.run([settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+                        "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-i", str(srt),
+                        "-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                        "-c:a", audio, "-c:s", "srt", "-shortest", str(out)], check=True)
+        files[name] = out.read_bytes()
+    ens = FakeENS(files)
+    try:
+        for name in files:
+            calls["complete"].clear()
+            shutil.rmtree(settings.EXTVIDEO_DIR, ignore_errors=True)
+            asyncio.run(service.process(job(ens.url(name), filename=f"meeting-{name}")))
+            assert calls["fail"] == [], calls["fail"]
+            fields = calls["complete"][0][1]
+            stored = settings.EXTVIDEO_DIR / fields["relpath"]
+            assert fields["relpath"].endswith(f"meeting-{name[:-4]}.mp4") and fields["content_type"] == "video/mp4"
+            assert stored.is_file() and fields["size_bytes"] == stored.stat().st_size
+            assert not list(stored.parent.glob("*.mkv"))  # the original is not kept twice
+            codecs = {s["codec_type"]: s["codec_name"] for s in asyncio.run(service.probe(stored))["streams"]}
+            assert codecs == {"video": "h264", "audio": "aac"}
+            assert not service.moov_after_mdat(stored) and service.find_file(ID) == stored
+    finally:
+        ens.close()
+
+
+def test_ffmpeg_falls_back_to_the_bundled_copy(monkeypatch, tmp_path):
+    """shah-ho-1 has ffmpeg only in media_node/bin, not on PATH: a bare name must still find it."""
+    import os
+    import settings.settings as mod
+    exe = ".exe" if os.name == "nt" else ""
+    (tmp_path / "bin").mkdir()
+    for name in ("ffmpeg", "ffprobe"):
+        (tmp_path / "bin" / f"{name}{exe}").write_bytes(b"")
+    monkeypatch.setattr(mod, "BASE_DIR", tmp_path)
+    monkeypatch.setenv("PATH", "")
+    s = mod.Settings(FFMPEG_BIN="ffmpeg", FFPROBE_BIN="ffprobe")
+    assert s.FFMPEG_BIN == str(tmp_path / "bin" / f"ffmpeg{exe}") and s.FFPROBE_BIN.endswith(f"ffprobe{exe}")
+    assert mod.Settings(FFMPEG_BIN=r"D:\tools\ffmpeg.exe").FFMPEG_BIN == r"D:\tools\ffmpeg.exe"  # a path is kept
