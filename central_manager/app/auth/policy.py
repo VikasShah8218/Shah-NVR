@@ -21,6 +21,7 @@ class Rule:
     need: tuple[frozenset[int], ...] = ()  # () = any signed-in user
     public: bool = False  # no token at all (login, config, health)
     internal: bool = False  # node -> central API (its own key, docs plan §7.6)
+    external: bool = False  # outside application: X-API-Key (40_EXTERNAL_STREAM_API_PLAN.md), never a user token
     query_token: bool = False
     audit: str | None = None  # audit action for reads; False-y = only changes are audited
     audit_changes: bool = True
@@ -37,6 +38,7 @@ def all_of(*perms: int, **kw) -> Rule:
 SIGNED_IN = Rule()
 PUBLIC = Rule(public=True)
 INTERNAL = Rule(internal=True)
+EXTERNAL = Rule(external=True)
 CAMERA_READ = any_of(P.LIVE, P.PLAYBACK, P.EXPORT, P.CAMERAS_MANAGE, P.GROUPS_MANAGE, P.ASSIGNMENTS)
 
 POLICY: dict[tuple[str, str], Rule] = {
@@ -87,6 +89,18 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/hierarchy/placements/export"): any_of(P.CAMERAS_MANAGE),
     ("POST", "/api/v1/hierarchy/placements/import"): any_of(P.CAMERAS_MANAGE),
     ("POST", "/api/v1/hierarchy/reindex"): any_of(P.CAMERAS_MANAGE),
+    # ---------------------------------------------------------------- external API admin (40_EXTERNAL_STREAM_API_PLAN.md)
+    ("GET", "/api/v1/api-clients"): any_of(P.ACCESS_MANAGE),
+    ("POST", "/api/v1/api-clients"): any_of(P.ACCESS_MANAGE),
+    ("GET", "/api/v1/api-clients/{client_id}"): any_of(P.ACCESS_MANAGE),
+    ("PATCH", "/api/v1/api-clients/{client_id}"): any_of(P.ACCESS_MANAGE),
+    ("DELETE", "/api/v1/api-clients/{client_id}"): any_of(P.ACCESS_MANAGE),
+    ("POST", "/api/v1/api-clients/{client_id}/rotate"): any_of(P.ACCESS_MANAGE),
+    ("POST", "/api/v1/api-clients/{client_id}/revoke-links"): any_of(P.ACCESS_MANAGE),
+    ("GET", "/api/v1/api-clients/{client_id}/usage"): any_of(P.ACCESS_MANAGE),
+    ("GET", "/api/v1/camera-names/duplicates"): CAMERA_READ,
+    ("GET", "/api/v1/camera-names/check"): any_of(P.CAMERAS_MANAGE),
+    ("GET", "/api/v1/media/token"): any_of(P.PLAYBACK, P.EXPORT, query_token=True),
     ("GET", "/api/v1/cameras/{camera_id}/placement"): CAMERA_READ,
     ("PUT", "/api/v1/cameras/{camera_id}/placement"): any_of(P.CAMERAS_MANAGE),
     # ---------------------------------------------------------------- recording schedules
@@ -173,6 +187,10 @@ def rule_for(method: str, path: str) -> Rule | None:
     """The rule of a route template. `/internal/v1/*` is the node API (plan §7.6)."""
     if path.startswith("/internal/v1/"):
         return INTERNAL
+    if path.startswith("/api/ext/v1/vod/"):  # signed playback links: the token in the URL is the authority
+        return PUBLIC
+    if path.startswith("/api/ext/v1/"):  # external API: X-API-Key of an outside application
+        return EXTERNAL
     return POLICY.get((method.upper(), path))
 
 

@@ -105,7 +105,8 @@ class OidcProvider:
 
     def client_config(self) -> dict:
         return {"issuer": settings.AUTH_ISSUER.rstrip("/"), "web_client_id": settings.AUTH_WEB_CLIENT_ID,
-                "desktop_client_id": settings.AUTH_DESKTOP_CLIENT_ID, "scopes": settings.AUTH_CLIENT_SCOPES}
+                "desktop_client_id": settings.AUTH_DESKTOP_CLIENT_ID, "scopes": settings.AUTH_CLIENT_SCOPES,
+                "allow_http": settings.AUTH_ALLOW_HTTP}
 
     # ------------------------------------------------------------------ verification
     async def verify(self, token: str) -> Principal:

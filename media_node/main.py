@@ -18,6 +18,8 @@ from tortoise.contrib.fastapi import RegisterTortoise
 
 from app.mediamtx.services import reconcile_tick, supervisor
 from app.mediamtx.utils import mtx
+from app.mediaauth.router import router as mediaauth_router
+from app.mediaauth.service import prune as _media_prune
 from app.node.router import router as node_router
 from app.node.services import check_public_host, heartbeat_tick, load_local_state, register, stream_status_tick
 from app.node.utils import central
@@ -49,12 +51,19 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("node")
 
 
+async def media_sticky_prune() -> None:
+    _media_prune()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Local SQLite state; tables are created automatically.
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=True):
         await migrate()  # bring an older local database up to date
         logger.info("Clients reach this node at %s (PUBLIC_HOST=%s)", settings.public_host, settings.PUBLIC_HOST)
+        if settings.MEDIA_AUTH and len(settings.MEDIA_TOKEN_SECRET) < 32:
+            raise RuntimeError("MEDIA_AUTH=true needs MEDIA_TOKEN_SECRET (at least 32 characters, the same as central's)")
+        logger.info("Signed media links: %s", "REQUIRED (MEDIA_AUTH on)" if settings.MEDIA_AUTH else "not checked")
         await load_local_state()
         await storage.load()
         await storage.refresh()  # pick the recording target before MediaMTX gets its first paths
@@ -79,6 +88,7 @@ async def lifespan(app: FastAPI):
                 ("backfill", settings.BACKFILL_INTERVAL_SECONDS, backfill_tick),
                 ("exports", settings.EXPORT_INTERVAL_SECONDS, export_tick),
                 ("export-cleanup", 3600, export_cleanup_tick),
+                ("media-sticky", 10, media_sticky_prune),
             )
         ]
         logger.info("Media node '%s' started; API %s", settings.NODE_NAME, settings.api_url)
@@ -98,6 +108,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 app.include_router(node_router)
+app.include_router(mediaauth_router)
 app.include_router(recordings_router)
 app.include_router(onvif_router)
 app.include_router(ptz_router)

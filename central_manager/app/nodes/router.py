@@ -3,6 +3,8 @@ from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.extapi import media as media_links
+from app.extapi.services import revoked_subjects
 from app.assignments.models import CameraAssignment
 from app.cameras.models import CameraStream
 from app.cameras.utils import build_source_url
@@ -51,10 +53,17 @@ async def _get_node(node_id: int) -> MediaNode:
 async def _node_out(node: MediaNode) -> NodeOut:
     count = await CameraAssignment.filter(node_id=node.id).count()
     volumes = await vol.node_volumes(node.id)
-    fields = {k: getattr(node, k) for k in NodeOut.model_fields if k not in ("assigned_cameras", "volumes")}
+    fields = {k: getattr(node, k) for k in NodeOut.model_fields if k not in ("assigned_cameras", "volumes", "media_auth")}
     if volumes:  # the cap lives on the volumes now
         fields["storage_quota_bytes"] = total_quota([v.quota_bytes for v in volumes])
-    return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count)
+    reported = (node.metrics or {}).get("media_auth") or None
+    media_auth = None if reported is None else {
+        "enabled": bool(reported.get("enabled")),
+        # the node's MEDIA_TOKEN_SECRET differs from central's: its links (when it checks them) would all fail
+        "secret_ok": reported.get("secret_fp", "") == media_links.fingerprint(),
+    }
+    return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count,
+                   media_auth=media_auth)
 
 
 # ================================================================ public API
@@ -268,6 +277,19 @@ async def register_node(body: NodeRegisterIn):
     )
 
 
+_revoked_cache: dict = {"at": 0.0, "value": {}}
+
+
+async def _revoked() -> dict[str, int]:
+    """The nodes' revoked list, computed at most every 2 s (every node asks every 5 s)."""
+    import time
+
+    if time.monotonic() - _revoked_cache["at"] > 2:
+        _revoked_cache["value"] = await revoked_subjects()
+        _revoked_cache["at"] = time.monotonic()
+    return _revoked_cache["value"]
+
+
 @internal_router.post("/{node_id}/heartbeat", response_model=HeartbeatOut)
 async def heartbeat(node_id: int, body: HeartbeatIn):
     node = await _get_node(node_id)
@@ -303,6 +325,7 @@ async def heartbeat(node_id: int, body: HeartbeatIn):
             "discovery_name": node.onvif_server_name,
             "location": node.onvif_server_location,
         },
+        media_auth={"secret_fp": media_links.fingerprint(), "revoked": await _revoked()},
         webrtc_additional_hosts=list(dict.fromkeys(
             [node.media_host] + ([node.public_media_host] if node.public_enabled and node.public_media_host else [])
         )),

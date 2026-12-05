@@ -9,7 +9,11 @@ import logging
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from tortoise.contrib.fastapi import RegisterTortoise
 
@@ -32,6 +36,11 @@ from app.auth.provider import check_provider_setting, create_provider, set_provi
 from app.auth.router import router as auth_router
 from app.groups.router import router as groups_router
 from app.hierarchy.router import router as hierarchy_router
+from app.extapi import media as media_links
+from app.extapi.admin_router import media_router as media_token_router
+from app.extapi.admin_router import names_router as camera_names_router
+from app.extapi.admin_router import router as api_clients_router
+from app.extapi.router import router as ext_router
 from app.schedules.router import router as schedules_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
@@ -69,6 +78,7 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("event-upkeep", 60, event_upkeep_tick)),
         ]
         check_provider_setting()
+        media_links.check_settings()
         auth_provider = None
         if settings.AUTH_ENABLED:  # docs/AUTH_V2_PLAN.md: legacy (old server) or oidc (new server, auth_sdk)
             auth_provider = create_provider()
@@ -106,6 +116,10 @@ for r in (
     cameras_router,
     groups_router,
     hierarchy_router,
+    api_clients_router,
+    camera_names_router,
+    media_token_router,
+    ext_router,
     schedules_router,
     recordings_router,
     playback_router,
@@ -126,6 +140,31 @@ for r in (
     events_internal_router,
 ):
     app.include_router(r)
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException):
+    """External API errors use {"error": {code, message, details}} (40_EXTERNAL_STREAM_API_PLAN.md §4.0);
+    everything else keeps FastAPI's {"detail": ...}."""
+    if request.url.path.startswith("/api/ext/"):
+        detail = exc.detail
+        if not (isinstance(detail, dict) and "code" in detail):
+            code = {401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "bad_request",
+                    429: "rate_limited"}.get(exc.status_code, "error")
+            if isinstance(detail, dict):
+                detail = {"code": detail.get("code", code), "message": str(detail.get("message", "")), "details": {}}
+            else:
+                detail = {"code": code, "message": str(detail), "details": {}}
+        return JSONResponse({"error": detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/ext/"):
+        return JSONResponse({"error": {"code": "bad_request", "message": "Invalid request",
+                                       "details": {"errors": jsonable_encoder(exc.errors())}}}, status_code=400)
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.get("/", tags=["System"])

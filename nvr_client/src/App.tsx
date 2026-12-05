@@ -22,6 +22,7 @@ const NodeDetailPage = lazy(() => import("@/features/nodes/NodeDetailPage").then
 const NodesPage = lazy(() => import("@/features/nodes/NodesPage").then((m) => ({ default: m.NodesPage })))
 const PlaybackPage = lazy(() => import("@/features/playback/PlaybackPage").then((m) => ({ default: m.PlaybackPage })))
 const AccessPage = lazy(() => import("@/features/access/AccessPage").then((m) => ({ default: m.AccessPage })))
+const ApiClientsPage = lazy(() => import("@/features/apiclients/ApiClientsPage").then((m) => ({ default: m.ApiClientsPage })))
 const AuditPage = lazy(() => import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })))
 const EventsPage = lazy(() => import("@/features/events/EventsPage").then((m) => ({ default: m.EventsPage })))
 const SchedulesPage = lazy(() => import("@/features/schedules/SchedulesPage").then((m) => ({ default: m.SchedulesPage })))
@@ -55,6 +56,7 @@ export default function App() {
                   <Route path="locations" element={<RequirePerm any={CAMERA_READ}><LocationsPage /></RequirePerm>} />
                   <Route path="assignments" element={<RequirePerm any={[Perm.ASSIGNMENTS]}><AssignmentsPage /></RequirePerm>} />
                   <Route path="access" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><AccessPage /></RequirePerm>} />
+                  <Route path="api-clients" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><ApiClientsPage /></RequirePerm>} />
                   <Route path="audit" element={<RequirePerm any={[Perm.AUDIT_VIEW]}><AuditPage /></RequirePerm>} />
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>

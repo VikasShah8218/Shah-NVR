@@ -186,7 +186,8 @@ class LiveStreamUrls(BaseModel):
     codec_note: str = "Codec is passed through from the camera (no transcoding)."
     rtsp: str
     hls: str
-    webrtc: str
+    webrtc: str  # MediaMTX WebRTC player page
+    whep: str = ""  # WHEP endpoint (keeps the media token's query, unlike page + "/whep")
     audio_state: str = "unknown"
     audio_codec: str | None = None
     audio_sample_rate: int | None = None
@@ -198,4 +199,6 @@ class LiveOut(BaseModel):
     node_id: int
     node_name: str
     generation: int
+    # MEDIA_AUTH on: the last moment the links can start playing (a playing stream keeps going); None = no expiry
+    expires_at: datetime | None = None
     streams: list[LiveStreamUrls]

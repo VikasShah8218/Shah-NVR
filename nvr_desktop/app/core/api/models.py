@@ -264,6 +264,7 @@ class LiveUrls(ApiModel):
     rtsp: str
     hls: str
     webrtc: str
+    whep: str = ""  # WHEP endpoint, keeps the media token (server MEDIA_AUTH on)
     audio_state: str = "unknown"
     audio_codec: str | None = None
     audio_sample_rate: int | None = None
@@ -275,6 +276,7 @@ class LiveInfo(ApiModel):
     node_id: int
     node_name: str
     generation: int
+    expires_at: datetime | None = None  # MEDIA_AUTH on: last moment the links can start playing
     streams: list[LiveUrls]
 
 

@@ -8,6 +8,7 @@ import { useSettings, type LiveProtocol } from "@/lib/settings"
 import { cn } from "@/lib/utils"
 import { noPictureLimitMs, pushEvent, WATCHDOG_INTERVAL_MS } from "./watchdog"
 import { startWhep, webrtcDelayMs, type WhepSession } from "./whep"
+import { withoutToken } from "@/api/client"
 
 type Phase = "loading" | "playing" | "error"
 
@@ -79,8 +80,16 @@ export function LivePlayer({
   const [volume, setVolume] = useState(() => Number(localStorage.getItem("shah-nvr.live-volume") ?? 0.8))
   const mutedRef = useRef(muted)
   const volumeRef = useRef(volume)
-  const webrtcUrl = stream?.webrtc
-  const hlsUrl = stream?.hls
+  // MEDIA_AUTH on: every /live refetch carries a fresh signed token (?t=). The player restarts only when the stream
+  // itself changes (node, path); a (re)connect always uses the newest URLs, so an expired token is never reused.
+  const latest = useRef<{ hls?: string; whep?: string }>({})
+  const freshHls = stream?.hls
+  const freshWhep = stream?.whep || (stream?.webrtc ? `${stream.webrtc}/whep` : undefined)
+  useEffect(() => { // declared before the player effect, so it runs first on every render
+    latest.current = { hls: freshHls, whep: freshWhep }
+  }, [freshHls, freshWhep])
+  const webrtcUrl = withoutToken(stream?.webrtc)
+  const hlsUrl = withoutToken(stream?.hls)
   const events = useRef<string[]>([]) // recent player steps, logged when the watchdog fires (diagnosis)
   const startedAt = useRef(0) // when the current connection attempt started (step times are relative to it)
 
@@ -190,7 +199,7 @@ export function LivePlayer({
             retry(`HLS: ${data.details}`)
           }
         })
-        hls.loadSource(hlsUrl)
+        hls.loadSource(latest.current.hls ?? hlsUrl)
         hls.attachMedia(video)
         let started = false
         const startWhenBuffered = (force = false) => {
@@ -223,7 +232,7 @@ export function LivePlayer({
           if (latency != null && Number.isFinite(latency)) setInfo((i) => ({ ...i, delayMs: Math.round(latency * 1000) }))
         }, 2000)
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = hlsUrl // Safari: native HLS
+        video.src = latest.current.hls ?? hlsUrl // Safari: native HLS
         video.play().catch(() => {})
       } else {
         retry("HLS is not supported by this browser")
@@ -234,7 +243,7 @@ export function LivePlayer({
       note("webrtc")
       setInfo((i) => ({ ...i, protocol: "WebRTC", phase: "loading", error: null }))
       try {
-        const session = await startWhep(`${webrtcUrl}/whep`, video)
+        const session = await startWhep(latest.current.whep ?? `${webrtcUrl}/whep`, video)
         if (cancelled) {
           session.close()
           return

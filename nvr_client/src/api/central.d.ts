@@ -550,6 +550,350 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** API clients of the external stream API */
+        get: operations["list_clients_api_v1_api_clients_get"];
+        put?: never;
+        /** Create an API client (the response holds its key: shown only this once) */
+        post: operations["create_client_api_v1_api_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Client */
+        get: operations["get_client_api_v1_api_clients__client_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete: the key stops at once, issued links are refused by the nodes */
+        delete: operations["delete_client_api_v1_api_clients__client_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Client */
+        patch: operations["update_client_api_v1_api_clients__client_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New key (shown once); the old key stops at once. Issued links keep working until they expire */
+        post: operations["rotate_key_api_v1_api_clients__client_id__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}/revoke-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Every link issued to this client so far stops working for new viewers (nodes: within ~5 s) */
+        post: operations["revoke_links_api_v1_api_clients__client_id__revoke_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent requests of this client */
+        get: operations["client_usage_api_v1_api_clients__client_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/camera-names/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Camera names used by more than one camera (the external API answers 409 for them) */
+        get: operations["duplicate_names_api_v1_camera_names_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/camera-names/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ids of other cameras with this name (case-insensitive) */
+        get: operations["check_name_api_v1_camera_names_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token for node media URLs the app builds itself (thumbnails, keyframes); null when MEDIA_AUTH is off */
+        get: operations["media_token_api_v1_media_token_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This API client: name, camera scope, protocols, link lifetime */
+        get: operations["me_api_ext_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find cameras (by ESSI name, text, location, group) */
+        get: operations["list_cameras_api_ext_v1_cameras_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fleet health: active / down per camera */
+        get: operations["cameras_status_api_ext_v1_cameras_status_get"];
+        put?: never;
+        /** Fleet health for a long list of names */
+        post: operations["cameras_status_post_api_ext_v1_cameras_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One camera, by id or ESSI name */
+        get: operations["get_camera_api_ext_v1_cameras__ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live links: RTSP, LL-HLS, WebRTC (signed) */
+        get: operations["live_api_ext_v1_cameras__ref__live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is recorded in a time range */
+        get: operations["recordings_api_ext_v1_cameras__ref__recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded video as a signed HLS link */
+        get: operations["playback_api_ext_v1_cameras__ref__playback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/vod/index.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed HLS VOD playlist (no API key) */
+        get: operations["vod_playlist_api_ext_v1_vod_index_m3u8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/vod/audio.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed AAC audio playlist (no API key) */
+        get: operations["vod_audio_api_ext_v1_vod_audio_m3u8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an MP4 clip (idempotent per external_ref) */
+        post: operations["create_clip_api_ext_v1_clips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/clips/by-ref/{external_ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clip by your own reference */
+        get: operations["get_clip_by_ref_api_ext_v1_clips_by_ref__external_ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/clips/{clip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clip's state and download link */
+        get: operations["get_clip_api_ext_v1_clips__clip_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules": {
         parameters: {
             query?: never;
@@ -1899,6 +2243,159 @@ export interface components {
             /** Type */
             type?: string | null;
         };
+        /** ApiClientIn */
+        ApiClientIn: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * All Cameras
+             * @default false
+             */
+            all_cameras: boolean;
+            /** Scopes */
+            scopes?: components["schemas"]["ApiClientScopeItem"][];
+            /** Protocols */
+            protocols?: string[];
+            /** Allowed Ips */
+            allowed_ips?: string[];
+            /**
+             * Link Ttl Seconds
+             * @default 7200
+             */
+            link_ttl_seconds: number;
+            /**
+             * Access
+             * @default lan
+             * @enum {string}
+             */
+            access: "lan" | "public";
+            /** Max Streams */
+            max_streams?: number | null;
+        };
+        /**
+         * ApiClientKeyOut
+         * @description Create / rotate: the only time the full key is shown.
+         */
+        ApiClientKeyOut: {
+            client: components["schemas"]["ApiClientOut"];
+            /** Api Key */
+            api_key: string;
+        };
+        /** ApiClientOut */
+        ApiClientOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Key Prefix */
+            key_prefix: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** All Cameras */
+            all_cameras: boolean;
+            /** Scopes */
+            scopes: components["schemas"]["ApiClientScopeItem"][];
+            /** Protocols */
+            protocols: string[];
+            /** Allowed Ips */
+            allowed_ips: string[];
+            /** Link Ttl Seconds */
+            link_ttl_seconds: number;
+            /** Access */
+            access: string;
+            /** Max Streams */
+            max_streams: number | null;
+            /** Links Not Before */
+            links_not_before: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Last Ip */
+            last_ip: string | null;
+            /** Request Count */
+            request_count: number;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ApiClientScopeItem */
+        ApiClientScopeItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "group" | "location" | "camera";
+            /** Ref Id */
+            ref_id: number;
+            /** Label */
+            label?: string | null;
+        };
+        /** ApiClientUpdate */
+        ApiClientUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** All Cameras */
+            all_cameras?: boolean | null;
+            /** Scopes */
+            scopes?: components["schemas"]["ApiClientScopeItem"][] | null;
+            /** Protocols */
+            protocols?: string[] | null;
+            /** Allowed Ips */
+            allowed_ips?: string[] | null;
+            /** Link Ttl Seconds */
+            link_ttl_seconds?: number | null;
+            /** Access */
+            access?: ("lan" | "public") | null;
+            /** Max Streams */
+            max_streams?: number | null;
+        };
+        /** ApiClientUsageRow */
+        ApiClientUsageRow: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Action */
+            action: string;
+            /** Camera Id */
+            camera_id: number | null;
+            /** Status */
+            status: string;
+            /** Ip */
+            ip: string | null;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            } | null;
+        };
         /**
          * ApplyIn
          * @description Set the recording mode of many cameras: listed ones, a group (optionally with its sub-groups), or both.
@@ -2072,6 +2569,11 @@ export interface components {
             desktop_client_id?: string | null;
             /** Scopes */
             scopes?: string | null;
+            /**
+             * Allow Http
+             * @default false
+             */
+            allow_http: boolean;
         };
         /** AuthStatusOut */
         AuthStatusOut: {
@@ -2896,6 +3398,13 @@ export interface components {
             /** Free Bytes */
             free_bytes: number;
         };
+        /** DuplicateNameOut */
+        DuplicateNameOut: {
+            /** Name */
+            name: string;
+            /** Camera Ids */
+            camera_ids: number[];
+        };
         /** EdgeRecordingOut */
         EdgeRecordingOut: {
             /** Token */
@@ -3323,6 +3832,313 @@ export interface components {
          * @enum {string}
          */
         ExportState: "QUEUED" | "CLAIMED" | "PROCESSING" | "FINALIZING" | "READY" | "FAILED" | "CANCELLED" | "EXPIRED";
+        /** ExtAudio */
+        ExtAudio: {
+            /** Codec */
+            codec: string | null;
+            /** Sample Rate */
+            sample_rate: number | null;
+            /** Channels */
+            channels: number | null;
+        };
+        /** ExtCamera */
+        ExtCamera: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "down";
+            /** Reason */
+            reason: string;
+            /** Since */
+            since: string | null;
+            /** Recording */
+            recording: boolean;
+            /** Has Ptz */
+            has_ptz: boolean;
+            /** Profiles */
+            profiles: components["schemas"]["ExtCameraProfile"][];
+            location: components["schemas"]["ExtCameraLocation"] | null;
+        };
+        /** ExtCameraLocation */
+        ExtCameraLocation: {
+            /** Node Id */
+            node_id: number | null;
+            /** Path */
+            path: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Heading */
+            heading: number | null;
+        };
+        /** ExtCameraPage */
+        ExtCameraPage: {
+            /** Items */
+            items: components["schemas"]["ExtCamera"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtCameraProfile */
+        ExtCameraProfile: {
+            /** Profile */
+            profile: string;
+            /** Recorded */
+            recorded: boolean;
+            /** Audio */
+            audio: boolean;
+        };
+        /** ExtCameraRef */
+        ExtCameraRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ExtClip */
+        ExtClip: {
+            /** Id */
+            id: string;
+            /** External Ref */
+            external_ref: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "failed" | "expired";
+            camera: components["schemas"]["ExtCameraRef"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Progress */
+            progress: number;
+            /** Download Url */
+            download_url: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ExtClipIn */
+        ExtClipIn: {
+            /** Camera */
+            camera: string;
+            /**
+             * Profile
+             * @default main
+             */
+            profile: string;
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Timestamp */
+            timestamp?: string | null;
+            /** Pre Seconds */
+            pre_seconds?: number | null;
+            /** Post Seconds */
+            post_seconds?: number | null;
+            /** External Ref */
+            external_ref?: string | null;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ExtLive */
+        ExtLive: {
+            camera: components["schemas"]["ExtCameraRef"];
+            /** Profile */
+            profile: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Rtsp */
+            rtsp?: string | null;
+            /** Hls */
+            hls?: string | null;
+            webrtc?: components["schemas"]["ExtWebrtc"] | null;
+            audio?: components["schemas"]["ExtAudio"] | null;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtMe */
+        ExtMe: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** All Cameras */
+            all_cameras: boolean;
+            /** Scope */
+            scope: {
+                [key: string]: number;
+            };
+            /** Protocols */
+            protocols: string[];
+            /** Link Ttl Seconds */
+            link_ttl_seconds: number;
+            /** Access */
+            access: string;
+            /** Media Auth */
+            media_auth: boolean;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtPlayback */
+        ExtPlayback: {
+            camera: components["schemas"]["ExtCameraRef"];
+            /** Profile */
+            profile: string;
+            /** Url */
+            url: string;
+            /** Audio Url */
+            audio_url: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Has Gaps */
+            has_gaps: boolean;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtRecordings */
+        ExtRecordings: {
+            camera: components["schemas"]["ExtCameraRef"];
+            /** Profile */
+            profile: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+            /** Spans */
+            spans: components["schemas"]["ExtSpan"][];
+            /** Gaps */
+            gaps: components["schemas"]["ExtSpan"][];
+        };
+        /** ExtSpan */
+        ExtSpan: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /** ExtStatus */
+        ExtStatus: {
+            /** Checked At */
+            checked_at: number;
+            /** Count */
+            count: number;
+            /** Active Count */
+            active_count: number;
+            /** Cameras */
+            cameras: components["schemas"]["ExtStatusRow"][];
+            /** Unknown Cameras */
+            unknown_cameras: string[];
+        };
+        /** ExtStatusIn */
+        ExtStatusIn: {
+            /** Names */
+            names?: string[];
+        };
+        /** ExtStatusRow */
+        ExtStatusRow: {
+            /** Camera */
+            camera: string;
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "down";
+            /** Reason */
+            reason: string;
+            /** Since */
+            since: number | null;
+            /** Recording */
+            recording: boolean;
+        };
+        /** ExtWebrtc */
+        ExtWebrtc: {
+            /** Whep */
+            whep: string;
+            /** Page */
+            page: string;
+        };
         /** FailIn */
         FailIn: {
             /** Node Id */
@@ -3606,6 +4422,10 @@ export interface components {
             onvif_server?: {
                 [key: string]: unknown;
             } | null;
+            /** Media Auth */
+            media_auth?: {
+                [key: string]: unknown;
+            } | null;
             /** Extra */
             extra?: {
                 [key: string]: unknown;
@@ -3642,6 +4462,13 @@ export interface components {
              * @default []
              */
             webrtc_additional_hosts: string[];
+            /**
+             * Media Auth
+             * @default {}
+             */
+            media_auth: {
+                [key: string]: unknown;
+            };
         };
         /** HistoryOut */
         HistoryOut: {
@@ -3751,6 +4578,8 @@ export interface components {
             node_name: string;
             /** Generation */
             generation: number;
+            /** Expires At */
+            expires_at?: string | null;
             /** Streams */
             streams: components["schemas"]["LiveStreamUrls"][];
         };
@@ -3769,6 +4598,11 @@ export interface components {
             hls: string;
             /** Webrtc */
             webrtc: string;
+            /**
+             * Whep
+             * @default
+             */
+            whep: string;
             /**
              * Audio State
              * @default unknown
@@ -4007,6 +4841,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** MediaTokenOut */
+        MediaTokenOut: {
+            /** Token */
+            token: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
         /** MessageOut */
         MessageOut: {
             /** Message */
@@ -4112,6 +4953,10 @@ export interface components {
              * @default 0
              */
             assigned_cameras: number;
+            /** Media Auth */
+            media_auth?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** NodeRegisterIn */
         NodeRegisterIn: {
@@ -6751,6 +7596,764 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlacementOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_clients_api_v1_api_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"][];
+                };
+            };
+        };
+    };
+    create_client_api_v1_api_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiClientIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_client_api_v1_api_clients__client_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_client_api_v1_api_clients__client_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_client_api_v1_api_clients__client_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiClientUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_key_api_v1_api_clients__client_id__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_links_api_v1_api_clients__client_id__revoke_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_usage_api_v1_api_clients__client_id__usage_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientUsageRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_names_api_v1_camera_names_duplicates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateNameOut"][];
+                };
+            };
+        };
+    };
+    check_name_api_v1_camera_names_check_get: {
+        parameters: {
+            query: {
+                name: string;
+                exclude_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_token_api_v1_media_token_get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated camera ids (max 200), or * */
+                camera_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_ext_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtMe"];
+                };
+            };
+        };
+    };
+    list_cameras_api_ext_v1_cameras_get: {
+        parameters: {
+            query?: {
+                /** @description Exact name(s), case-insensitive; repeat or comma-separate */
+                name?: string[] | null;
+                /** @description Name contains */
+                q?: string | null;
+                /** @description Location id or code: cameras there and below */
+                location?: string | null;
+                /** @description Group id (with its sub-groups) */
+                group?: number | null;
+                status?: string | null;
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtCameraPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cameras_status_api_ext_v1_cameras_status_get: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated names; default all */
+                names?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cameras_status_post_api_ext_v1_cameras_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_camera_api_ext_v1_cameras__ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtCamera"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_api_ext_v1_cameras__ref__live_get: {
+        parameters: {
+            query?: {
+                profile?: string;
+                /** @description rtsp,hls,webrtc (default: all this client may use) */
+                protocols?: string | null;
+                access?: string | null;
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtLive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recordings_api_ext_v1_cameras__ref__recordings_get: {
+        parameters: {
+            query?: {
+                profile?: string;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtRecordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    playback_api_ext_v1_cameras__ref__playback_get: {
+        parameters: {
+            query?: {
+                profile?: string;
+                start?: string | null;
+                end?: string | null;
+                /** @description With pre_seconds / post_seconds instead of start / end */
+                timestamp?: string | null;
+                pre_seconds?: number | null;
+                post_seconds?: number | null;
+                /** @description Video track alone (browsers); audio_url gives the sound */
+                video_only?: boolean;
+                access?: string | null;
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtPlayback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vod_playlist_api_ext_v1_vod_index_m3u8_get: {
+        parameters: {
+            query: {
+                /** @description The signed token from /playback */
+                t: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vod_audio_api_ext_v1_vod_audio_m3u8_get: {
+        parameters: {
+            query: {
+                /** @description The signed token from /playback */
+                t: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_clip_api_ext_v1_clips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtClipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtClip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clip_by_ref_api_ext_v1_clips_by_ref__external_ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtClip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clip_api_ext_v1_clips__clip_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtClip"];
                 };
             };
             /** @description Validation Error */

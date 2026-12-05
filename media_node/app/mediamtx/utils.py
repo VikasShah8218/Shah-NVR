@@ -77,6 +77,20 @@ def _duration(seconds: float) -> str:
     return f"{int(round(seconds * 1000))}ms"
 
 
+def _auth_block() -> str:
+    """MEDIA_AUTH on: MediaMTX asks this agent about every new viewer (40_EXTERNAL_STREAM_API_PLAN.md §6.1)."""
+    if not settings.MEDIA_AUTH:
+        return ""
+    return f"""authMethod: http
+authHTTPAddress: http://127.0.0.1:{settings.PORT}/internal/mtx/auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+"""
+
+
 def render_config() -> str:
     """mediamtx.yml for this node. Anything not set here uses MediaMTX defaults.
     Cameras (paths) are NOT in the file; the agent adds them at runtime via the API."""
@@ -117,7 +131,7 @@ webrtcLocalUDPAddress: :{settings.WEBRTC_UDP_PORT}
 # Always offer the advertised LAN address as an ICE candidate (browsers on other PCs connect to it).
 webrtcAdditionalHosts: ["{settings.public_host}"]
 
-pathDefaults:
+{_auth_block()}pathDefaults:
   record: false
   recordPath: "{record_path}"
   recordFormat: fmp4

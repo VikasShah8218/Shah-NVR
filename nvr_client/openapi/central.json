@@ -2429,6 +2429,1331 @@
         }
       }
     },
+    "/api/v1/api-clients": {
+      "get": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "API clients of the external stream API",
+        "operationId": "list_clients_api_v1_api_clients_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApiClientOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Clients Api V1 Api Clients Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "Create an API client (the response holds its key: shown only this once)",
+        "operationId": "create_client_api_v1_api_clients_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiClientIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiClientKeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/api-clients/{client_id}": {
+      "get": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "Get Client",
+        "operationId": "get_client_api_v1_api_clients__client_id__get",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiClientOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "Update Client",
+        "operationId": "update_client_api_v1_api_clients__client_id__patch",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiClientUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiClientOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "Delete: the key stops at once, issued links are refused by the nodes",
+        "operationId": "delete_client_api_v1_api_clients__client_id__delete",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/api-clients/{client_id}/rotate": {
+      "post": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "New key (shown once); the old key stops at once. Issued links keep working until they expire",
+        "operationId": "rotate_key_api_v1_api_clients__client_id__rotate_post",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiClientKeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/api-clients/{client_id}/revoke-links": {
+      "post": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "Every link issued to this client so far stops working for new viewers (nodes: within ~5 s)",
+        "operationId": "revoke_links_api_v1_api_clients__client_id__revoke_links_post",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiClientOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/api-clients/{client_id}/usage": {
+      "get": {
+        "tags": [
+          "API clients"
+        ],
+        "summary": "Recent requests of this client",
+        "operationId": "client_usage_api_v1_api_clients__client_id__usage_get",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Client Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiClientUsageRow"
+                  },
+                  "title": "Response Client Usage Api V1 Api Clients  Client Id  Usage Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/camera-names/duplicates": {
+      "get": {
+        "tags": [
+          "Cameras"
+        ],
+        "summary": "Camera names used by more than one camera (the external API answers 409 for them)",
+        "operationId": "duplicate_names_api_v1_camera_names_duplicates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateNameOut"
+                  },
+                  "type": "array",
+                  "title": "Response Duplicate Names Api V1 Camera Names Duplicates Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/camera-names/check": {
+      "get": {
+        "tags": [
+          "Cameras"
+        ],
+        "summary": "Ids of other cameras with this name (case-insensitive)",
+        "operationId": "check_name_api_v1_camera_names_check_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "title": "Response Check Name Api V1 Camera Names Check Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media/token": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Token for node media URLs the app builds itself (thumbnails, keyframes); null when MEDIA_AUTH is off",
+        "operationId": "media_token_api_v1_media_token_get",
+        "parameters": [
+          {
+            "name": "camera_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated camera ids (max 200), or *",
+              "title": "Camera Ids"
+            },
+            "description": "Comma-separated camera ids (max 200), or *"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaTokenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/me": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "This API client: name, camera scope, protocols, link lifetime",
+        "operationId": "me_api_ext_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtMe"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/cameras": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Find cameras (by ESSI name, text, location, group)",
+        "operationId": "list_cameras_api_ext_v1_cameras_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact name(s), case-insensitive; repeat or comma-separate",
+              "title": "Name"
+            },
+            "description": "Exact name(s), case-insensitive; repeat or comma-separate"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name contains",
+              "title": "Q"
+            },
+            "description": "Name contains"
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Location id or code: cameras there and below",
+              "title": "Location"
+            },
+            "description": "Location id or code: cameras there and below"
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Group id (with its sub-groups)",
+              "title": "Group"
+            },
+            "description": "Group id (with its sub-groups)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(active|down)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtCameraPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/cameras/status": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Fleet health: active / down per camera",
+        "operationId": "cameras_status_api_ext_v1_cameras_status_get",
+        "parameters": [
+          {
+            "name": "names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated names; default all",
+              "title": "Names"
+            },
+            "description": "Comma-separated names; default all"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Fleet health for a long list of names",
+        "operationId": "cameras_status_post_api_ext_v1_cameras_status_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtStatusIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/cameras/{ref}": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "One camera, by id or ESSI name",
+        "operationId": "get_camera_api_ext_v1_cameras__ref__get",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtCamera"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/cameras/{ref}/live": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Live links: RTSP, LL-HLS, WebRTC (signed)",
+        "operationId": "live_api_ext_v1_cameras__ref__live_get",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,32}$",
+              "default": "main",
+              "title": "Profile"
+            }
+          },
+          {
+            "name": "protocols",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "rtsp,hls,webrtc (default: all this client may use)",
+              "title": "Protocols"
+            },
+            "description": "rtsp,hls,webrtc (default: all this client may use)"
+          },
+          {
+            "name": "access",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(lan|public)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtLive"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/cameras/{ref}/recordings": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "What is recorded in a time range",
+        "operationId": "recordings_api_ext_v1_cameras__ref__recordings_get",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,32}$",
+              "default": "main",
+              "title": "Profile"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtRecordings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/cameras/{ref}/playback": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Recorded video as a signed HLS link",
+        "operationId": "playback_api_ext_v1_cameras__ref__playback_get",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,32}$",
+              "default": "main",
+              "title": "Profile"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "timestamp",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "With pre_seconds / post_seconds instead of start / end",
+              "title": "Timestamp"
+            },
+            "description": "With pre_seconds / post_seconds instead of start / end"
+          },
+          {
+            "name": "pre_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 86400,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pre Seconds"
+            }
+          },
+          {
+            "name": "post_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 86400,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Post Seconds"
+            }
+          },
+          {
+            "name": "video_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Video track alone (browsers); audio_url gives the sound",
+              "default": false,
+              "title": "Video Only"
+            },
+            "description": "Video track alone (browsers); audio_url gives the sound"
+          },
+          {
+            "name": "access",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(lan|public)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtPlayback"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/vod/index.m3u8": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Signed HLS VOD playlist (no API key)",
+        "operationId": "vod_playlist_api_ext_v1_vod_index_m3u8_get",
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The signed token from /playback",
+              "title": "T"
+            },
+            "description": "The signed token from /playback"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/vod/audio.m3u8": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Signed AAC audio playlist (no API key)",
+        "operationId": "vod_audio_api_ext_v1_vod_audio_m3u8_get",
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The signed token from /playback",
+              "title": "T"
+            },
+            "description": "The signed token from /playback"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/clips": {
+      "post": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "Make an MP4 clip (idempotent per external_ref)",
+        "operationId": "create_clip_api_ext_v1_clips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtClipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtClip"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/clips/by-ref/{external_ref}": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "A clip by your own reference",
+        "operationId": "get_clip_by_ref_api_ext_v1_clips_by_ref__external_ref__get",
+        "parameters": [
+          {
+            "name": "external_ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "External Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtClip"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/clips/{clip_id}": {
+      "get": {
+        "tags": [
+          "External API"
+        ],
+        "summary": "A clip's state and download link",
+        "operationId": "get_clip_api_ext_v1_clips__clip_id__get",
+        "parameters": [
+          {
+            "name": "clip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Clip Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtClip"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/schedules": {
       "get": {
         "tags": [
@@ -7312,6 +8637,537 @@
         ],
         "title": "AnalyticsRuleOut"
       },
+      "ApiClientIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "all_cameras": {
+            "type": "boolean",
+            "title": "All Cameras",
+            "default": false
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiClientScopeItem"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Scopes"
+          },
+          "protocols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Protocols"
+          },
+          "allowed_ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Allowed Ips"
+          },
+          "link_ttl_seconds": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 60.0,
+            "title": "Link Ttl Seconds",
+            "default": 7200
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "lan",
+              "public"
+            ],
+            "title": "Access",
+            "default": "lan"
+          },
+          "max_streams": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Streams"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ApiClientIn"
+      },
+      "ApiClientKeyOut": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/ApiClientOut"
+          },
+          "api_key": {
+            "type": "string",
+            "title": "Api Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client",
+          "api_key"
+        ],
+        "title": "ApiClientKeyOut",
+        "description": "Create / rotate: the only time the full key is shown."
+      },
+      "ApiClientOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "key_prefix": {
+            "type": "string",
+            "title": "Key Prefix"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "all_cameras": {
+            "type": "boolean",
+            "title": "All Cameras"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiClientScopeItem"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "protocols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Protocols"
+          },
+          "allowed_ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Ips"
+          },
+          "link_ttl_seconds": {
+            "type": "integer",
+            "title": "Link Ttl Seconds"
+          },
+          "access": {
+            "type": "string",
+            "title": "Access"
+          },
+          "max_streams": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Streams"
+          },
+          "links_not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Links Not Before"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "last_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ip"
+          },
+          "request_count": {
+            "type": "integer",
+            "title": "Request Count"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "key_prefix",
+          "enabled",
+          "expires_at",
+          "all_cameras",
+          "scopes",
+          "protocols",
+          "allowed_ips",
+          "link_ttl_seconds",
+          "access",
+          "max_streams",
+          "links_not_before",
+          "last_used_at",
+          "last_ip",
+          "request_count",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ApiClientOut"
+      },
+      "ApiClientScopeItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "group",
+              "location",
+              "camera"
+            ],
+            "title": "Kind"
+          },
+          "ref_id": {
+            "type": "integer",
+            "title": "Ref Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "ref_id"
+        ],
+        "title": "ApiClientScopeItem"
+      },
+      "ApiClientUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "all_cameras": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "All Cameras"
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ApiClientScopeItem"
+                },
+                "type": "array",
+                "maxItems": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes"
+          },
+          "protocols": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protocols"
+          },
+          "allowed_ips": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Ips"
+          },
+          "link_ttl_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Ttl Seconds"
+          },
+          "access": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lan",
+                  "public"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access"
+          },
+          "max_streams": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Streams"
+          }
+        },
+        "type": "object",
+        "title": "ApiClientUpdate"
+      },
+      "ApiClientUsageRow": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "camera_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "action",
+          "camera_id",
+          "status",
+          "ip",
+          "detail"
+        ],
+        "title": "ApiClientUsageRow"
+      },
       "ApplyIn": {
         "properties": {
           "mode": {
@@ -7905,6 +9761,11 @@
               }
             ],
             "title": "Scopes"
+          },
+          "allow_http": {
+            "type": "boolean",
+            "title": "Allow Http",
+            "default": false
           }
         },
         "type": "object",
@@ -10521,6 +12382,27 @@
         "title": "DriveInfo",
         "description": "A local fixed drive of the node (offered in \"Add storage\")."
       },
+      "DuplicateNameOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "camera_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Camera Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "camera_ids"
+        ],
+        "title": "DuplicateNameOut"
+      },
       "EdgeRecordingOut": {
         "properties": {
           "token": {
@@ -11670,6 +13552,901 @@
         ],
         "title": "ExportState"
       },
+      "ExtAudio": {
+        "properties": {
+          "codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codec",
+          "sample_rate",
+          "channels"
+        ],
+        "title": "ExtAudio"
+      },
+      "ExtCamera": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "down"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "recording": {
+            "type": "boolean",
+            "title": "Recording"
+          },
+          "has_ptz": {
+            "type": "boolean",
+            "title": "Has Ptz"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ExtCameraProfile"
+            },
+            "type": "array",
+            "title": "Profiles"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtCameraLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "status",
+          "reason",
+          "since",
+          "recording",
+          "has_ptz",
+          "profiles",
+          "location"
+        ],
+        "title": "ExtCamera"
+      },
+      "ExtCameraLocation": {
+        "properties": {
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "path",
+          "lat",
+          "lon",
+          "heading"
+        ],
+        "title": "ExtCameraLocation"
+      },
+      "ExtCameraPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExtCamera"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Server Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "server_time"
+        ],
+        "title": "ExtCameraPage"
+      },
+      "ExtCameraProfile": {
+        "properties": {
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          },
+          "audio": {
+            "type": "boolean",
+            "title": "Audio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile",
+          "recorded",
+          "audio"
+        ],
+        "title": "ExtCameraProfile"
+      },
+      "ExtCameraRef": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ExtCameraRef"
+      },
+      "ExtClip": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Ref"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "expired"
+            ],
+            "title": "Status"
+          },
+          "camera": {
+            "$ref": "#/components/schemas/ExtCameraRef"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "external_ref",
+          "status",
+          "camera",
+          "start",
+          "end",
+          "progress",
+          "download_url",
+          "expires_at",
+          "error",
+          "metadata",
+          "created_at"
+        ],
+        "title": "ExtClip"
+      },
+      "ExtClipIn": {
+        "properties": {
+          "camera": {
+            "type": "string",
+            "title": "Camera"
+          },
+          "profile": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$",
+            "title": "Profile",
+            "default": "main"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          },
+          "pre_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1800.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Seconds"
+          },
+          "post_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1800.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Seconds"
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Ref"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera"
+        ],
+        "title": "ExtClipIn"
+      },
+      "ExtLive": {
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/ExtCameraRef"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "rtsp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtsp"
+          },
+          "hls": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hls"
+          },
+          "webrtc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtWebrtc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtAudio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Server Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera",
+          "profile",
+          "expires_at",
+          "server_time"
+        ],
+        "title": "ExtLive"
+      },
+      "ExtMe": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "all_cameras": {
+            "type": "boolean",
+            "title": "All Cameras"
+          },
+          "scope": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Scope"
+          },
+          "protocols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Protocols"
+          },
+          "link_ttl_seconds": {
+            "type": "integer",
+            "title": "Link Ttl Seconds"
+          },
+          "access": {
+            "type": "string",
+            "title": "Access"
+          },
+          "media_auth": {
+            "type": "boolean",
+            "title": "Media Auth"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Server Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "all_cameras",
+          "scope",
+          "protocols",
+          "link_ttl_seconds",
+          "access",
+          "media_auth",
+          "server_time"
+        ],
+        "title": "ExtMe"
+      },
+      "ExtPlayback": {
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/ExtCameraRef"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Url"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "has_gaps": {
+            "type": "boolean",
+            "title": "Has Gaps"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Server Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera",
+          "profile",
+          "url",
+          "audio_url",
+          "start",
+          "end",
+          "expires_at",
+          "has_gaps",
+          "server_time"
+        ],
+        "title": "ExtPlayback"
+      },
+      "ExtRecordings": {
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/ExtCameraRef"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "recorded_seconds": {
+            "type": "number",
+            "title": "Recorded Seconds"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/ExtSpan"
+            },
+            "type": "array",
+            "title": "Spans"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/ExtSpan"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera",
+          "profile",
+          "start",
+          "end",
+          "first",
+          "last",
+          "recorded_seconds",
+          "spans",
+          "gaps"
+        ],
+        "title": "ExtRecordings"
+      },
+      "ExtSpan": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ExtSpan"
+      },
+      "ExtStatus": {
+        "properties": {
+          "checked_at": {
+            "type": "number",
+            "title": "Checked At"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "active_count": {
+            "type": "integer",
+            "title": "Active Count"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/ExtStatusRow"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "unknown_cameras": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown Cameras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_at",
+          "count",
+          "active_count",
+          "cameras",
+          "unknown_cameras"
+        ],
+        "title": "ExtStatus"
+      },
+      "ExtStatusIn": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Names"
+          }
+        },
+        "type": "object",
+        "title": "ExtStatusIn"
+      },
+      "ExtStatusRow": {
+        "properties": {
+          "camera": {
+            "type": "string",
+            "title": "Camera"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "down"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "recording": {
+            "type": "boolean",
+            "title": "Recording"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera",
+          "id",
+          "status",
+          "reason",
+          "since",
+          "recording"
+        ],
+        "title": "ExtStatusRow"
+      },
+      "ExtWebrtc": {
+        "properties": {
+          "whep": {
+            "type": "string",
+            "title": "Whep"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "whep",
+          "page"
+        ],
+        "title": "ExtWebrtc"
+      },
       "FailIn": {
         "properties": {
           "node_id": {
@@ -12417,6 +15194,18 @@
             ],
             "title": "Onvif Server"
           },
+          "media_auth": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Auth"
+          },
           "extra": {
             "anyOf": [
               {
@@ -12483,6 +15272,12 @@
             "type": "array",
             "title": "Webrtc Additional Hosts",
             "default": []
+          },
+          "media_auth": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Media Auth",
+            "default": {}
           }
         },
         "type": "object",
@@ -12756,6 +15551,18 @@
             "type": "integer",
             "title": "Generation"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "streams": {
             "items": {
               "$ref": "#/components/schemas/LiveStreamUrls"
@@ -12796,6 +15603,11 @@
           "webrtc": {
             "type": "string",
             "title": "Webrtc"
+          },
+          "whep": {
+            "type": "string",
+            "title": "Whep",
+            "default": ""
           },
           "audio_state": {
             "type": "string",
@@ -13526,6 +16338,39 @@
         ],
         "title": "MeOut"
       },
+      "MediaTokenOut": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "MediaTokenOut"
+      },
       "MessageOut": {
         "properties": {
           "message": {
@@ -13858,6 +16703,18 @@
             "type": "integer",
             "title": "Assigned Cameras",
             "default": 0
+          },
+          "media_auth": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Auth"
           }
         },
         "type": "object",

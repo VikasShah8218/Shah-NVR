@@ -68,6 +68,7 @@ import mpv
 from PySide6.QtCore import Property, QCoreApplication, QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
+from app.core import media_links
 from app.features.playback.transport import (
     REVERSE_TICK_MS, ReverseAnchor, reverse_done, reverse_target, seek_precision,
 )
@@ -113,6 +114,7 @@ def set_source_signer(signer: Callable[[str], str] | None) -> None:
 
 
 def _signed(url: str) -> str:
+    url = media_links.fresh(url)  # MEDIA_AUTH: the newest signed live URL (app/core/media_links.py)
     return _source_signer(url) if _source_signer else url
 
 

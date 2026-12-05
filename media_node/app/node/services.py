@@ -93,6 +93,8 @@ async def heartbeat_tick() -> None:
 
     if runtime.node_id is None and not await register():
         return
+    from app.mediaauth.service import apply_central as apply_media_auth
+    from app.mediaauth.service import report as media_report
     from app.onvif_server.service import onvif_server
 
     payload = {
@@ -112,6 +114,7 @@ async def heartbeat_tick() -> None:
         "onvif": (onvif_reports := take_reports()),
         "onvif_events": (event_reports := take_status()),
         "onvif_server": onvif_server.status(),
+        "media_auth": media_report(),
     }
     try:
         data = await central.heartbeat(runtime.node_id, payload)
@@ -119,6 +122,7 @@ async def heartbeat_tick() -> None:
         ack_reports(onvif_reports)
         ack_status(event_reports)
         await storage.apply_config(data.get("volumes"), data.get("storage_quota_bytes"))
+        apply_media_auth(data.get("media_auth"))
         hosts = desired_webrtc_hosts(data)
         if hosts != runtime.webrtc_additional_hosts:
             from app.mediamtx.utils import mtx

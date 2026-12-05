@@ -104,8 +104,26 @@ export async function nodeGet<T>(apiUrl: string, path: string, query?: Record<st
   return (await res.json()) as T
 }
 
-export const mediaFileUrl = (apiUrl: string, segmentId: string) =>
-  `${apiUrl.replace(/\/+$/, "")}/api/v1/media/${segmentId}/file.mp4`
+export const mediaFileUrl = (apiUrl: string, segmentId: string, mediaToken?: string | null) =>
+  withMediaToken(`${apiUrl.replace(/\/+$/, "")}/api/v1/media/${segmentId}/file.mp4`, mediaToken)
+
+/** Adds the signed media token (?t=) to a node URL the app builds itself; unchanged while MEDIA_AUTH is off (null). */
+export function withMediaToken(url: string, token?: string | null): string {
+  if (!token) return url
+  return `${url}${url.includes("?") ? "&" : "?"}t=${encodeURIComponent(token)}`
+}
+
+/** The URL without its signed media token, so a token refresh alone does not restart a live player. */
+export function withoutToken(url: string | undefined | null): string | undefined {
+  if (!url) return undefined
+  try {
+    const u = new URL(url)
+    u.searchParams.delete("t")
+    return u.toString()
+  } catch {
+    return url
+  }
+}
 
 /**
  * `videoOnly`: for the browser player. G.711 recordings hold a PCM track MSE refuses; audio comes from audio.m3u8.

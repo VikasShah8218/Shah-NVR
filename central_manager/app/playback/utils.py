@@ -1,4 +1,5 @@
 import math
+from urllib.parse import quote
 from datetime import datetime, timedelta
 
 from app.nodes.models import MediaNode, NodeState
@@ -20,6 +21,7 @@ def _iso(dt: datetime) -> str:
 def build_vod_playlist(
     segments: list[RecordingSegment], nodes: dict[int, MediaNode], start: datetime, end: datetime,
     access: str = "lan", video_only: bool = False, trick: bool = False, fill_gaps: bool = False,
+    token: str | None = None,
 ) -> str | None:
     """HLS VOD playlist pointing directly at the media nodes that hold each chunk.
 
@@ -35,7 +37,11 @@ def build_vod_playlist(
     Returns None when nothing playable is in range.
     """
     video_only = video_only or trick
-    query = "?video_only=true" if video_only else ""
+    # `token`: signed media token (40_EXTERNAL_STREAM_API_PLAN.md §5), added to every node URL when given
+    t = f"t={quote(token, safe='')}" if token else ""
+    query = "?" + "&".join(x for x in ("video_only=true" if video_only else "", t) if x)
+    query = "" if query == "?" else query
+    amp_t = f"&{t}" if t else ""
     body: list[str] = []
     max_part = 1.0
     cursor = start
@@ -81,7 +87,7 @@ def build_vod_playlist(
                 max_part = max(max_part, seconds)
                 entries.append((len(body), group[0][2], group[-1][3]))
                 body.append(f"#EXTINF:{seconds:.3f},")
-                body.append(f"{base}/keyframes/{group[0][0]}.m4s?count={len(group)}")
+                body.append(f"{base}/keyframes/{group[0][0]}.m4s?count={len(group)}{amp_t}")
             continue
         for index, dur_ms, part_start, part_end in chosen:
             seconds = dur_ms / 1000
@@ -125,7 +131,7 @@ def _audio_codec(seg: RecordingSegment) -> str | None:
 
 def build_audio_playlist(
     segments: list[RecordingSegment], nodes: dict[int, MediaNode], start: datetime, end: datetime,
-    access: str = "lan",
+    access: str = "lan", token: str | None = None,
 ) -> str | None:
     """Audio-only HLS. Nodes convert each selected slice to AAC; recorded video remains untouched."""
     body: list[str] = []
@@ -151,7 +157,7 @@ def build_audio_playlist(
         body.extend([
             f"#EXT-X-PROGRAM-DATE-TIME:{_iso(clip_start)}",
             f"#EXTINF:{seconds:.3f},",
-            f"{base}?start_ms={offset_ms}&duration_ms={duration_ms}",
+            f"{base}?start_ms={offset_ms}&duration_ms={duration_ms}" + (f"&t={quote(token, safe='')}" if token else ""),
         ])
         previous_end = clip_end
         cursor = clip_end

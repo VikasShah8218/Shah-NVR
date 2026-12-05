@@ -122,11 +122,14 @@ def auth(tok):
     return {"Authorization": f"Bearer {tok}"}
 
 
-def test_config_and_no_password_login(oidc):
+def test_config_and_no_password_login(oidc, monkeypatch):
     c, _, _ = oidc
     cfg = c.get("/api/v1/auth/config").json()
     assert (cfg["mode"], cfg["issuer"], cfg["web_client_id"], cfg["desktop_client_id"]) == \
         ("oidc", ISSUER, "snvr-web", "snvr-desktop")
+    assert cfg["allow_http"] is False  # AUTH_ALLOW_HTTP off by default
+    monkeypatch.setattr(settings, "AUTH_ALLOW_HTTP", True)
+    assert c.get("/api/v1/auth/config").json()["allow_http"] is True
     assert c.post("/api/v1/auth/login", json={"username": "a", "password": "b"}).status_code == 409
     assert c.post("/api/v1/auth/refresh", json={"refresh_token": "x"}).status_code == 409
 

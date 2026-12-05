@@ -10,11 +10,14 @@
  */
 
 import { type AuthUser, startOidcSession } from "./session"
+import { sha256 } from "./sha256"
 
 export interface OidcConfig {
   issuer: string
   clientId: string
   scopes: string
+  /** central AUTH_ALLOW_HTTP: sign in on plain http too (own SHA-256 when crypto.subtle is hidden) */
+  allowHttp?: boolean
 }
 
 interface Pending {
@@ -40,9 +43,14 @@ function random(bytes = 32): string {
   return b64url(crypto.getRandomValues(new Uint8Array(bytes)))
 }
 
-async function challenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
-  return b64url(new Uint8Array(digest))
+/** PKCE S256. crypto.subtle exists only on https / localhost; on plain http use our own SHA-256 if allowed. */
+export async function challenge(verifier: string, allowHttp = false): Promise<string> {
+  const bytes = new TextEncoder().encode(verifier)
+  if (globalThis.crypto?.subtle) return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
+  if (!allowHttp) {
+    throw new Error("Sign-in needs https or localhost. To allow plain http on this network, set AUTH_ALLOW_HTTP=true on the central server.")
+  }
+  return b64url(sha256(bytes))
 }
 
 export function redirectUri(): string {
@@ -51,7 +59,6 @@ export function redirectUri(): string {
 
 /** Leave for the Auth Server's login page. `forceLogin` after a sign-out, so the next person must type a password. */
 export async function startSignIn(centralUrl: string, cfg: OidcConfig, remember: boolean, forceLogin = false): Promise<void> {
-  if (!crypto?.subtle) throw new Error("This page must be opened over https or on localhost to sign in.")
   const pending: Pending = {
     state: random(), verifier: random(48), centralUrl: centralUrl.replace(/\/+$/, ""),
     issuer: cfg.issuer.replace(/\/+$/, ""), clientId: cfg.clientId, remember,
@@ -60,7 +67,7 @@ export async function startSignIn(centralUrl: string, cfg: OidcConfig, remember:
   sessionStorage.setItem(PENDING, JSON.stringify(pending))
   const params = new URLSearchParams({
     response_type: "code", client_id: cfg.clientId, redirect_uri: redirectUri(), scope: cfg.scopes,
-    state: pending.state, code_challenge: await challenge(pending.verifier), code_challenge_method: "S256",
+    state: pending.state, code_challenge: await challenge(pending.verifier, cfg.allowHttp), code_challenge_method: "S256",
   })
   if (forceLogin) params.set("prompt", "login")
   window.location.assign(`${pending.issuer}/oauth/authorize?${params}`)
