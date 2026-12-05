@@ -20,12 +20,14 @@ class Perm(IntEnum):
     PTZ = 5              # move, zoom, use presets
     PTZ_ADMIN = 6        # save / delete presets, PTZ settings
     AUDIO = 7            # live and recorded audio
+    EXTVIDEO_VIEW = 8    # External Video Store: list, play, download (ENS meeting recordings)
     CAMERAS_MANAGE = 20  # cameras, streams, discovery, ONVIF device actions
     ENCODER = 21         # camera encoder settings
     GROUPS_MANAGE = 22   # camera groups, assign cameras
     NODES_MANAGE = 23    # media nodes, volumes, quotas, ONVIF server, logs
     ASSIGNMENTS = 24     # move cameras between nodes, run the scheduler
     BACKFILL = 25        # edge-storage backfill
+    EXTVIDEO_MANAGE = 26  # External Video Store: delete, retry, settings
     ACCESS_MANAGE = 30   # camera-group grants for roles and users
     AUDIT_VIEW = 31      # read the audit log
     DASHBOARD = 40       # dashboard, alerts, cluster health
@@ -66,6 +68,8 @@ CODES: dict[str, Perm] = {
     "access.manage": Perm.ACCESS_MANAGE,
     "audit.view": Perm.AUDIT_VIEW,
     "dashboard.view": Perm.DASHBOARD,
+    "extvideo.view": Perm.EXTVIDEO_VIEW,
+    "extvideo.manage": Perm.EXTVIDEO_MANAGE,
 }
 
 

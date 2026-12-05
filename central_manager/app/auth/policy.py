@@ -180,6 +180,18 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/cameras/{camera_id}/backfill/probe"): any_of(P.BACKFILL),
     ("POST", "/api/v1/cameras/{camera_id}/backfill/jobs"): any_of(P.BACKFILL),
     ("GET", "/api/v1/cameras/{camera_id}/backfill/jobs"): any_of(P.BACKFILL),
+    # ---------------------------------------------------------------- External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md)
+    # ENS handoff: no user token, the handler checks the HMAC signature (and audits it itself)
+    ("POST", "/api/v1/integrations/ens/satark-alert-meetings/{room_name}/recordings"): PUBLIC,
+    ("GET", "/api/v1/integrations/ens/satark-alert-meetings"): any_of(P.EXTVIDEO_VIEW),
+    ("GET", "/api/v1/integrations/ens/satark-alert-meetings/{room_name}"): any_of(P.EXTVIDEO_VIEW),
+    ("GET", "/api/v1/extvideo/status"): any_of(P.EXTVIDEO_VIEW, P.EXTVIDEO_MANAGE),
+    ("GET", "/api/v1/extvideo/collections"): any_of(P.EXTVIDEO_VIEW),
+    ("GET", "/api/v1/extvideo/collections/{collection_id}"): any_of(P.EXTVIDEO_VIEW),
+    ("DELETE", "/api/v1/extvideo/collections/{collection_id}"): any_of(P.EXTVIDEO_MANAGE),
+    ("GET", "/api/v1/extvideo/items/{item_id}/link"): any_of(P.EXTVIDEO_VIEW, audit="extvideo.play"),
+    ("POST", "/api/v1/extvideo/items/{item_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
+    ("DELETE", "/api/v1/extvideo/items/{item_id}"): any_of(P.EXTVIDEO_MANAGE),
 }
 
 
