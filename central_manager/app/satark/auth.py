@@ -135,7 +135,7 @@ def check_login(user: str, password: str) -> bool:
 # ---------------------------------------------------------------- the client behind every call
 
 async def satark_client() -> ApiClient:
-    client = await ApiClient.get_or_none(name=settings.SATARK_CLIENT_NAME, deleted_at=None)
+    client = await ApiClient.filter(name__iexact=settings.SATARK_CLIENT_NAME, deleted_at=None).first()
     if client is None or not client.enabled or "publish" not in (client.capabilities or []):
         logger.error("Satark adapter: API client %r is missing, disabled or lacks the publish capability",
                      settings.SATARK_CLIENT_NAME)

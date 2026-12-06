@@ -100,7 +100,7 @@ async def _detail(b: FieldBroadcast) -> FieldBroadcastDetail:
 @router.get("/status", response_model=FieldStatusOut, summary="Switches, live counts, hook health")
 async def status():
     today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    satark = await ApiClient.get_or_none(name=settings.SATARK_CLIENT_NAME, deleted_at=None)
+    satark = await ApiClient.filter(name__iexact=settings.SATARK_CLIENT_NAME, deleted_at=None).first()
     publishers = sum("publish" in (c or []) for c in await ApiClient.filter(deleted_at=None).values_list(
         "capabilities", flat=True))
     return FieldStatusOut(
