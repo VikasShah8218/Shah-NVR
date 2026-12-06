@@ -397,3 +397,7 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
                     audio_channels=audio["channels"],
                 )
         await CameraStream.filter(camera_id=item.camera_id, profile=item.profile).update(**fields)
+    if settings.FIELD_ENABLED:  # Field Streams: video up / down of mobile cameras (51_FIELD_STREAMS_PLAN.md §4.4)
+        from app.field.services import on_stream_status
+
+        await on_stream_status(node_id, [i for i in body.items if i.camera_id in owned])

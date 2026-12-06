@@ -21,7 +21,11 @@ class ApiClient(Model):
     allowed_ips = fields.JSONField(default=list)  # IPs / CIDRs; empty = any
     link_ttl_seconds = fields.IntField(default=7200)
     access = fields.CharField(max_length=8, default="lan")  # node addresses in links: lan | public
-    max_streams = fields.IntField(null=True)  # phase 2
+    max_streams = fields.IntField(null=True)  # Field Streams: live broadcasts at once (null = no limit)
+    # "view" = the external stream API (cameras, links); "publish" = Field Streams (push video, upload clips)
+    capabilities = fields.JSONField(default=lambda: ["view"])
+    # Field Streams options: gis, va, va_modes, generated_by, source_label, group_id, retention_days
+    field_options = fields.JSONField(default=dict)
     # "Revoke issued links": the nodes refuse this client's tokens issued before this moment.
     links_not_before = fields.DatetimeField(null=True)
     last_used_at = fields.DatetimeField(null=True)

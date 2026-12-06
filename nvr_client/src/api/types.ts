@@ -160,3 +160,11 @@ export type ExtVideoCollectionPage = C["schemas"]["CollectionPage"]
 export type ExtVideoCollectionDetail = C["schemas"]["CollectionDetail"]
 export type ExtVideoItem = C["schemas"]["ItemOut"]
 export type ExtVideoLink = C["schemas"]["LinkOut"]
+
+// Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): phones / drones / body cams that push video
+export type FieldStatus = C["schemas"]["FieldStatusOut"]
+export type FieldBroadcast = C["schemas"]["FieldBroadcastRow"]
+export type FieldBroadcastPage = C["schemas"]["FieldBroadcastPage"]
+export type FieldBroadcastDetail = C["schemas"]["FieldBroadcastDetail"]
+export type FieldJob = C["schemas"]["FieldJobOut"]
+export type FieldClip = C["schemas"]["FieldClipOut"]

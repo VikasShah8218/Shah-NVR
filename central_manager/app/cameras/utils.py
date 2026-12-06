@@ -69,6 +69,7 @@ async def camera_options_out(cameras: Sequence[Camera]) -> list[CameraOption]:
     labels = await group_labels(c.group_id for c in cameras)
     places = await placements_out(ids)
     return [CameraOption(id=c.id, name=c.name, enabled=c.enabled, has_ptz=c.has_ptz, profiles=profiles[c.id],
+                         kind=c.kind, field_state=c.field_state,
                          status=status.get(c.id, StreamStatus.UNKNOWN) if c.enabled else StreamStatus.DISABLED,
                          node_id=nodes.get(c.id), group_id=c.group_id, group_path=labels.get(c.group_id),
                          location_node_id=places[c.id].node_id if c.id in places else None,
@@ -116,6 +117,8 @@ def _camera_out(camera: Camera, streams: list[CameraStream], a, labels: dict[int
         group_id=camera.group_id,
         group_path=labels.get(camera.group_id),
         location=location,
+        kind=camera.kind,
+        field_state=camera.field_state,
         created_at=camera.created_at,
         updated_at=camera.updated_at,
         streams=[

@@ -76,6 +76,10 @@ class Camera(Model):
     # Camera tree (docs/GROUPING_PLAN.md): one group or none. Deleting a group never deletes cameras.
     group = fields.ForeignKeyField("models.CameraGroup", related_name="cameras", null=True,
                                    on_delete=fields.SET_NULL)
+    # Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): "mobile" = a temporary camera for one broadcast
+    # pushed by a phone / outside app; field_state = its broadcast state (waiting | live | reconnecting | ended | closed)
+    kind = fields.CharField(max_length=16, default="fixed")
+    field_state = fields.CharField(max_length=16, null=True)
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
 

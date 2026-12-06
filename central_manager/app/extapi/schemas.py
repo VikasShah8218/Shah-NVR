@@ -170,6 +170,38 @@ class ExtMe(BaseModel):
 
 # ---------------------------------------------------------------- admin (/api/v1/api-clients)
 
+CAPABILITIES = ("view", "publish")
+VA_MODES = ("anpr", "frs", "crowd", "abandoned")
+
+
+class ApiClientFieldOptions(BaseModel):
+    """Field Streams settings of one API client (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md §3.1)."""
+    gis: bool = False  # register each broadcast's map point on the GIS server (needs GIS_ENABLED)
+    va: bool = False  # send clips to Video Analytics when asked (needs VA_ENABLED)
+    va_modes: list[str] = Field(default_factory=lambda: ["anpr"])  # default modes when a request names none
+    generated_by: str = Field(default="SATARK", max_length=32)
+    source_label: str = Field(default="", max_length=32)  # shown on tiles and lists; empty = the client name
+    group_id: int | None = None  # camera group for its mobile cameras; empty = a "Mobile · <label>" group
+    retention_days: int = Field(default=30, ge=1, le=3650)  # mobile camera recordings + uploaded clips
+
+    @field_validator("va_modes")
+    @classmethod
+    def known_modes(cls, v: list[str]) -> list[str]:
+        bad = [m for m in v if m not in VA_MODES]
+        if bad:
+            raise ValueError(f"Unknown analytics mode(s) {bad}; allowed: {list(VA_MODES)}")
+        return list(dict.fromkeys(v))
+
+
+def _check_capabilities(v: list[str] | None) -> list[str] | None:
+    if v is None:
+        return v
+    bad = [c for c in v if c not in CAPABILITIES]
+    if bad:
+        raise ValueError(f"Unknown capability {bad}; allowed: {list(CAPABILITIES)}")
+    return list(dict.fromkeys(v))
+
+
 class ApiClientScopeItem(BaseModel):
     kind: Literal["group", "location", "camera"]
     ref_id: int
@@ -188,6 +220,13 @@ class ApiClientIn(BaseModel):
     link_ttl_seconds: int = Field(default=7200, ge=60, le=86400)
     access: Literal["lan", "public"] = "lan"
     max_streams: int | None = Field(default=None, ge=1)
+    capabilities: list[str] = Field(default_factory=lambda: ["view"])
+    field_options: ApiClientFieldOptions = Field(default_factory=ApiClientFieldOptions)
+
+    @field_validator("capabilities")
+    @classmethod
+    def known_capabilities(cls, v):
+        return _check_capabilities(v)
 
     @field_validator("protocols")
     @classmethod
@@ -218,6 +257,13 @@ class ApiClientUpdate(BaseModel):
     link_ttl_seconds: int | None = Field(default=None, ge=60, le=86400)
     access: Literal["lan", "public"] | None = None
     max_streams: int | None = Field(default=None, ge=1)
+    capabilities: list[str] | None = None
+    field_options: ApiClientFieldOptions | None = None
+
+    @field_validator("capabilities")
+    @classmethod
+    def known_capabilities(cls, v):
+        return _check_capabilities(v)
 
     @field_validator("protocols")
     @classmethod
@@ -239,6 +285,8 @@ class ApiClientOut(BaseModel):
     link_ttl_seconds: int
     access: str
     max_streams: int | None
+    capabilities: list[str] = Field(default_factory=lambda: ["view"])
+    field_options: ApiClientFieldOptions = Field(default_factory=ApiClientFieldOptions)
     links_not_before: datetime | None
     last_used_at: datetime | None
     last_ip: str | None

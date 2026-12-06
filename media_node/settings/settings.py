@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     HLS_PART_SECONDS: float = 0.2
     WEBRTC_PORT: int = 8889
     WEBRTC_UDP_PORT: int = 8189
+    # Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): phones on mobile data whose UDP is blocked fall
+    # back to WebRTC over TCP on this port (0 = off). Open it (TCP) in the firewall like WEBRTC_UDP_PORT (UDP).
+    WEBRTC_TCP_PORT: int = 8189
+    FIELD_ENABLED: bool = True  # accept pushed video (publisher paths) and clip uploads
+    FIELD_RTMP_ENABLED: bool = False  # also take RTMP pushes (drones, OBS): rtmp://node:RTMP_PORT/cam-N/main?t=...
+    RTMP_PORT: int = 1935
+    FIELD_SRT_ENABLED: bool = False  # also take SRT pushes: streamid=publish:cam-N/main:t:<token>
+    SRT_PORT: int = 8890
 
     # H5 virtual ONVIF NVR. Desired enable/name come from central; the secret stays on this node.
     ONVIF_AUTH_MODE: str = "local"

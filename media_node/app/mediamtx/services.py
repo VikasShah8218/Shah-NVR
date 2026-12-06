@@ -124,6 +124,7 @@ def desired_paths() -> dict[str, dict]:
     for cam in runtime.assignments.values():
         on = recording_on(cam, now)  # the camera's recording mode / schedule (app/schedules)
         for s in cam["streams"]:
+            publisher = s["source_url"] == "publisher"  # Field Streams: a phone / app pushes to this path
             conf = {
                 "source": s["source_url"],
                 "record": bool(s["record"]) and on,
@@ -131,6 +132,9 @@ def desired_paths() -> dict[str, dict]:
                 # MediaMTX toggles `record` without dropping the source); live-only streams connect on demand.
                 "sourceOnDemand": not s["record"],
             }
+            if publisher:
+                conf.pop("sourceOnDemand")  # MediaMTX refuses on-demand for publisher paths
+                conf["overridePublisher"] = True  # a reconnecting phone replaces its own dead session
             if s["record"]:
                 conf["recordPath"] = target
                 # Event-capable cameras record short chunks: whole chunks are kept or deleted around events.

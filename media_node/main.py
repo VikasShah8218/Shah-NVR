@@ -37,6 +37,7 @@ from app.events.services import event_tick
 from app.exports.router import router as exports_router
 from app.exports.service import export_cleanup_tick, export_tick
 from app.extvideo.router import router as extvideo_router
+from app.field.router import router as field_router
 from app.extvideo.service import cleanup_tick as extvideo_cleanup_tick
 from app.extvideo.service import download_tick as extvideo_download_tick
 from app.storage.services import storage, storage_tick
@@ -120,6 +121,7 @@ app.include_router(ptz_router)
 app.include_router(onvif_server_router)
 app.include_router(exports_router)
 app.include_router(extvideo_router)
+app.include_router(field_router)
 app.include_router(events_router)
 
 

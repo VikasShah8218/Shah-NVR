@@ -200,12 +200,30 @@ def _token_from_hook(body: dict) -> str | None:
     return None
 
 
+def _publish_decision(body: dict) -> tuple[bool, str]:
+    """Field Streams (51_FIELD_STREAMS_PLAN.md §4.5): a pushed stream needs a "pub" token for exactly this path,
+    made by central for one session. Pulled camera paths are never publishable (their source is the camera)."""
+    if not settings.FIELD_ENABLED:
+        return False, "publishing is not allowed"
+    match = PATH_RE.match(body.get("path") or "")
+    if not match:
+        return False, f"unknown path {body.get('path')!r}"
+    from app.node.utils import runtime
+
+    camera_id, profile = int(match.group(1)), match.group(2)
+    cam = runtime.assignments.get(camera_id) or {}
+    if not any(s.get("profile") == profile and s.get("source_url") == "publisher" for s in cam.get("streams") or []):
+        return False, "not a publisher path"
+    reason = check(_token_from_hook(body), "pub", camera_id, profile)
+    return (reason is None), (reason or "publish token ok")
+
+
 def mtx_decision(body: dict) -> tuple[bool, str]:
     action = body.get("action")
     if action in ("api", "metrics", "pprof"):
         return True, "excluded action"
     if action == "publish":
-        return False, "publishing is not allowed"  # cameras are pulled; Satark publishing gets its own rule
+        return _publish_decision(body)
     if is_loopback(body.get("ip")):
         return True, "this PC"
     match = PATH_RE.match(body.get("path") or "")

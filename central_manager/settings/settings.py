@@ -136,6 +136,49 @@ class Settings(BaseSettings):
     ENS_MAX_ATTEMPTS: int = 5
     ENS_MAX_RECEIPTS: int = 4096
 
+    # ---------------- Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md)
+    # Phones / outside apps push live video to a node (WHIP, RTMP, SRT, RTSP) and upload their own clip; GIS + VA hooks.
+    FIELD_ENABLED: bool = False
+    FIELD_JOIN_SECONDS: int = 120  # a new session of the same device within this joins the open broadcast
+    FIELD_FIRST_MEDIA_SECONDS: int = 90  # no video this long after the first session -> ended
+    FIELD_RECONNECT_GRACE_SECONDS: int = 120  # video gone this long -> ended
+    FIELD_CLOSE_AFTER_HOURS: int = 24  # ended -> closed when no report / upload arrives
+    FIELD_RETENTION_DAYS: int = 30  # default for a client without field_options.retention_days
+    FIELD_PUBLISH_TOKEN_TTL: int = 600  # starting to publish; a running publisher is never cut
+    FIELD_UPLOAD_LINK_TTL: int = 21600
+    FIELD_MAX_UPLOAD_BYTES: int = 4 * 1024 ** 3
+    FIELD_MAX_CHUNK_BYTES: int = 8 * 1024 ** 2
+    FIELD_MAX_RELAY_UPLOADS: int = 8  # chunks passing through central at once (Satark relay)
+    FIELD_UPLOAD_IDLE_HOURS: int = 6
+    FIELD_HOOK_MAX_ATTEMPTS: int = 10
+    FIELD_VA_LINK_TTL: int = 86400  # the signed clip link VA fetches
+    FIELD_GIS_SOURCE: str = "satark"  # GIS upsert key part (10_GIS_STUDY.md §2)
+    # GIS server (POST /api/v1/cameras). Plain http is allowed (Frigate's client insists on https).
+    GIS_ENABLED: bool = False
+    GIS_BASE_URL: str = ""
+    GIS_API_KEY: str = ""  # never commit it
+    GIS_TIMEOUT_SECONDS: float = 10.0
+    # Video Analytics (POST /api/anpr/external-backfill; service-account login like the reference VMS)
+    VA_ENABLED: bool = False
+    VA_BASE_URL: str = ""
+    VA_AUTH_URL: str = ""  # empty = no login (VA open on the LAN)
+    VA_USERNAME: str = ""
+    VA_PASSWORD: str = ""  # never commit it
+    VA_PASSWORD_FILE: str = ""  # or read it from this file
+    VA_APP_KEY: str = "VA"  # app_key sent with the VA service-account login
+    VA_TIMEOUT_SECONDS: float = 10.0
+    VA_POLL_SECONDS: int = 60
+    VA_BACKFILL_TYPE: str = "satark"
+    VA_LINK_ACCESS: str = "public"  # node address VA fetches clips from: public | lan
+    # Satark adapter: the reference VMS's mobile_streams API, so the Satark app / relay changes nothing
+    SATARK_COMPAT_ENABLED: bool = False
+    SATARK_CLIENT_NAME: str = "satark"  # the API client (capability publish) Satark calls run as
+    SATARK_AUTH_MODE: str = "login"  # login: Frigate-style login for one account | lan: no login, SATARK_ALLOWED_IPS
+    SATARK_USERNAME: str = "satark"
+    SATARK_PASSWORD_HASH: str = ""  # py tools/field_password.py  (never the plain password)
+    SATARK_ALLOWED_IPS: str = ""  # lan mode: comma list of IPs / CIDRs of the Satark backend
+    SATARK_SESSION_HOURS: int = 12  # frigate_token cookie lifetime
+
     @property
     def ens_download_origins(self) -> list[str]:
         return [o.strip() for o in self.ENS_DOWNLOAD_ORIGINS.split(",") if o.strip()]

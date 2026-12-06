@@ -152,5 +152,18 @@ class CentralClient:
     async def extvideo_deleted(self, item_id: str, node_id: int) -> None:
         await self._request("POST", f"/internal/v1/extvideo/{item_id}/deleted", json={"node_id": node_id})
 
+    # ---------------------------------------------------------------- Field Streams clip uploads
+    async def field_received(self, upload_id: str, node_id: int, received_bytes: int) -> None:
+        await self._request("POST", f"/internal/v1/field/uploads/{upload_id}/received",
+                            json={"node_id": node_id, "received_bytes": received_bytes})
+
+    async def field_complete(self, upload_id: str, node_id: int, **fields) -> None:
+        await self._request("POST", f"/internal/v1/field/uploads/{upload_id}/complete",
+                            json={"node_id": node_id, **fields})
+
+    async def field_fail(self, upload_id: str, node_id: int, message: str) -> None:
+        await self._request("POST", f"/internal/v1/field/uploads/{upload_id}/fail",
+                            json={"node_id": node_id, "message": message[:255]})
+
 
 central = CentralClient()

@@ -13,6 +13,7 @@ from tortoise.models import Model
 class ItemStatus(StrEnum):
     PENDING = "pending"  # waiting for a node to download it (next_try_at)
     DOWNLOADING = "downloading"  # a node holds the claim (lease_expires_at)
+    RECEIVING = "receiving"  # being uploaded to node_id (Field Streams clip, docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md §6)
     COMPLETED = "completed"  # stored on node_id
     ERROR = "error"  # gave up; only a new handoff (fresh link) or Retry tries again
     DELETING = "deleting"  # waiting for its node to remove the file
@@ -21,7 +22,7 @@ class ItemStatus(StrEnum):
 
 class ExtVideoCollection(Model):
     id = fields.BigIntField(primary_key=True)
-    source = fields.CharField(max_length=16)  # "ens" (later: "upload")
+    source = fields.CharField(max_length=16)  # "ens" | "field" (51_FIELD_STREAMS_PLAN.md)
     external_ref = fields.CharField(max_length=128)  # ENS room_name, e.g. bridge-5830f3a4
     source_system = fields.CharField(max_length=32, null=True)  # ENS: satark | trinetra | ens
     title = fields.CharField(max_length=255, null=True)

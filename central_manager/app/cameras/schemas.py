@@ -159,6 +159,8 @@ class CameraOut(BaseModel):
     group_id: int | None = None
     group_path: str | None = None  # "Anantnag › Bijbehara"
     location: PlacementOut | None = None  # location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md)
+    kind: str = "fixed"  # fixed | mobile (Field Streams broadcast camera)
+    field_state: str | None = None  # mobile: waiting | live | reconnecting | ended | closed
     created_at: datetime
     updated_at: datetime
     streams: list[StreamOut]
@@ -179,6 +181,8 @@ class CameraOption(BaseModel):
     group_path: str | None = None  # "Anantnag › Bijbehara"
     location_node_id: int | None = None
     location_path: str | None = None  # "Kashmir › Anantnag › PP Sangam › P0130"
+    kind: str = "fixed"  # "mobile" = a Field Streams broadcast (phone / drone)
+    field_state: str | None = None  # waiting | live | reconnecting | ended | closed (mobile only)
 
 
 class LiveStreamUrls(BaseModel):

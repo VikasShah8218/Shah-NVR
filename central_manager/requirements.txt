@@ -9,3 +9,5 @@ tzdata>=2024.1
 PyJWT>=2.9,<3  # AUTH_PROVIDER=legacy
 # AUTH_PROVIDER=oidc also needs auth-sdk 0.3.0+, not on PyPI: pip install -e <Auth-Server>/sdk
 PyYAML>=6.0  # location hierarchy schema files
+cryptography>=42  # Field Streams: Satark adapter login (sealed password, RSA-OAEP + AES-GCM)
+python-multipart>=0.0.9  # Field Streams: Satark legacy offline upload (multipart form)
