@@ -129,6 +129,9 @@ class Settings(BaseSettings):
     EXTVIDEO_MIN_FREE_GB: float = 20.0  # never fill the disk below this
     EXTVIDEO_DOWNLOAD_PROXY: str = ""  # e.g. http://proxy:3128 where only a proxy reaches the internet
     EXTVIDEO_INTERVAL_SECONDS: float = 5
+    # extra certificate(s) to trust for ENS downloads (PEM; e.g. a LAN ENS with a self-signed cert), on top of the
+    # normal CA list. Relative paths are relative to the media_node folder. Certificate checks are never switched off.
+    EXTVIDEO_CA_FILE: str = ""
     DISK_MAX_USED_PERCENT: float = 95.0
     DISK_TARGET_USED_PERCENT: float = 92.0
     DISK_MIN_KEEP_HOURS: float = 1.0  # never auto-delete recordings younger than this

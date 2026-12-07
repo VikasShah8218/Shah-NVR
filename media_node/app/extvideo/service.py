@@ -18,10 +18,12 @@ import json
 import logging
 import re
 import shutil
+import ssl
 import time
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+import certifi
 import httpx
 
 from app.node.utils import CentralError, central, runtime
@@ -104,6 +106,22 @@ def find_file(item_id: str) -> Path | None:
     return None
 
 
+def tls_verify() -> ssl.SSLContext | bool:
+    """Normal CA list, plus EXTVIDEO_CA_FILE when set (a LAN ENS with a self-signed certificate)."""
+    extra = settings.EXTVIDEO_CA_FILE.strip()
+    if not extra:
+        return True
+    path = Path(extra)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[2] / path
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    try:
+        ctx.load_verify_locations(cafile=str(path))
+    except (OSError, ssl.SSLError) as exc:
+        raise DownloadError(f"EXTVIDEO_CA_FILE cannot be loaded: {exc.__class__.__name__}") from None
+    return ctx
+
+
 def _origin(url: str) -> tuple[str, str, int]:
     parts = urlsplit(url)
     scheme = parts.scheme.lower()
@@ -121,7 +139,7 @@ async def _download(job: dict, part: Path) -> int:
     timeout = httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT)
     proxy = settings.EXTVIDEO_DOWNLOAD_PROXY or None
     received = 0
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, proxy=proxy) as client:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, proxy=proxy, verify=tls_verify()) as client:
         for hop in range(MAX_REDIRECTS + 1):
             async with client.stream("GET", url) as resp:
                 if resp.status_code in (301, 302, 303, 307, 308):
