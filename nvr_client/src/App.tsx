@@ -24,6 +24,7 @@ const PlaybackPage = lazy(() => import("@/features/playback/PlaybackPage").then(
 const AccessPage = lazy(() => import("@/features/access/AccessPage").then((m) => ({ default: m.AccessPage })))
 const ApiClientsPage = lazy(() => import("@/features/apiclients/ApiClientsPage").then((m) => ({ default: m.ApiClientsPage })))
 const ExternalVideosPage = lazy(() => import("@/features/extvideo/ExternalVideosPage").then((m) => ({ default: m.ExternalVideosPage })))
+const FieldStreamsPage = lazy(() => import("@/features/field/FieldStreamsPage").then((m) => ({ default: m.FieldStreamsPage })))
 const AuditPage = lazy(() => import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })))
 const EventsPage = lazy(() => import("@/features/events/EventsPage").then((m) => ({ default: m.EventsPage })))
 const SchedulesPage = lazy(() => import("@/features/schedules/SchedulesPage").then((m) => ({ default: m.SchedulesPage })))
@@ -59,6 +60,7 @@ export default function App() {
                   <Route path="access" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><AccessPage /></RequirePerm>} />
                   <Route path="api-clients" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><ApiClientsPage /></RequirePerm>} />
                   <Route path="external-videos" element={<RequirePerm any={[Perm.EXTVIDEO_VIEW, Perm.EXTVIDEO_MANAGE]}><ExternalVideosPage /></RequirePerm>} />
+                  <Route path="field-streams" element={<RequirePerm any={[Perm.FIELD_VIEW, Perm.FIELD_MANAGE]}><FieldStreamsPage /></RequirePerm>} />
                   <Route path="audit" element={<RequirePerm any={[Perm.AUDIT_VIEW]}><AuditPage /></RequirePerm>} />
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>

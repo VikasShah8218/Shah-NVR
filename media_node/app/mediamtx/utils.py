@@ -112,8 +112,10 @@ rtspAddress: :{settings.RTSP_PORT}
 rtpAddress: :{settings.RTP_PORT}
 rtcpAddress: :{settings.RTCP_PORT}
 
-rtmp: false
-srt: false
+rtmp: {"true" if settings.FIELD_ENABLED and settings.FIELD_RTMP_ENABLED else "false"}
+rtmpAddress: :{settings.RTMP_PORT}
+srt: {"true" if settings.FIELD_ENABLED and settings.FIELD_SRT_ENABLED else "false"}
+srtAddress: :{settings.SRT_PORT}
 moq: false
 
 hls: true
@@ -128,6 +130,7 @@ hlsAllowOrigins: ["*"]
 webrtc: true
 webrtcAddress: :{settings.WEBRTC_PORT}
 webrtcLocalUDPAddress: :{settings.WEBRTC_UDP_PORT}
+{f"webrtcLocalTCPAddress: :{settings.WEBRTC_TCP_PORT}" if settings.WEBRTC_TCP_PORT else "# webrtcLocalTCPAddress: off (WEBRTC_TCP_PORT=0)"}
 # Always offer the advertised LAN address as an ICE candidate (browsers on other PCs connect to it).
 webrtcAdditionalHosts: ["{settings.public_host}"]
 

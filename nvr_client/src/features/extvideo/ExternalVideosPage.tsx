@@ -53,11 +53,12 @@ const STATUS_TONE: Record<string, string> = {
   completed: "bg-success/15 text-success border-success/30",
   pending: "bg-muted text-muted-foreground",
   downloading: "bg-info/15 text-info border-info/30",
+  receiving: "bg-info/15 text-info border-info/30",
   error: "bg-danger/15 text-danger border-danger/30",
   deleting: "bg-muted text-muted-foreground",
 }
 const STATUS_LABEL: Record<string, string> = {
-  completed: "Ready", pending: "Waiting", downloading: "Downloading", error: "Failed", deleting: "Deleting",
+  completed: "Ready", pending: "Waiting", downloading: "Downloading", receiving: "Uploading", error: "Failed", deleting: "Deleting",
 }
 
 const when = (iso?: string | null) => (iso ? fmtDateTime(new Date(iso)) : "—")
@@ -357,7 +358,7 @@ function FileRow({ f, manage, active, onPlay, onDownload, onRetry, onDelete }: {
 }) {
   const Icon = SCOPE[f.scope ?? ""]?.icon ?? Video
   const ready = f.status === "completed"
-  const progress = f.status === "downloading" && f.size_expected ? Math.min(100, Math.round((f.received_bytes / f.size_expected) * 100)) : null
+  const progress = (f.status === "downloading" || f.status === "receiving") && f.size_expected ? Math.min(100, Math.round((f.received_bytes / f.size_expected) * 100)) : null
   return (
     <li className={cn("flex flex-col gap-2 p-3 sm:flex-row sm:items-center", active && "bg-accent/40")}>
       <div className="flex min-w-0 flex-1 items-start gap-3">

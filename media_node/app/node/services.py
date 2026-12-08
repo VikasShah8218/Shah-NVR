@@ -117,6 +117,10 @@ async def heartbeat_tick() -> None:
         "onvif_server": onvif_server.status(),
         "media_auth": media_report(),
         "extvideo": await extvideo_report(),
+        "field": {"enabled": settings.FIELD_ENABLED,
+                  "rtmp_port": settings.RTMP_PORT if settings.FIELD_ENABLED and settings.FIELD_RTMP_ENABLED else None,
+                  "srt_port": settings.SRT_PORT if settings.FIELD_ENABLED and settings.FIELD_SRT_ENABLED else None,
+                  "webrtc_tcp_port": settings.WEBRTC_TCP_PORT or None},
     }
     try:
         data = await central.heartbeat(runtime.node_id, payload)

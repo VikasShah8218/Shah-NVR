@@ -331,3 +331,17 @@ def test_ffmpeg_falls_back_to_the_bundled_copy(monkeypatch, tmp_path):
     s = mod.Settings(FFMPEG_BIN="ffmpeg", FFPROBE_BIN="ffprobe")
     assert s.FFMPEG_BIN == str(tmp_path / "bin" / f"ffmpeg{exe}") and s.FFPROBE_BIN.endswith(f"ffprobe{exe}")
     assert mod.Settings(FFMPEG_BIN=r"D:\tools\ffmpeg.exe").FFMPEG_BIN == r"D:\tools\ffmpeg.exe"  # a path is kept
+
+
+def test_tls_verify_extra_ca(monkeypatch, tmp_path):
+    """EXTVIDEO_CA_FILE adds a trusted certificate (LAN ENS, self-signed); unset = normal checks; bad file = error."""
+    import ssl
+
+    import certifi
+    monkeypatch.setattr(settings, "EXTVIDEO_CA_FILE", "")
+    assert service.tls_verify() is True
+    monkeypatch.setattr(settings, "EXTVIDEO_CA_FILE", certifi.where())  # any valid PEM bundle
+    assert isinstance(service.tls_verify(), ssl.SSLContext)
+    monkeypatch.setattr(settings, "EXTVIDEO_CA_FILE", str(tmp_path / "missing.pem"))
+    with pytest.raises(service.DownloadError):
+        service.tls_verify()

@@ -538,7 +538,7 @@ function CameraOptionList({
         >
           <StatusDot status={c.status} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{c.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{c.name}</span>{c.kind === "mobile" && <FieldBadge state={c.field_state} small />}</span>
             {searching && c.group_path && <span className="block truncate text-[11px] text-muted-foreground">{c.group_path}</span>}
           </span>
           {visible.includes(c.id) && <span className={cn("text-primary", big ? "text-xs" : "text-[10px]")}>on view</span>}
@@ -553,6 +553,26 @@ function CameraOptionList({
         </Button>
       )}
     </>
+  )
+}
+
+/** Field Streams (plan 51): a phone / drone feed shows whether it is live, waiting for the reconnect, or over. */
+const FIELD_BADGE: Record<string, { label: string; tone: string }> = {
+  waiting: { label: "WAITING", tone: "bg-muted-foreground/70" },
+  live: { label: "LIVE", tone: "bg-success/85" },
+  reconnecting: { label: "RECONNECTING", tone: "bg-warning/90 text-black" },
+  ended: { label: "ENDED", tone: "bg-muted-foreground/70" },
+  closed: { label: "ENDED", tone: "bg-muted-foreground/70" },
+}
+
+function FieldBadge({ state, small }: { state?: string | null; small?: boolean }) {
+  const b = state ? FIELD_BADGE[state] : undefined
+  if (!b) return null
+  return (
+    <span className={cn("shrink-0 rounded px-1 font-semibold text-white", small ? "text-[9px]" : "text-[10px]", b.tone,
+      state === "reconnecting" && "animate-pulse")}>
+      {b.label}
+    </span>
   )
 }
 
@@ -598,6 +618,7 @@ function LiveTile({
         reconnectSignal={reconnects} />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 overflow-hidden bg-gradient-to-b from-black/60 to-transparent px-2 py-1.5 text-xs text-white">
         <span className="min-w-0 flex-1 truncate font-medium">{camera.name}</span>
+        <FieldBadge state={camera.kind === "mobile" ? camera.field_state : null} />
         {recording && (
           <span className="flex shrink-0 items-center gap-1 rounded bg-danger/80 px-1 text-[10px] font-semibold">
             <span className="size-1.5 animate-pulse rounded-full bg-white" /> REC

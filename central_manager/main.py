@@ -45,6 +45,12 @@ from app.extvideo.ens_router import router as ens_router
 from app.extvideo.router import internal_router as extvideo_internal_router
 from app.extvideo.router import router as extvideo_router
 from app.extvideo.services import retention_tick as extvideo_retention_tick
+from app.field.hooks import hook_tick as field_hook_tick
+from app.field.router import client_router as field_client_router
+from app.field.router import internal_router as field_internal_router
+from app.field.router import router as field_router
+from app.field.services import sweep_tick as field_sweep_tick
+from app.satark.router import router as satark_router
 from app.schedules.router import router as schedules_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
@@ -81,6 +87,8 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("audit-retention", 86400, prune_audit)),
             asyncio.create_task(run_periodic("event-upkeep", 60, event_upkeep_tick)),
             asyncio.create_task(run_periodic("extvideo-retention", 600, extvideo_retention_tick)),
+            asyncio.create_task(run_periodic("field-sweep", 5, field_sweep_tick)),
+            asyncio.create_task(run_periodic("field-hooks", 5, field_hook_tick)),
         ]
         check_provider_setting()
         media_links.check_settings()
@@ -127,6 +135,10 @@ for r in (
     ext_router,
     extvideo_router,
     ens_router,
+    field_router,
+    field_client_router,
+    field_internal_router,
+    satark_router,
     schedules_router,
     recordings_router,
     playback_router,

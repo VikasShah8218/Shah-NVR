@@ -192,7 +192,22 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/extvideo/items/{item_id}/link"): any_of(P.EXTVIDEO_VIEW, audit="extvideo.play"),
     ("POST", "/api/v1/extvideo/items/{item_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
     ("DELETE", "/api/v1/extvideo/items/{item_id}"): any_of(P.EXTVIDEO_MANAGE),
+    # ---------------------------------------------------------------- Field Streams (51_FIELD_STREAMS_PLAN.md)
+    ("GET", "/api/v1/field/status"): any_of(P.FIELD_VIEW, P.FIELD_MANAGE),
+    ("GET", "/api/v1/field/broadcasts"): any_of(P.FIELD_VIEW),
+    ("GET", "/api/v1/field/broadcasts/{broadcast_id}"): any_of(P.FIELD_VIEW),
+    ("POST", "/api/v1/field/broadcasts/{broadcast_id}/end"): any_of(P.FIELD_MANAGE),
+    ("DELETE", "/api/v1/field/broadcasts/{broadcast_id}"): any_of(P.FIELD_MANAGE),
+    ("POST", "/api/v1/field/clips/{item_id}/analytics"): any_of(P.FIELD_MANAGE),
+    ("POST", "/api/v1/field/jobs/{job_id}/retry"): any_of(P.FIELD_MANAGE),
+    ("POST", "/api/v1/field/jobs/{job_id}/stop"): any_of(P.FIELD_MANAGE),
 }
+
+# Satark adapter (app/satark): the reference VMS's paths. No user token: the adapter checks its own login cookie
+# (or the LAN allow-list) itself, and answers 404 while SATARK_COMPAT_ENABLED is off.
+SATARK_PREFIXES = ("/api/mobile_streams/", "/api/go2rtc/", "/api/external_videos/", "/api/external_video_analytics/")
+SATARK_PATHS = ("/api/version", "/api/login", "/api/login/key", "/api/mobile_streams/sessions",
+                "/api/mobile_streams/upload")
 
 
 def rule_for(method: str, path: str) -> Rule | None:
@@ -203,6 +218,10 @@ def rule_for(method: str, path: str) -> Rule | None:
         return PUBLIC
     if path.startswith("/api/ext/v1/"):  # external API: X-API-Key of an outside application
         return EXTERNAL
+    if path.startswith("/api/field/v1/"):  # Field Streams client API: X-API-Key of a publishing application
+        return EXTERNAL
+    if path in SATARK_PATHS or path.startswith(SATARK_PREFIXES):
+        return PUBLIC
     return POLICY.get((method.upper(), path))
 
 

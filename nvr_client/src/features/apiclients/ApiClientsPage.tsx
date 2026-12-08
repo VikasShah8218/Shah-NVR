@@ -49,11 +49,25 @@ type Draft = {
   allowed_ips: string
   link_ttl_hours: string
   access: "lan" | "public"
+  capabilities: string[] // "view" (external stream API) / "publish" (Field Streams: push video in)
+  field: FieldDraft
 }
+
+type FieldDraft = {
+  gis: boolean
+  va: boolean
+  va_modes: string
+  source_label: string
+  generated_by: string
+  retention_days: string
+}
+
+const FIELD_EMPTY: FieldDraft = { gis: false, va: false, va_modes: "anpr", source_label: "", generated_by: "", retention_days: "30" }
 
 const EMPTY: Draft = {
   name: "", description: "", enabled: true, expires: "", all_cameras: false, scopes: [],
   protocols: PROTOCOLS.map((p) => p.key), allowed_ips: "", link_ttl_hours: "2", access: "lan",
+  capabilities: ["view"], field: FIELD_EMPTY,
 }
 
 function toDraft(c: ApiClient): Draft {
@@ -61,6 +75,12 @@ function toDraft(c: ApiClient): Draft {
     name: c.name, description: c.description ?? "", enabled: c.enabled, expires: c.expires_at ? c.expires_at.slice(0, 10) : "",
     all_cameras: c.all_cameras, scopes: c.scopes, protocols: c.protocols, allowed_ips: c.allowed_ips.join("\n"),
     link_ttl_hours: String(+(c.link_ttl_seconds / 3600).toFixed(2)), access: c.access === "public" ? "public" : "lan",
+    capabilities: c.capabilities ?? ["view"],
+    field: {
+      gis: !!c.field_options?.gis, va: !!c.field_options?.va, va_modes: (c.field_options?.va_modes ?? ["anpr"]).join(", "),
+      source_label: c.field_options?.source_label ?? "", generated_by: c.field_options?.generated_by ?? "",
+      retention_days: String(c.field_options?.retention_days ?? 30),
+    },
   }
 }
 
@@ -72,6 +92,13 @@ function toBody(d: Draft) {
     all_cameras: d.all_cameras, scopes: d.all_cameras ? [] : d.scopes.map(({ kind, ref_id }) => ({ kind, ref_id })),
     protocols: d.protocols, allowed_ips: d.allowed_ips.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
     link_ttl_seconds: Math.round((Number.isFinite(hours) && hours > 0 ? hours : 2) * 3600), access: d.access,
+    capabilities: d.capabilities,
+    field_options: {
+      gis: d.field.gis, va: d.field.va,
+      va_modes: d.field.va_modes.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean),
+      source_label: d.field.source_label.trim(), generated_by: d.field.generated_by.trim() || "SATARK",
+      retention_days: Math.max(1, Math.round(Number(d.field.retention_days) || 30)),
+    },
   }
 }
 
@@ -106,6 +133,7 @@ export function ApiClientsPage() {
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {c.all_cameras ? "All cameras" : `${c.scopes.length} scope item${c.scopes.length === 1 ? "" : "s"}`} · {c.protocols.length} protocols
+                    {c.capabilities?.includes("publish") ? " · pushes video" : ""}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {c.last_used_at ? `Last used ${fmtDateTime(new Date(c.last_used_at))}${c.last_ip ? ` from ${c.last_ip}` : ""}` : "Never used"}
@@ -217,6 +245,8 @@ function ClientForm({ client, onCreated, onRotated, onDeleted }: {
           })}
         </div>
       </section>
+
+      <FieldSection d={d} set={set} />
 
       <section className="space-y-3">
         <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
@@ -367,5 +397,70 @@ function DuplicateNames() {
         {dups.data.map((d) => <li key={d.name}><code>{d.name}</code> <span className="text-xs text-muted-foreground">cameras {d.camera_ids.map((id) => `#${id}`).join(", ")}</span></li>)}
       </ul>
     </Card>
+  )
+}
+
+/** Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): the app may push live video and clips in. */
+function FieldSection({ d, set }: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void }) {
+  const publish = d.capabilities.includes("publish")
+  const view = d.capabilities.includes("view")
+  const toggle = (cap: string, on: boolean) => set("capabilities", on ? [...new Set([...d.capabilities, cap])] : d.capabilities.filter((x) => x !== cap))
+  const f = (k: keyof FieldDraft, v: FieldDraft[keyof FieldDraft]) => set("field", { ...d.field, [k]: v })
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-medium">What the app may do</h3>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
+          <span>
+            <span className="block text-sm font-medium">View cameras</span>
+            <span className="block text-xs text-muted-foreground">Live and recorded links (/api/ext/v1).</span>
+          </span>
+          <Switch checked={view} onCheckedChange={(v) => toggle("view", v)} />
+        </label>
+        <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
+          <span>
+            <span className="block text-sm font-medium">Push video (Field streams)</span>
+            <span className="block text-xs text-muted-foreground">Phones, drones, body cams: live broadcast + clips (/api/field/v1).</span>
+          </span>
+          <Switch checked={publish} onCheckedChange={(v) => toggle("publish", v)} />
+        </label>
+      </div>
+      {publish && (
+        <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-medium">Register on the GIS map</span>
+              <span className="block text-xs text-muted-foreground">When a report with a location arrives.</span>
+            </span>
+            <Switch checked={d.field.gis} onCheckedChange={(v) => f("gis", v)} />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-medium">Video Analytics allowed</span>
+              <span className="block text-xs text-muted-foreground">The app (or its report) may ask for analysis.</span>
+            </span>
+            <Switch checked={d.field.va} onCheckedChange={(v) => f("va", v)} />
+          </label>
+          <div className="space-y-1.5">
+            <Label htmlFor="fo-label">Source name</Label>
+            <Input id="fo-label" value={d.field.source_label} placeholder="Satark" onChange={(e) => f("source_label", e.target.value)} />
+            <p className="text-xs text-muted-foreground">Shown in camera names ("Satark · Officer Rao") and groups.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="fo-modes">Default analytics</Label>
+            <Input id="fo-modes" value={d.field.va_modes} placeholder="anpr, frs" onChange={(e) => f("va_modes", e.target.value)} />
+            <p className="text-xs text-muted-foreground">Used when a request names none (anpr, frs, …).</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="fo-gen">Generated by (VA)</Label>
+            <Input id="fo-gen" value={d.field.generated_by} placeholder="SATARK" onChange={(e) => f("generated_by", e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="fo-days">Keep recordings / clips (days)</Label>
+            <Input id="fo-days" type="number" min={1} max={3650} value={d.field.retention_days} onChange={(e) => f("retention_days", e.target.value)} />
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

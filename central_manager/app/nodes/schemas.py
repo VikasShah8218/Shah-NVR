@@ -109,6 +109,7 @@ class HeartbeatIn(BaseModel):
     media_auth: dict[str, Any] | None = None
     # External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md §6): {"enabled", "free_bytes", "used_bytes", "busy"}
     extvideo: dict[str, Any] | None = None
+    field: dict[str, Any] | None = None  # Field Streams: publish ports (rtmp_port / srt_port / webrtc_tcp_port)
     extra: dict[str, Any] | None = None
 
 

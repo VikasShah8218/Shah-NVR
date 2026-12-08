@@ -14,6 +14,7 @@ APP_MODELS = [
     "app.audit.models",
     "app.extapi.models",
     "app.extvideo.models",
+    "app.field.models",
 ]
 
 # Used by both the application and Aerich (`aerich init -t database.config.TORTOISE_ORM`).

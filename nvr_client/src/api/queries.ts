@@ -13,6 +13,10 @@ import type {
   ExtVideoItem,
   ExtVideoLink,
   ExtVideoStatus,
+  FieldBroadcastDetail,
+  FieldBroadcastPage,
+  FieldJob,
+  FieldStatus,
   HierarchySchema,
   HierarchyTemplate,
   ImportResult,
@@ -1370,3 +1374,72 @@ export const useDeleteExtVideoCollection = () =>
     }) as never), {
     invalidate: ["extvideo"], success: "Meeting deleted",
   })
+
+// ---------------------------------------------------------------- Field Streams (plan 51)
+
+export interface FieldFilters {
+  state?: string
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export function useFieldStatus(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "field", "status"],
+    enabled,
+    queryFn: () => unwrap<FieldStatus>(api.GET("/api/v1/field/status")),
+    refetchInterval: 5_000,
+  })
+}
+
+export function useFieldBroadcasts(filters: FieldFilters) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "field", "broadcasts", filters],
+    queryFn: () => unwrap<FieldBroadcastPage>(api.GET("/api/v1/field/broadcasts", { params: { query: filters } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5_000,
+  })
+}
+
+export function useFieldBroadcast(id: string | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "field", "broadcast", id],
+    enabled: id != null,
+    queryFn: () => unwrap<FieldBroadcastDetail>(api.GET("/api/v1/field/broadcasts/{broadcast_id}", {
+      params: { path: { broadcast_id: id! } },
+    })),
+    refetchInterval: 4_000,
+  })
+}
+
+export const useEndFieldBroadcast = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<FieldBroadcastDetail>(api.POST("/api/v1/field/broadcasts/{broadcast_id}/end", {
+      params: { path: { broadcast_id: id } },
+    })), { invalidate: ["field", "cameras"], success: "Broadcast ended" })
+
+export const useDeleteFieldBroadcast = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<null>(api.DELETE("/api/v1/field/broadcasts/{broadcast_id}", {
+      params: { path: { broadcast_id: id } },
+    }) as never), { invalidate: ["field", "cameras", "extvideo"], success: "Broadcast deleted" })
+
+export const useRunFieldAnalytics = () =>
+  useCentralMutation((api, v: { itemId: string; rerun?: boolean }) =>
+    unwrap<FieldJob>(api.POST("/api/v1/field/clips/{item_id}/analytics", {
+      params: { path: { item_id: v.itemId } }, body: { rerun: !!v.rerun },
+    })), { invalidate: ["field"], success: "Sent to Video Analytics" })
+
+export const useRetryFieldJob = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<FieldJob>(api.POST("/api/v1/field/jobs/{job_id}/retry", { params: { path: { job_id: id } } })),
+  { invalidate: ["field"], success: "Queued again" })
+
+export const useStopFieldJob = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<FieldJob>(api.POST("/api/v1/field/jobs/{job_id}/stop", { params: { path: { job_id: id } } })),
+  { invalidate: ["field"], success: "Stopped" })

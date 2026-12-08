@@ -27,10 +27,10 @@ from utilities.common import utcnow
 router = APIRouter(prefix="/api/v1/extvideo", tags=["External videos"])
 internal_router = APIRouter(prefix="/internal/v1/extvideo", tags=["Internal: External videos"])
 
-ACTIVE = (ItemStatus.PENDING, ItemStatus.DOWNLOADING)
+ACTIVE = (ItemStatus.PENDING, ItemStatus.DOWNLOADING, ItemStatus.RECEIVING)
 HIDDEN = (ItemStatus.DELETED,)
 # a meeting is listed while at least one of its files is not on its way out (a user delete hides it at once)
-LISTED = (ItemStatus.PENDING, ItemStatus.DOWNLOADING, ItemStatus.COMPLETED, ItemStatus.ERROR)
+LISTED = (ItemStatus.PENDING, ItemStatus.DOWNLOADING, ItemStatus.RECEIVING, ItemStatus.COMPLETED, ItemStatus.ERROR)
 
 
 def _time(value: str | None, field: str) -> datetime | None:
