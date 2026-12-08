@@ -1701,6 +1701,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Integration settings: .env part, UI part, effective value */
+        get: operations["get_runtime_api_v1_settings_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the UI part of one setting (added on top of .env) */
+        put: operations["put_runtime_api_v1_settings_runtime__key__put"];
+        post?: never;
+        /** Remove the UI part (the .env part stays) */
+        delete: operations["delete_runtime_api_v1_settings_runtime__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/certificates/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a PEM certificate without saving it */
+        post: operations["parse_certificate_api_v1_settings_runtime_certificates_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/test/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connection test: gis | va (effective addresses) */
+        post: operations["test_service_api_v1_settings_runtime_test__service__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules": {
         parameters: {
             query?: never;
@@ -4062,6 +4131,36 @@ export interface components {
             /** Onvif Events Store Other */
             onvif_events_store_other?: boolean | null;
         };
+        /** CertParseIn */
+        CertParseIn: {
+            /** Pem */
+            pem: string;
+        };
+        /** CertParseOut */
+        CertParseOut: {
+            /** Certs */
+            certs: components["schemas"]["CertView"][];
+        };
+        /** CertView */
+        CertView: {
+            /** Subject */
+            subject: string;
+            /** Issuer */
+            issuer: string;
+            /** Names */
+            names: string[];
+            /**
+             * Not After
+             * Format: date-time
+             */
+            not_after: string;
+            /** Days Left */
+            days_left: number;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Self Signed */
+            self_signed: boolean;
+        };
         /** ChangeOut */
         ChangeOut: {
             /** Id */
@@ -5976,6 +6075,13 @@ export interface components {
             media_auth: {
                 [key: string]: unknown;
             };
+            /**
+             * Runtime
+             * @default {}
+             */
+            runtime: {
+                [key: string]: unknown;
+            };
         };
         /** HistoryOut */
         HistoryOut: {
@@ -7130,6 +7236,106 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /** RuntimeEntry */
+        RuntimeEntry: {
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /**
+             * Help
+             * @default
+             */
+            help: string;
+            /**
+             * Item
+             * @default
+             */
+            item: string;
+            /** Lo */
+            lo?: number | null;
+            /** Hi */
+            hi?: number | null;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
+            /** Env */
+            env?: unknown;
+            /** Ui */
+            ui?: unknown;
+            /** Effective */
+            effective?: unknown;
+            /**
+             * Source
+             * @default default
+             */
+            source: string;
+            /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Certs
+             * @default []
+             */
+            certs: components["schemas"]["CertView"][];
+            /**
+             * Ui Pems
+             * @default []
+             */
+            ui_pems: string[];
+            /** Updated By */
+            updated_by?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** RuntimeOut */
+        RuntimeOut: {
+            /** Edit Enabled */
+            edit_enabled: boolean;
+            /** Lock Reason */
+            lock_reason?: string | null;
+            /** Version */
+            version: number;
+            status: components["schemas"]["RuntimeStatus"];
+            /** Entries */
+            entries: components["schemas"]["RuntimeEntry"][];
+        };
+        /** RuntimeStatus */
+        RuntimeStatus: {
+            /** Ens Key Set */
+            ens_key_set: boolean;
+            /** Ens Key Fingerprint */
+            ens_key_fingerprint: string;
+            /** Satark Auth Mode */
+            satark_auth_mode: string;
+            /** Satark Login Set */
+            satark_login_set: boolean;
+            /** Gis Key Set */
+            gis_key_set: boolean;
+            /** Va Account Set */
+            va_account_set: boolean;
+            /** Last Change Key */
+            last_change_key?: string | null;
+            /** Last Change By */
+            last_change_by?: string | null;
+            /** Last Change At */
+            last_change_at?: string | null;
+        };
+        /** RuntimeUpdate */
+        RuntimeUpdate: {
+            /** Value */
+            value: unknown;
+        };
         /**
          * ScheduleBlock
          * @description One weekly block. `end <= start` runs past midnight; "24:00" = end of the day; start == end = 24 h.
@@ -7628,6 +7834,13 @@ export interface components {
             levels: components["schemas"]["LevelIn"][];
             /** Text */
             text: string;
+        };
+        /** TestOut */
+        TestOut: {
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
         };
         /** TimelineOut */
         TimelineOut: {
@@ -11714,6 +11927,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_runtime_api_v1_settings_runtime_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOut"];
+                };
+            };
+        };
+    };
+    put_runtime_api_v1_settings_runtime__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_runtime_api_v1_settings_runtime__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_certificate_api_v1_settings_runtime_certificates_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertParseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_service_api_v1_settings_runtime_test__service__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOut"];
                 };
             };
             /** @description Validation Error */

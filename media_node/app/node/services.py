@@ -24,6 +24,20 @@ def desired_webrtc_hosts(data: dict) -> list[str]:
     return list(dict.fromkeys([settings.public_host, *supplied]))
 
 
+def apply_runtime(data: object) -> None:
+    """Runtime settings from central's UI (60_RUNTIME_SETTINGS_PLAN.md §4): today the extra ENS certificates.
+    Older centrals send nothing; then the node keeps only its .env (EXTVIDEO_CA_FILE)."""
+    if not isinstance(data, dict):
+        return
+    version = int(data.get("version") or 0)
+    if version == runtime.runtime_version:
+        return
+    pems = [p for p in (data.get("extvideo_ca_pems") or []) if isinstance(p, str) and "BEGIN CERTIFICATE" in p]
+    runtime.extvideo_ca_pems = pems[:10]
+    runtime.runtime_version = version
+    logger.info("Runtime settings v%s from central: %d extra ENS certificate(s)", version, len(runtime.extvideo_ca_pems))
+
+
 async def load_local_state() -> None:
     """Restore node id and last known assignments, so recording continues if central is down."""
     runtime.node_id = await KeyValue.get_value(KV_NODE_ID)
@@ -136,6 +150,7 @@ async def heartbeat_tick() -> None:
             await mtx.patch_global({"webrtcAdditionalHosts": hosts})
             runtime.webrtc_additional_hosts = hosts
             logger.info("MediaMTX WebRTC advertised hosts updated: %s", ", ".join(hosts))
+        apply_runtime(data.get("runtime"))
         config = data.get("onvif_server") or {}
         if config != runtime.onvif_server_config:
             runtime.onvif_server_config = config

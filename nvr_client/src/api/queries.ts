@@ -17,6 +17,10 @@ import type {
   FieldBroadcastPage,
   FieldJob,
   FieldStatus,
+  IntegrationTest,
+  RuntimeEntry,
+  RuntimeSettings,
+  CertDetails,
   HierarchySchema,
   HierarchyTemplate,
   ImportResult,
@@ -1443,3 +1447,35 @@ export const useStopFieldJob = () =>
   useCentralMutation((api, id: number) =>
     unwrap<FieldJob>(api.POST("/api/v1/field/jobs/{job_id}/stop", { params: { path: { job_id: id } } })),
   { invalidate: ["field"], success: "Stopped" })
+
+// ---------------------------------------------------------------- Settings → Integrations (60_RUNTIME_SETTINGS_PLAN.md)
+
+export function useRuntimeSettings(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "runtime-settings"],
+    enabled,
+    queryFn: () => unwrap<RuntimeSettings>(api.GET("/api/v1/settings/runtime")),
+    refetchInterval: 15_000,
+  })
+}
+
+export const useSaveRuntime = () =>
+  useCentralMutation((api, { key, value }: { key: string; value: unknown }) =>
+    unwrap<RuntimeEntry>(api.PUT("/api/v1/settings/runtime/{key}", { params: { path: { key } }, body: { value } })),
+  { invalidate: ["runtime-settings", "extvideo", "field"], success: (e) => `${e.label} saved: in use now` })
+
+export const useClearRuntime = () =>
+  useCentralMutation((api, key: string) =>
+    unwrap<RuntimeEntry>(api.DELETE("/api/v1/settings/runtime/{key}", { params: { path: { key } } })),
+  { invalidate: ["runtime-settings", "extvideo", "field"], success: (e) => `${e.label}: page entries removed (.env kept)` })
+
+export const useParseCertificate = () =>
+  useCentralMutation((api, pem: string) =>
+    unwrap<{ certs: CertDetails[] }>(api.POST("/api/v1/settings/runtime/certificates/parse", { body: { pem } })),
+  { invalidate: [] })
+
+export const useTestIntegration = () =>
+  useCentralMutation((api, service: "gis" | "va") =>
+    unwrap<IntegrationTest>(api.POST("/api/v1/settings/runtime/test/{service}", { params: { path: { service } } })),
+  { invalidate: [] })
