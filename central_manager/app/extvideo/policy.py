@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 
-from settings.settings import settings
+from app.runtime import service as rt
 
 
 class PolicyError(Exception):
@@ -34,7 +34,7 @@ def check_download_url(url: object) -> str:
         raise PolicyError("invalid ENS recording URL")
     if any(ch in url for ch in "#\\ ") or any(ord(ch) < 32 for ch in url):
         raise PolicyError("ENS recording URL has characters that are not allowed")
-    allowed = settings.ens_download_origins
+    allowed = rt.ens_origins()
     if not allowed:
         raise PolicyError("no trusted ENS download origin is configured")
     target = origin_of(url)

@@ -201,6 +201,13 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/field/clips/{item_id}/analytics"): any_of(P.FIELD_MANAGE),
     ("POST", "/api/v1/field/jobs/{job_id}/retry"): any_of(P.FIELD_MANAGE),
     ("POST", "/api/v1/field/jobs/{job_id}/stop"): any_of(P.FIELD_MANAGE),
+    # ---------------------------------------------------------------- Settings → Integrations (60_RUNTIME_SETTINGS_PLAN.md)
+    # changes write their own audit row with old / new value (R8), so the generic change audit is off
+    ("GET", "/api/v1/settings/runtime"): any_of(P.INTEGRATIONS_MANAGE, P.NODES_MANAGE, P.EXTVIDEO_MANAGE, P.FIELD_MANAGE),
+    ("PUT", "/api/v1/settings/runtime/{key}"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
+    ("DELETE", "/api/v1/settings/runtime/{key}"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
+    ("POST", "/api/v1/settings/runtime/certificates/parse"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
+    ("POST", "/api/v1/settings/runtime/test/{service}"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
 }
 
 # Satark adapter (app/satark): the reference VMS's paths. No user token: the adapter checks its own login cookie

@@ -30,6 +30,7 @@ class Perm(IntEnum):
     BACKFILL = 25        # edge-storage backfill
     EXTVIDEO_MANAGE = 26  # External Video Store: delete, retry, settings
     FIELD_MANAGE = 27    # Field Streams: end / delete broadcasts, run analytics, retry GIS / VA jobs
+    INTEGRATIONS_MANAGE = 28  # Settings → Integrations: allow-lists, certificates, service addresses, pauses
     ACCESS_MANAGE = 30   # camera-group grants for roles and users
     AUDIT_VIEW = 31      # read the audit log
     DASHBOARD = 40       # dashboard, alerts, cluster health
@@ -74,6 +75,7 @@ CODES: dict[str, Perm] = {
     "extvideo.manage": Perm.EXTVIDEO_MANAGE,
     "field.view": Perm.FIELD_VIEW,
     "field.manage": Perm.FIELD_MANAGE,
+    "integrations.manage": Perm.INTEGRATIONS_MANAGE,
 }
 
 

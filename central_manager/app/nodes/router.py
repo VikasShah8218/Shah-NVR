@@ -32,6 +32,7 @@ from app.nodes.utils import gb_to_bytes, total_quota
 from app.onvif.services import apply_onvif_events_status, apply_onvif_health, onvif_events_setting
 from app.recordings.models import RecordingSegment
 from app.schedules.services import recording_setting, schedules_by_id, site_timezone
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -326,6 +327,7 @@ async def heartbeat(node_id: int, body: HeartbeatIn):
             "location": node.onvif_server_location,
         },
         media_auth={"secret_fp": media_links.fingerprint(), "revoked": await _revoked()},
+        runtime=rt.node_payload(),
         webrtc_additional_hosts=list(dict.fromkeys(
             [node.media_host] + ([node.public_media_host] if node.public_enabled and node.public_media_host else [])
         )),
@@ -397,7 +399,7 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
                     audio_channels=audio["channels"],
                 )
         await CameraStream.filter(camera_id=item.camera_id, profile=item.profile).update(**fields)
-    if settings.FIELD_ENABLED:  # Field Streams: video up / down of mobile cameras (51_FIELD_STREAMS_PLAN.md §4.4)
+    if rt.on("FIELD_ENABLED"):  # Field Streams: video up / down of mobile cameras (51_FIELD_STREAMS_PLAN.md §4.4)
         from app.field.services import on_stream_status
 
         await on_stream_status(node_id, [i for i in body.items if i.camera_id in owned])
