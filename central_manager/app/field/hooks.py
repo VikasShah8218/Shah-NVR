@@ -188,6 +188,20 @@ async def _context(item: ExtVideoItem) -> tuple[FieldBroadcast | None, FieldRepo
     return b, report, client
 
 
+def district_fields(district, name) -> dict:
+    """VA's district is the numeric district id; the Satark app's District box is free text (VA 422 on "delhi").
+    A number goes in district, text goes in district_name (VA looks the name up itself, like ESSI-VMS)."""
+    d, n = str(district or "").strip(), str(name or "").strip()
+    out: dict = {}
+    if d.isdigit():
+        out["district"] = int(d)
+    elif d and not n:
+        n = d
+    if n:
+        out["district_name"] = n[:128]
+    return out
+
+
 async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrides: dict | None = None,
                            rerun: bool = False, created_by: str | None = None) -> FieldHookJob:
     """The one entry for every trigger. Same process_id + same intent = the existing job (no double analysis);
@@ -203,8 +217,8 @@ async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrid
         item.created_at.timestamp() if item.created_at else time.time())
     intent = {
         "start_time": start, "modes": wanted, "process_id": process_id,
-        "district": overrides.get("district") or (report.district if report else None),
-        "district_name": overrides.get("district_name") or (report.district_name if report else None),
+        **district_fields(overrides.get("district") or (report.district if report else None),
+                          overrides.get("district_name") or (report.district_name if report else None)),
         "latitude": overrides.get("latitude") if overrides.get("latitude") is not None else (report.latitude if report else None),
         "longitude": overrides.get("longitude") if overrides.get("longitude") is not None else (report.longitude if report else None),
         "landmark": overrides.get("landmark") or (report.landmark if report else None) or (report.location_text if report else None),
