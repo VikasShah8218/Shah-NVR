@@ -1,10 +1,15 @@
 import logging
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from app.extapi import media as media_links
 from app.extapi.services import revoked_subjects
+from app.audit.services import record
+from app.auth.deps import client_ip
+from app.auth.permissions import Perm
+from app.auth.principal import current
+from app.nodeauth import service as nodeauth
 from app.assignments.models import CameraAssignment
 from app.cameras.models import CameraStream
 from app.cameras.utils import build_source_url
@@ -54,7 +59,8 @@ async def _get_node(node_id: int) -> MediaNode:
 async def _node_out(node: MediaNode) -> NodeOut:
     count = await CameraAssignment.filter(node_id=node.id).count()
     volumes = await vol.node_volumes(node.id)
-    fields = {k: getattr(node, k) for k in NodeOut.model_fields if k not in ("assigned_cameras", "volumes", "media_auth")}
+    fields = {k: getattr(node, k) for k in NodeOut.model_fields
+              if k not in ("assigned_cameras", "volumes", "media_auth", "auth", "node_token")}
     if volumes:  # the cap lives on the volumes now
         fields["storage_quota_bytes"] = total_quota([v.quota_bytes for v in volumes])
     reported = (node.metrics or {}).get("media_auth") or None
@@ -63,8 +69,13 @@ async def _node_out(node: MediaNode) -> NodeOut:
         # the node's MEDIA_TOKEN_SECRET differs from central's: its links (when it checks them) would all fail
         "secret_ok": reported.get("secret_fp", "") == media_links.fingerprint(),
     }
+    auth = {**nodeauth.view(node.id), "key_version": node.key_version, "key_revoked": node.key_revoked,
+            "approved": node.approved}
+    who = current()
+    may = who.has(Perm.NODES_MANAGE)  # node pages (logs, segments) are for node admins
+    token = nodeauth.node_token(node, media_links.user_subject(who)) if may and not node.key_revoked else None
     return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count,
-                   media_auth=media_auth)
+                   media_auth=media_auth, auth=auth, node_token=token)
 
 
 # ================================================================ public API
@@ -252,20 +263,65 @@ async def cordon_node(node_id: int):
 
 
 @router.post("/{node_id}/activate", response_model=NodeOut, summary="Return node to normal scheduling")
-async def activate_node(node_id: int):
+async def activate_node(node_id: int, request: Request):
+    node = await _get_node(node_id)
+    if not node.approved or node.key_revoked:  # approve a new node / let a revoked one enroll again
+        was = "approve" if not node.approved else "unrevoke"
+        node.approved, node.key_revoked = True, False
+        await node.save(update_fields=["approved", "key_revoked", "updated_at"])
+        nodeauth.forget(node.id)
+        await _audit_key(request, node, f"node.{was}")
     return await _set_state(node_id, NodeState.READY)
+
+
+async def _audit_key(request: Request, node: MediaNode, action: str) -> None:
+    await record(current(), action, method=request.method, path=request.url.path,
+                 detail={"node_id": node.id, "name": node.name, "key_version": node.key_version},
+                 ip=client_ip(request))
+    logger.warning("Node %s (%s): %s by %s", node.id, node.name, action, current().username)
+
+
+@router.post("/{node_id}/rotate-key", response_model=NodeOut,
+             summary="New key for this node (the old one stops at once; the node fetches the new one by itself)")
+async def rotate_key(node_id: int, request: Request):
+    node = await _get_node(node_id)
+    node.key_version += 1
+    await node.save(update_fields=["key_version", "updated_at"])
+    nodeauth.forget(node.id)
+    await _audit_key(request, node, "node.key.rotate")
+    return await _node_out(node)
+
+
+@router.post("/{node_id}/revoke-key", response_model=NodeOut,
+             summary="Shut this node out (its calls are refused, cameras fail over) until activated again")
+async def revoke_key(node_id: int, request: Request):
+    node = await _get_node(node_id)
+    node.key_version += 1
+    node.key_revoked = True
+    node.state = NodeState.OFFLINE
+    await node.save(update_fields=["key_version", "key_revoked", "state", "updated_at"])
+    nodeauth.forget(node.id)
+    await _audit_key(request, node, "node.key.revoke")
+    return await _node_out(node)
 
 
 # ================================================================ internal API (called by media nodes)
 
 
 @internal_router.post("/register", response_model=NodeRegisterOut)
-async def register_node(body: NodeRegisterIn):
+async def register_node(body: NodeRegisterIn, request: Request):
+    enrolled = await nodeauth.check_enroll(request)  # NODE_AUTH enforce: a bad / missing signature never gets here
     data = body.model_dump()
     node = await MediaNode.get_or_none(name=body.name)
+    if node is not None and node.key_revoked and nodeauth.active():
+        nodeauth.refuse_revoked(node.id, request)  # enforce: 403; log: counted, let through without a key
+        enrolled = False
     if node is None:
-        node = await MediaNode.create(**data, state=NodeState.READY, last_heartbeat_at=utcnow())
-        logger.info("Node registered: %s (id=%s)", node.name, node.id)
+        waits = nodeauth.active() and settings.NODE_ENROLL_APPROVAL
+        node = await MediaNode.create(**data, state=NodeState.OFFLINE if waits else NodeState.READY,
+                                      approved=not waits, last_heartbeat_at=utcnow())
+        logger.info("Node registered: %s (id=%s)%s", node.name, node.id,
+                    ": waits for an admin to activate it (NODE_ENROLL_APPROVAL)" if waits else "")
     else:
         node.update_from_dict(data)
         node.last_heartbeat_at = utcnow()
@@ -274,7 +330,9 @@ async def register_node(body: NodeRegisterIn):
         await node.save()
         logger.info("Node re-registered: %s (id=%s, state=%s)", node.name, node.id, node.state.value)
     return NodeRegisterOut(
-        node_id=node.id, state=node.state, heartbeat_interval_seconds=max(1, settings.HEARTBEAT_TIMEOUT_SECONDS // 3)
+        node_id=node.id, state=node.state, heartbeat_interval_seconds=max(1, settings.HEARTBEAT_TIMEOUT_SECONDS // 3),
+        node_key=nodeauth.node_key(node.id, node.key_version) if enrolled else None,
+        key_version=node.key_version if enrolled else None,
     )
 
 

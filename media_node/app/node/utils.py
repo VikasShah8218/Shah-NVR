@@ -53,8 +53,16 @@ runtime = NodeRuntime()
 class CentralClient:
     def __init__(self) -> None:
         self._client = httpx.AsyncClient(
-            base_url=settings.CENTRAL_URL.rstrip("/"), timeout=settings.CENTRAL_TIMEOUT_SECONDS
+            base_url=settings.CENTRAL_URL.rstrip("/"), timeout=settings.CENTRAL_TIMEOUT_SECONDS,
+            event_hooks={"request": [self._sign]},
         )
+
+    @staticmethod
+    async def _sign(request: httpx.Request) -> None:
+        """Every call to central is signed with this node's key (docs/NODE_AUTH_PLAN.md)."""
+        from app.nodeauth import service as nodeauth
+
+        nodeauth.sign_request(request, runtime.node_id)
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -66,6 +74,10 @@ class CentralClient:
             runtime.central_online = False
             raise CentralError(None, f"central unreachable: {exc!r}") from exc
         runtime.central_online = True
+        if resp.status_code in (401, 403) and resp.headers.get("x-node-auth-error"):
+            from app.nodeauth import service as nodeauth
+
+            nodeauth.on_central_refused(resp.headers.get("x-node-auth-error"), resp.text)
         if resp.status_code >= 400:
             raise CentralError(resp.status_code, f"{method} {url} -> {resp.status_code}: {resp.text[:300]}")
         return resp.json() if resp.content else None

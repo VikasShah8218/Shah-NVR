@@ -462,6 +462,8 @@ class MediaNode(ApiModel):
     last_heartbeat_at: datetime | None = None
     metrics: dict[str, Any] | None = None
     assigned_cameras: int = 0
+    auth: dict[str, Any] | None = None  # node authentication state (docs/NODE_AUTH_PLAN.md)
+    node_token: str | None = None  # for this node's own pages (status, logs, chunks); None while NODE_AUTH is off
 
 
 class ClusterHealth(ApiModel):

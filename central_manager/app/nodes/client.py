@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.assignments.models import CameraAssignment
+from app.nodeauth import service as nodeauth
 from app.nodes.models import MediaNode, NodeState
 
 # Nodes that answer API calls (admin states still run the agent; UNREACHABLE / OFFLINE do not).
@@ -26,7 +27,9 @@ async def call_node(node: MediaNode, path: str, json: dict | None = None, *, tim
     url = f"{node.api_url.rstrip('/')}{path}"
     try:
         async with httpx.AsyncClient(timeout=timeout) as http:
-            r = await http.post(url, json=json or {})
+            req = http.build_request("POST", url, json=json or {})
+            req.headers.update(nodeauth.headers_for(node, "POST", req.url.raw_path.decode("latin-1"), req.content))
+            r = await http.send(req)
     except httpx.TimeoutException:
         raise _err(504, "node_timeout", f"Media node '{node.name}' did not answer in {timeout:.0f} s") from None
     except httpx.HTTPError as exc:

@@ -80,23 +80,44 @@ function withToken(centralUrl: string, query: URLSearchParams): URLSearchParams 
   return query
 }
 
+/** Node tokens (docs/NODE_AUTH_PLAN.md): central gives one with the node detail; node-page reads send it. */
+const nodeTokens = new Map<string, string>()
+
+export function setNodeToken(apiUrl: string, token: string | null | undefined) {
+  const baseUrl = apiUrl.replace(/\/+$/, "")
+  if (token) nodeTokens.set(baseUrl, token)
+  else nodeTokens.delete(baseUrl)
+}
+
+function nodeHeaders(baseUrl: string): Record<string, string> {
+  const token = nodeTokens.get(baseUrl)
+  return token ? { "X-Node-Token": token } : {}
+}
+
 /** Direct, read-only access to a media node's own API (status, paths, chunks, logs). */
 export function nodeClient(apiUrl: string) {
   const baseUrl = apiUrl.replace(/\/+$/, "")
   let c = nodeClients.get(baseUrl)
   if (!c) {
     c = createClient<NodePaths>({ baseUrl })
+    c.use({
+      onRequest({ request }) {
+        Object.entries(nodeHeaders(baseUrl)).forEach(([k, v]) => request.headers.set(k, v))
+        return request
+      },
+    })
     nodeClients.set(baseUrl, c)
   }
   return c
 }
 
 export async function nodeGet<T>(apiUrl: string, path: string, query?: Record<string, string | number>): Promise<T> {
-  const url = new URL(apiUrl.replace(/\/+$/, "") + path)
+  const baseUrl = apiUrl.replace(/\/+$/, "")
+  const url = new URL(baseUrl + path)
   Object.entries(query ?? {}).forEach(([k, v]) => url.searchParams.set(k, String(v)))
   let res: Response
   try {
-    res = await fetch(url)
+    res = await fetch(url, { headers: nodeHeaders(baseUrl) })
   } catch {
     throw new ApiError(0, `Node unreachable at ${apiUrl}`)
   }

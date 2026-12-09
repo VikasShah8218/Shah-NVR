@@ -47,6 +47,11 @@ class MediaNode(Model):
     onvif_server_name = fields.CharField(max_length=128, default="Shah-NVR")
     onvif_server_location = fields.CharField(max_length=256, null=True)
     state = fields.CharEnumField(NodeState, max_length=16, default=NodeState.READY)
+    # Node authentication (docs/NODE_AUTH_PLAN.md): the key is derived from NODE_AUTH_SECRET + id + version, never
+    # stored. Rotate = version + 1; revoke = refused until activated again; approved = False while a new node waits.
+    key_version = fields.IntField(default=1)
+    key_revoked = fields.BooleanField(default=False)
+    approved = fields.BooleanField(default=True)
     last_heartbeat_at = fields.DatetimeField(null=True)
     metrics = fields.JSONField(null=True)
     registered_at = fields.DatetimeField(auto_now_add=True)

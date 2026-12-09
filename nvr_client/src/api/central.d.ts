@@ -2187,6 +2187,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nodes/{node_id}/rotate-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New key for this node (the old one stops at once; the node fetches the new one by itself) */
+        post: operations["rotate_key_api_v1_nodes__node_id__rotate_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nodes/{node_id}/revoke-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shut this node out (its calls are refused, cameras fail over) until activated again */
+        post: operations["revoke_key_api_v1_nodes__node_id__revoke_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assignments": {
         parameters: {
             query?: never;
@@ -6619,6 +6653,12 @@ export interface components {
             media_auth?: {
                 [key: string]: unknown;
             } | null;
+            /** Auth */
+            auth?: {
+                [key: string]: unknown;
+            } | null;
+            /** Node Token */
+            node_token?: string | null;
         };
         /** NodeRegisterIn */
         NodeRegisterIn: {
@@ -6660,6 +6700,10 @@ export interface components {
             state: components["schemas"]["NodeState"];
             /** Heartbeat Interval Seconds */
             heartbeat_interval_seconds: number;
+            /** Node Key */
+            node_key?: string | null;
+            /** Key Version */
+            key_version?: number | null;
         };
         /**
          * NodeState
@@ -13201,6 +13245,68 @@ export interface operations {
         };
     };
     activate_node_api_v1_nodes__node_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_key_api_v1_nodes__node_id__rotate_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_key_api_v1_nodes__node_id__revoke_key_post: {
         parameters: {
             query?: never;
             header?: never;

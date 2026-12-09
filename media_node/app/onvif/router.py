@@ -9,7 +9,9 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
+
+from app.nodeauth import service as nodeauth
 
 from app.onvif.discovery import discover
 from app.onvif.event_analytics import analytics_topics, rule_kind
@@ -24,7 +26,7 @@ from app.onvif import encoder
 from app.onvif.encoder_schemas import EncoderValues, EncoderState, EncoderResult
 from pydantic import Field
 
-router = APIRouter(prefix="/api/v1/onvif", tags=["ONVIF"])
+router = APIRouter(prefix="/api/v1/onvif", tags=["ONVIF"], dependencies=[Depends(nodeauth.require_central)])
 logger = logging.getLogger("node.onvif")
 _STATUS = {"not_authorized": 401, "unreachable": 504, "not_supported": 501, "fault": 502}
 

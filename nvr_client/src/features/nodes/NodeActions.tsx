@@ -1,8 +1,8 @@
-import { Ban, MoreHorizontal, Play, SlidersHorizontal, Trash2, Waves } from "lucide-react"
+import { Ban, KeyRound, MoreHorizontal, Play, ShieldOff, SlidersHorizontal, Trash2, Waves } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { useDeleteNode, useNodeAction, useUpdateNode } from "@/api/queries"
-import type { MediaNode } from "@/api/types"
+import type { MediaNode, NodeAuth } from "@/api/types"
 import { ConfirmDialog } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -25,7 +25,10 @@ export function NodeActions({ node, variant = "icon" }: { node: MediaNode; varia
   const del = useDeleteNode()
   const navigate = useNavigate()
   const [limitsOpen, setLimitsOpen] = useState(false)
-  const [confirm, setConfirm] = useState<"drain" | "delete" | null>(null)
+  const [confirm, setConfirm] = useState<"drain" | "delete" | "rotate" | "revoke" | null>(null)
+  const auth = node.auth as NodeAuth | null | undefined
+  const nodeAuthOn = !!auth && auth.mode !== "off"
+  const waits = !!auth && (auth.key_revoked || !auth.approved)
   const [force, setForce] = useState(false)
 
   return (
@@ -55,10 +58,22 @@ export function NodeActions({ node, variant = "icon" }: { node: MediaNode; varia
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => action.mutate({ id: node.id, action: "activate" })}
-            disabled={node.state === "ACTIVE" || node.state === "READY"}
+            disabled={(node.state === "ACTIVE" || node.state === "READY") && !waits}
           >
-            <Play className="size-4" /> Activate
+            <Play className="size-4" /> {auth && !auth.approved ? "Approve and activate" : "Activate"}
           </DropdownMenuItem>
+          {nodeAuthOn && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setConfirm("rotate")} disabled={auth?.key_revoked}>
+                <KeyRound className="size-4" /> Rotate node key
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-danger focus:text-danger" onClick={() => setConfirm("revoke")}
+                disabled={auth?.key_revoked}>
+                <ShieldOff className="size-4" /> Revoke node key
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem className="text-danger focus:text-danger" onClick={() => setConfirm("delete")}>
             <Trash2 className="size-4" /> Delete node
@@ -76,6 +91,23 @@ export function NodeActions({ node, variant = "icon" }: { node: MediaNode; varia
         description="All cameras on this node will be moved to other healthy nodes, and it will not receive new cameras until you activate it again."
         confirmLabel="Drain node"
         onConfirm={() => action.mutate({ id: node.id, action: "drain" })}
+      />
+      <ConfirmDialog
+        open={confirm === "rotate"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={`New key for ${node.name}?`}
+        description="The old key stops working at once. The node registers again by itself and gets the new key within a few seconds (it needs the right NODE_ENROLL_SECRET)."
+        confirmLabel="Rotate key"
+        onConfirm={() => action.mutate({ id: node.id, action: "rotate-key" })}
+      />
+      <ConfirmDialog
+        open={confirm === "revoke"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={`Revoke the key of ${node.name}?`}
+        description="Central refuses every call of this node and it goes OFFLINE: its cameras fail over to other nodes. It cannot register again until you activate it. Use this for a lost or stolen node."
+        confirmLabel="Revoke key"
+        destructive
+        onConfirm={() => action.mutate({ id: node.id, action: "revoke-key" })}
       />
       <ConfirmDialog
         open={confirm === "delete"}

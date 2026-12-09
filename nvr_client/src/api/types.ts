@@ -58,6 +58,18 @@ export type StreamStatus = Stream["status"]
 export type LiveInfo = C["schemas"]["LiveOut"]
 export type LiveUrls = C["schemas"]["LiveStreamUrls"]
 export type MediaNode = C["schemas"]["NodeOut"]
+/** NodeOut.auth (docs/NODE_AUTH_PLAN.md): node authentication state as central sees it. */
+export type NodeAuth = {
+  mode: "off" | "log" | "enforce"
+  key_version: number
+  key_revoked: boolean
+  approved: boolean
+  signed_calls: number
+  last_signed_at: number | null
+  refused_calls: number
+  last_refused_at: number | null
+  last_error: string | null
+}
 export type NodeState = MediaNode["state"]
 export type NodeUpdate = C["schemas"]["NodeUpdate"]
 export type OnvifServer = C["schemas"]["OnvifServerOut"]

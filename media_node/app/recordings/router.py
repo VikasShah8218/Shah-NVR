@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
 from app.mediaauth import service as mediaauth
+from app.nodeauth import service as nodeauth
 from app.recordings.models import LocalSegment
 from app.recordings.schemas import LocalSegmentOut, LocalSegmentPage
 from app.recordings.services import file_exists, read_slice
@@ -179,7 +180,7 @@ async def media_thumb(segment_id: UUID, at_ms: int = 0, w: int | None = None):
     return Response(data, media_type="image/jpeg", headers=CACHE_HEADERS)
 
 
-@router.get("/segments", response_model=LocalSegmentPage, summary="Chunks stored on this node, newest first (paged)")
+@router.get("/segments", dependencies=[Depends(nodeauth.require_reader)], response_model=LocalSegmentPage, summary="Chunks stored on this node, newest first (paged)")
 async def list_local_segments(
     camera_id: int | None = None,
     limit: int = Query(50, ge=1, le=1000),

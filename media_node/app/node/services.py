@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from app.node import metrics
 from app.node.models import KeyValue
+from app.nodeauth import service as nodeauth
 from app.node.utils import CentralError, central, runtime
 from app.schedules.services import format_change, mode_now, next_change, recording_on
 from settings.settings import settings
@@ -41,6 +42,7 @@ def apply_runtime(data: object) -> None:
 async def load_local_state() -> None:
     """Restore node id and last known assignments, so recording continues if central is down."""
     runtime.node_id = await KeyValue.get_value(KV_NODE_ID)
+    await nodeauth.load_key()
     cached = await KeyValue.get_value(KV_ASSIGNMENTS, {}) or {}
     runtime.assignments = {int(k): v for k, v in cached.items()}
     # stored as {"name": ...}: the JSON field does not take a bare string (bug found 2026-11-17: it was never saved,
@@ -67,8 +69,12 @@ async def register() -> bool:
     except CentralError as exc:
         logger.warning("Registration failed: %s", exc)
         return False
+    if runtime.node_id is not None and runtime.node_id != data["node_id"]:
+        nodeauth.state.key = None  # another central / database: the old key is for another node id
     runtime.node_id = data["node_id"]
     await KeyValue.set_value(KV_NODE_ID, runtime.node_id)
+    await nodeauth.save_key(data.get("node_key"), data.get("key_version"))
+    nodeauth.state.need_register = False
     logger.info("Registered with central as node_id=%s (state=%s); clients reach this node at %s",
                 runtime.node_id, data["state"], settings.public_host)
     return True
@@ -105,7 +111,7 @@ async def heartbeat_tick() -> None:
     from app.storage.services import local_drives, storage
     from utilities.netaddr import list_addresses
 
-    if runtime.node_id is None and not await register():
+    if (runtime.node_id is None or nodeauth.state.need_register) and not await register():
         return
     from app.mediaauth.service import apply_central as apply_media_auth
     from app.mediaauth.service import report as media_report
@@ -130,6 +136,7 @@ async def heartbeat_tick() -> None:
         "onvif_events": (event_reports := take_status()),
         "onvif_server": onvif_server.status(),
         "media_auth": media_report(),
+        "node_auth": nodeauth.report(),
         "extvideo": await extvideo_report(),
         "field": {"enabled": settings.FIELD_ENABLED,
                   "rtmp_port": settings.RTMP_PORT if settings.FIELD_ENABLED and settings.FIELD_RTMP_ENABLED else None,

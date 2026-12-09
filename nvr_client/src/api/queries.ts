@@ -1004,7 +1004,7 @@ export const useUpdateOnvifServer = () =>
     { success: "ONVIF server configuration saved", invalidate: ["nodes", "onvif-server"] },
   )
 
-export type NodeAction = "drain" | "cordon" | "activate"
+export type NodeAction = "drain" | "cordon" | "activate" | "rotate-key" | "revoke-key"
 
 export const useNodeAction = () =>
   useCentralMutation(
@@ -1015,10 +1015,21 @@ export const useNodeAction = () =>
           ? api.POST("/api/v1/nodes/{node_id}/drain", params)
           : action === "cordon"
             ? api.POST("/api/v1/nodes/{node_id}/cordon", params)
-            : api.POST("/api/v1/nodes/{node_id}/activate", params)
-      return unwrap<MediaNode>(call)
+            : action === "rotate-key"
+              ? api.POST("/api/v1/nodes/{node_id}/rotate-key", params)
+              : action === "revoke-key"
+                ? api.POST("/api/v1/nodes/{node_id}/revoke-key", params)
+                : api.POST("/api/v1/nodes/{node_id}/activate", params)
+      return unwrap<MediaNode>(call).then((node) => ({ node, action }))
     },
-    { success: (n) => `${n.name} is now ${n.state}` },
+    {
+      success: ({ node, action }) =>
+        action === "rotate-key"
+          ? `${node.name}: new key (version ${node.auth?.key_version ?? "?"}); the node picks it up by itself`
+          : action === "revoke-key"
+            ? `${node.name}: key revoked, node shut out`
+            : `${node.name} is now ${node.state}`,
+    },
   )
 
 export const useDeleteNode = () =>

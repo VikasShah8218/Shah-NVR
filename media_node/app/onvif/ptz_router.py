@@ -1,6 +1,8 @@
 """PTZ API, separate from encoder locks so encoder edits cannot queue Stop."""
 from contextlib import asynccontextmanager
-from fastapi import APIRouter, HTTPException, WebSocket
+from fastapi import APIRouter, Depends, HTTPException, WebSocket
+
+from app.nodeauth import service as nodeauth
 from pydantic import Field
 from app.onvif.schemas import DeviceIn
 from app.onvif.services import OnvifDevice
@@ -35,13 +37,13 @@ async def device(body):
                             {"code": code, "message": message}) from None
 
 
-@router.post("/open", response_model=PtzState)
+@router.post("/open", response_model=PtzState, dependencies=[Depends(nodeauth.require_central)])
 async def open_ptz(body: PtzOpenIn):
     async with device(body) as dev:
         return await ptz.open_session(dev, body.profile_token)
 
 
-@router.post("/command", response_model=PtzResult)
+@router.post("/command", response_model=PtzResult, dependencies=[Depends(nodeauth.require_central)])
 async def ptz_command(body: PtzCommandIn):
     async with device(body) as dev:
         return await ptz.command(dev, body.profile_token, body.command)
@@ -50,7 +52,7 @@ async def ptz_command(body: PtzCommandIn):
 # --- WebSocket (direct, low-latency) path -----------------------------------
 # Central mints a session here (holding the camera credentials in node memory for
 # the WS lifetime); the browser/desktop then connects to /ws with only the opaque id.
-@router.post("/ws/open", response_model=PtzState)
+@router.post("/ws/open", response_model=PtzState, dependencies=[Depends(nodeauth.require_central)])
 async def open_ptz_ws(body: PtzOpenIn):
     return await ptz_ws.open_ws_session(body.host, body.port, body.username, body.password, body.profile_token)
 

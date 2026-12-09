@@ -1,9 +1,9 @@
 import { ArrowLeft, Download } from "lucide-react"
 import { useState } from "react"
 import { Link, useParams } from "react-router"
-import { mediaFileUrl } from "@/api/client"
+import { mediaFileUrl, setNodeToken } from "@/api/client"
 import { useMediaToken, useNode, useNodeAssignments, useNodePaths, useNodeSegments, useNodeStatus } from "@/api/queries"
-import { type MediaNode, nodeMetrics } from "@/api/types"
+import { type MediaNode, type NodeAuth, nodeMetrics } from "@/api/types"
 import { EmptyState, ErrorState, Field, Loading, PageHeader } from "@/components/common"
 import { StatusBadge } from "@/components/StatusBadge"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +37,7 @@ export function NodeDetailPage() {
   const n = node.data
   const access = selectedNodeAccess(n, settings.nodeAccess, detected.data)
   const apiUrl = nodeApiUrl(n, access)
+  setNodeToken(apiUrl, n.node_token) // node-page reads (status, logs, chunks) carry it; refreshed with every poll
 
   return (
     <div className="space-y-4">
@@ -54,6 +55,7 @@ export function NodeDetailPage() {
         }
       />
       <ClientAddress node={n} access={access} />
+      <NodeAuthLine auth={n.auth as NodeAuth | null | undefined} />
       <ResourceSummary node={n} apiUrl={apiUrl} />
       <ResourceCharts points={points} />
       <Tabs defaultValue="cameras">
@@ -347,6 +349,33 @@ function ClientAddress({ node, access }: { node: MediaNode; access: NodeAccess }
         <span className="text-xs text-muted-foreground">
           Other LAN addresses of this PC: {others.map((a) => `${a.ip} (${a.interface})`).join(", ")}
         </span>
+      )}
+    </div>
+  )
+}
+
+/** Node authentication state (docs/NODE_AUTH_PLAN.md); hidden while NODE_AUTH is off. */
+function NodeAuthLine({ auth }: { auth: NodeAuth | null | undefined }) {
+  if (!auth || auth.mode === "off") return null
+  const since = (t: number | null) => (t ? timeAgo(new Date(t * 1000).toISOString()) : "never")
+  let tone: "success" | "warning" | "danger" = "success"
+  let text = `Signed calls · key v${auth.key_version} · last ${since(auth.last_signed_at)}`
+  if (auth.key_revoked) {
+    tone = "danger"
+    text = "Key revoked: central refuses this node until you activate it"
+  } else if (!auth.approved) {
+    tone = "warning"
+    text = "New node waiting for approval: use Actions → Approve and activate"
+  } else if (auth.refused_calls > 0 && (auth.last_refused_at ?? 0) > (auth.last_signed_at ?? 0)) {
+    tone = auth.mode === "enforce" ? "danger" : "warning"
+    text = `${auth.mode === "enforce" ? "Refused" : "Unsigned / bad"} calls: ${auth.refused_calls} (last ${since(auth.last_refused_at)}, ${auth.last_error ?? "?"})`
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+      <Badge variant="secondary">Node auth: {auth.mode}</Badge>
+      <span className={tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-danger"}>{text}</span>
+      {auth.refused_calls > 0 && tone === "success" && (
+        <span className="text-xs text-muted-foreground">({auth.refused_calls} refused earlier)</span>
       )}
     </div>
   )
