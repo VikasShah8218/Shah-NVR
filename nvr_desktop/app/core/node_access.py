@@ -23,7 +23,7 @@ class NodeAccessResolver:
     @staticmethod
     def _probe_lan(api_url: str) -> bool:
         try:
-            response = httpx.get(api_url.rstrip("/") + "/api/v1/status", timeout=1.5)
+            response = httpx.get(api_url.rstrip("/") + "/api/v1/ping", timeout=1.5)  # open probe; any answer = LAN
             return response.status_code < 500
         except httpx.HTTPError:
             return False
