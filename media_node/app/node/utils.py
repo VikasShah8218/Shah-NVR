@@ -37,6 +37,10 @@ class NodeRuntime:
     })
     # Supplied by central so MediaMTX offers both LAN and configured public ICE hosts.
     webrtc_additional_hosts: list[str] = field(default_factory=list)
+    # Runtime settings from central's UI (docs/ESSI-Service-doc/60_RUNTIME_SETTINGS_PLAN.md): extra PEM certificates
+    # trusted for ENS downloads, on top of EXTVIDEO_CA_FILE. Version 0 = nothing received yet.
+    runtime_version: int = 0
+    extvideo_ca_pems: list[str] = field(default_factory=list)
 
     def generation_for(self, camera_id: int) -> int:
         a = self.assignments.get(camera_id)

@@ -24,6 +24,7 @@ from app.extvideo.models import ExtVideoItem, ItemStatus
 from app.field import services
 from app.field.models import FieldBroadcast, FieldHookJob, FieldReport, HookStatus
 from app.nodes.models import MediaNode
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -73,14 +74,14 @@ async def enqueue_gis(b: FieldBroadcast, report: FieldReport, client: ApiClient 
 
 
 async def _send_gis(job: FieldHookJob) -> None:
-    if not settings.GIS_ENABLED or not settings.GIS_BASE_URL:
+    if not rt.on("GIS_ENABLED") or not rt.value("GIS_BASE_URL"):
         raise HookError("GIS is not enabled on this server", retry=False)
     headers = {"Content-Type": "application/json"}
     if settings.GIS_API_KEY:
         headers["X-API-Key"] = settings.GIS_API_KEY
-    url = f"{settings.GIS_BASE_URL.rstrip('/')}/api/v1/cameras"
+    url = f"{str(rt.value('GIS_BASE_URL')).rstrip('/')}/api/v1/cameras"
     try:
-        async with httpx.AsyncClient(timeout=settings.GIS_TIMEOUT_SECONDS, follow_redirects=False) as http:
+        async with httpx.AsyncClient(timeout=float(rt.value("GIS_TIMEOUT_SECONDS")), follow_redirects=False) as http:
             r = await http.post(url, json=job.payload, headers=headers)
     except httpx.HTTPError as exc:
         raise HookError(f"GIS not reachable ({type(exc).__name__})") from None
@@ -115,12 +116,12 @@ def _va_password() -> str:
 
 
 async def _va_login(http: httpx.AsyncClient, force: bool = False) -> str | None:
-    if not settings.VA_AUTH_URL or not settings.VA_USERNAME:
+    if not rt.value("VA_AUTH_URL") or not settings.VA_USERNAME:
         return None
     if not force and _va_token.value and time.time() < _va_token.expires - 60:
         return _va_token.value
     try:
-        r = await http.post(f"{settings.VA_AUTH_URL.rstrip('/')}/login/", json={
+        r = await http.post(f"{str(rt.value('VA_AUTH_URL')).rstrip('/')}/login/", json={
             "username": settings.VA_USERNAME, "password": _va_password(), "app_key": settings.VA_APP_KEY})
     except httpx.HTTPError as exc:
         raise HookError(f"VA login not reachable ({type(exc).__name__})") from None
@@ -138,9 +139,9 @@ async def _va_login(http: httpx.AsyncClient, force: bool = False) -> str | None:
 
 
 async def _va_call(method: str, path: str, json: dict | None = None) -> dict:
-    if not settings.VA_ENABLED or not settings.VA_BASE_URL:
+    if not rt.on("VA_ENABLED") or not rt.value("VA_BASE_URL"):
         raise HookError("Video analytics is not enabled on this server", retry=False)
-    url = f"{settings.VA_BASE_URL.rstrip('/')}{path}"
+    url = f"{str(rt.value('VA_BASE_URL')).rstrip('/')}{path}"
     async with httpx.AsyncClient(timeout=settings.VA_TIMEOUT_SECONDS, follow_redirects=False) as http:
         token = await _va_login(http)
         for attempt in range(2):
@@ -170,7 +171,7 @@ async def clip_link(item: ExtVideoItem, access: str | None = None, ttl: int | No
     node = await MediaNode.get_or_none(id=item.node_id)
     if node is None:
         return None
-    access = access or settings.VA_LINK_ACCESS
+    access = access or rt.value("VA_LINK_ACCESS")
     token = media.make("field:va", "xv", "*", ttl or settings.FIELD_VA_LINK_TTL, x=item.id)[0]
     return media.with_token(f"{node.api_url_for(access).rstrip('/')}/api/v1/extvideo/{item.id}/file", token)
 
@@ -185,6 +186,20 @@ async def _context(item: ExtVideoItem) -> tuple[FieldBroadcast | None, FieldRepo
     report = await FieldReport.get_or_none(broadcast_id=b.id) if b else None
     client = await ApiClient.get_or_none(id=b.client_id) if b and b.client_id else None
     return b, report, client
+
+
+def district_fields(district, name) -> dict:
+    """VA's district is the numeric district id; the Satark app's District box is free text (VA 422 on "delhi").
+    A number goes in district, text goes in district_name (VA looks the name up itself, like ESSI-VMS)."""
+    d, n = str(district or "").strip(), str(name or "").strip()
+    out: dict = {}
+    if d.isdigit():
+        out["district"] = int(d)
+    elif d and not n:
+        n = d
+    if n:
+        out["district_name"] = n[:128]
+    return out
 
 
 async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrides: dict | None = None,
@@ -202,15 +217,15 @@ async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrid
         item.created_at.timestamp() if item.created_at else time.time())
     intent = {
         "start_time": start, "modes": wanted, "process_id": process_id,
-        "district": overrides.get("district") or (report.district if report else None),
-        "district_name": overrides.get("district_name") or (report.district_name if report else None),
+        **district_fields(overrides.get("district") or (report.district if report else None),
+                          overrides.get("district_name") or (report.district_name if report else None)),
         "latitude": overrides.get("latitude") if overrides.get("latitude") is not None else (report.latitude if report else None),
         "longitude": overrides.get("longitude") if overrides.get("longitude") is not None else (report.longitude if report else None),
         "landmark": overrides.get("landmark") or (report.landmark if report else None) or (report.location_text if report else None),
         "details": overrides.get("details") or (report.notes if report else None) or (report.purpose if report else None)
         or f"Field clip {item.original_filename}",
         "generated_by": str(overrides.get("generated_by") or services.options(client).get("generated_by") or "SATARK")[:32],
-        "backfill_type": overrides.get("backfill_type") or settings.VA_BACKFILL_TYPE,
+        "backfill_type": overrides.get("backfill_type") or rt.value("VA_BACKFILL_TYPE"),
     }
     if raw.get("blacklisted_vehicle_number") and "anpr" in wanted:
         intent["details"] = f"{intent['details']} (watch: {raw['blacklisted_vehicle_number']})"[:2000]
@@ -238,7 +253,7 @@ async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrid
 
 async def _unless_va_off(job: FieldHookJob) -> FieldHookJob:
     """VA off on this server: the job is kept (failed) so the Satark server can still read the clip address."""
-    if not settings.VA_ENABLED or not settings.VA_BASE_URL:
+    if not rt.on("VA_ENABLED") or not rt.value("VA_BASE_URL"):
         job.status, job.last_error = HookStatus.FAILED, "Video analytics is not enabled on this server"
         await job.save(update_fields=["status", "last_error", "updated_at"])
     return job
@@ -258,7 +273,7 @@ async def _send_va(job: FieldHookJob) -> None:
     job.remote_id = str(remote) if remote is not None else None
     job.remote_status = _without_secrets(data)
     job.status = HookStatus.RUNNING
-    job.next_try_at = utcnow() + timedelta(seconds=settings.VA_POLL_SECONDS)
+    job.next_try_at = utcnow() + timedelta(seconds=int(rt.value("VA_POLL_SECONDS")))
 
 
 async def _poll_va(job: FieldHookJob) -> None:
@@ -273,7 +288,7 @@ async def _poll_va(job: FieldHookJob) -> None:
             job.last_error = str(data.get("error_message") or data.get("error") or f"VA job {remote}")[:255]
     else:
         job.status = HookStatus.RUNNING
-        job.next_try_at = utcnow() + timedelta(seconds=settings.VA_POLL_SECONDS)
+        job.next_try_at = utcnow() + timedelta(seconds=int(rt.value("VA_POLL_SECONDS")))
 
 
 def _without_secrets(data: dict) -> dict:
@@ -306,7 +321,7 @@ async def retry_job(job: FieldHookJob) -> FieldHookJob:
 # ---------------------------------------------------------------- worker
 
 async def hook_tick() -> None:
-    if not settings.FIELD_ENABLED:
+    if not rt.on("FIELD_ENABLED"):
         return
     now = utcnow()
     await FieldHookJob.filter(status=HookStatus.SENDING, lease_until__lt=now).update(status=HookStatus.PENDING,

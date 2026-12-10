@@ -23,6 +23,7 @@ from app.extvideo.models import ExtVideoItem, ItemStatus
 from app.field import hooks, live, services, uploads
 from app.field.models import BroadcastState, FieldBroadcast, FieldHookJob, FieldReport, FieldSession, FieldUpload, UploadState
 from app.satark import auth
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -34,7 +35,7 @@ ANALYTICS_WAIT_SECONDS = 20.0  # complete waits this long for the node to finish
 
 
 def _on() -> None:
-    if not settings.SATARK_COMPAT_ENABLED:
+    if not rt.on("SATARK_COMPAT_ENABLED"):
         raise HTTPException(404, "Not Found")
 
 

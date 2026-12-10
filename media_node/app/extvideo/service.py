@@ -107,18 +107,26 @@ def find_file(item_id: str) -> Path | None:
 
 
 def tls_verify() -> ssl.SSLContext | bool:
-    """Normal CA list, plus EXTVIDEO_CA_FILE when set (a LAN ENS with a self-signed certificate)."""
+    """Normal CA list, plus EXTVIDEO_CA_FILE (.env) and the certificates added on central's Settings → Integrations
+    page (60_RUNTIME_SETTINGS_PLAN.md), for a LAN ENS with a self-signed certificate. Checks are never switched off."""
     extra = settings.EXTVIDEO_CA_FILE.strip()
-    if not extra:
+    pems = list(runtime.extvideo_ca_pems)
+    if not extra and not pems:
         return True
-    path = Path(extra)
-    if not path.is_absolute():
-        path = Path(__file__).resolve().parents[2] / path
     ctx = ssl.create_default_context(cafile=certifi.where())
-    try:
-        ctx.load_verify_locations(cafile=str(path))
-    except (OSError, ssl.SSLError) as exc:
-        raise DownloadError(f"EXTVIDEO_CA_FILE cannot be loaded: {exc.__class__.__name__}") from None
+    if extra:
+        path = Path(extra)
+        if not path.is_absolute():
+            path = Path(__file__).resolve().parents[2] / path
+        try:
+            ctx.load_verify_locations(cafile=str(path))
+        except (OSError, ssl.SSLError) as exc:
+            raise DownloadError(f"EXTVIDEO_CA_FILE cannot be loaded: {exc.__class__.__name__}") from None
+    for pem in pems:
+        try:
+            ctx.load_verify_locations(cadata=pem)
+        except (ssl.SSLError, ValueError):
+            logger.warning("A certificate from central's runtime settings could not be loaded; skipped")
     return ctx
 
 

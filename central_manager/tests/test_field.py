@@ -454,7 +454,9 @@ def test_va_queue_login_submit_poll_and_dedupe(c, monkeypatch):
         assert json.loads(login.calls[0].request.content) == {"username": "svc", "password": "pw", "app_key": "VA"}
         assert sent["process_id"] == "user_42_1733470000" and sent["modes"] == ["anpr", "frs"]
         assert sent["rtsp_url"].startswith(f"{NODE}/api/v1/extvideo/{vid}/file?t=v1.")
-        assert (sent["latitude"], sent["district"], sent["generated_by"]) == (33.73, "AN", "SATARK")
+        # text district never goes in VA's numeric district (VA 422); the name carries it
+        assert (sent["latitude"], sent["district_name"], sent["generated_by"]) == (33.73, "Anantnag", "SATARK")
+        assert "district" not in sent
 
         async def due_now():
             from app.field.models import FieldHookJob
@@ -493,3 +495,13 @@ def test_api_client_admin_capabilities_and_field_options(c):
     assert c.post("/api/v1/api-clients", json={"name": "x", "capabilities": ["fly"]}).status_code == 422
     r = c.patch(f"/api/v1/api-clients/{out['id']}", json={"field_options": {"gis": True}})
     assert r.json()["field_options"]["gis"] is True and r.json()["field_options"]["va"] is False
+
+
+def test_district_fields_for_va():
+    from app.field.hooks import district_fields
+
+    assert district_fields("delhi", None) == {"district_name": "delhi"}
+    assert district_fields("7", None) == {"district": 7}
+    assert district_fields(7, "Delhi") == {"district": 7, "district_name": "Delhi"}
+    assert district_fields("AN", "Anantnag") == {"district_name": "Anantnag"}
+    assert district_fields(None, "") == {} and district_fields("  ", None) == {}

@@ -28,6 +28,7 @@ from app.field.schemas import (
     FieldUploadIn, FieldUploadOut,
 )
 from app.nodes.models import MediaNode
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -104,7 +105,7 @@ async def status():
     publishers = sum("publish" in (c or []) for c in await ApiClient.filter(deleted_at=None).values_list(
         "capabilities", flat=True))
     return FieldStatusOut(
-        enabled=settings.FIELD_ENABLED,
+        enabled=rt.on("FIELD_ENABLED"),
         live=await FieldBroadcast.filter(state=BroadcastState.LIVE).count(),
         reconnecting=await FieldBroadcast.filter(state=BroadcastState.RECONNECTING).count(),
         today=await FieldBroadcast.filter(started_at__gte=today).count(),
@@ -113,10 +114,10 @@ async def status():
                                                                            HookStatus.RUNNING)).count(),
         hook_failures=await FieldHookJob.filter(status=HookStatus.FAILED, updated_at__gte=today - timedelta(days=7))
         .count(),
-        gis_enabled=settings.GIS_ENABLED and bool(settings.GIS_BASE_URL),
-        va_enabled=settings.VA_ENABLED and bool(settings.VA_BASE_URL),
-        va_login=bool(settings.VA_AUTH_URL and settings.VA_USERNAME),
-        satark_enabled=settings.SATARK_COMPAT_ENABLED, satark_auth_mode=settings.SATARK_AUTH_MODE,
+        gis_enabled=rt.on("GIS_ENABLED") and bool(rt.value("GIS_BASE_URL")),
+        va_enabled=rt.on("VA_ENABLED") and bool(rt.value("VA_BASE_URL")),
+        va_login=bool(rt.value("VA_AUTH_URL") and settings.VA_USERNAME),
+        satark_enabled=rt.on("SATARK_COMPAT_ENABLED"), satark_auth_mode=settings.SATARK_AUTH_MODE,
         satark_client=satark.name if satark else None, publish_clients=publishers)
 
 

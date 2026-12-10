@@ -50,6 +50,8 @@ from app.field.router import client_router as field_client_router
 from app.field.router import internal_router as field_internal_router
 from app.field.router import router as field_router
 from app.field.services import sweep_tick as field_sweep_tick
+from app.runtime import service as runtime_settings
+from app.runtime.router import router as runtime_router
 from app.satark.router import router as satark_router
 from app.schedules.router import router as schedules_router
 from app.nodes.router import internal_router as nodes_internal_router
@@ -89,7 +91,9 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("extvideo-retention", 600, extvideo_retention_tick)),
             asyncio.create_task(run_periodic("field-sweep", 5, field_sweep_tick)),
             asyncio.create_task(run_periodic("field-hooks", 5, field_hook_tick)),
+            asyncio.create_task(run_periodic("runtime-settings", 30, runtime_settings.refresh_tick)),
         ]
+        await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
         check_provider_setting()
         media_links.check_settings()
         auth_provider = None
@@ -114,9 +118,19 @@ async def lifespan(app: FastAPI):
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
 app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, dependencies=[Depends(guard)])
 app.add_middleware(AuditMiddleware)
+
+
+class RuntimeCORSMiddleware(CORSMiddleware):
+    """CORS_ORIGINS from .env plus the origins added on Settings → Integrations, read per request (no restart).
+    Built without "*" so Starlette always asks is_allowed_origin; .env "*" still allows every origin (echoed)."""
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        return runtime_settings.cors_allows(origin)
+
+
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    RuntimeCORSMiddleware,
+    allow_origins=["runtime"],
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["X-Auth-Error"],
@@ -139,6 +153,7 @@ for r in (
     field_client_router,
     field_internal_router,
     satark_router,
+    runtime_router,
     schedules_router,
     recordings_router,
     playback_router,

@@ -29,6 +29,7 @@ from app.field.models import (
 )
 from app.groups.models import CameraGroup
 from app.nodes.models import MediaNode
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -59,11 +60,11 @@ def label_of(client: ApiClient | None) -> str:
 
 
 def retention_days(client: ApiClient | None) -> int:
-    return int(options(client).get("retention_days") or settings.FIELD_RETENTION_DAYS)
+    return int(options(client).get("retention_days") or rt.value("FIELD_RETENTION_DAYS"))
 
 
 def require_publisher(client: ApiClient | None) -> ApiClient:
-    if not settings.FIELD_ENABLED:
+    if not rt.on("FIELD_ENABLED"):
         raise HTTPException(404, "Field Streams is not enabled")
     if client is None or "publish" not in (client.capabilities or []):
         raise HTTPException(403, "This API client may not publish video")
@@ -103,7 +104,7 @@ async def create_session(client: ApiClient, label=None, device_id=None, device_n
     broadcast. A live broadcast is never joined: two phones may share Android's Build.ID (Satark M2)."""
     label, device_id, device_name = _clean(label), _clean(device_id), _clean(device_name)
     now = utcnow()
-    since = now - timedelta(seconds=settings.FIELD_JOIN_SECONDS)
+    since = now - timedelta(seconds=int(rt.value("FIELD_JOIN_SECONDS")))
     broadcast = None
     if device_id or label or device_name:
         broadcast = await FieldBroadcast.filter(
@@ -308,11 +309,11 @@ async def _video(b: FieldBroadcast, up: bool, now: datetime) -> None:
 
 async def sweep_tick() -> None:
     """Timeouts: no first video, reconnect grace over, nothing more coming, retention over; stale uploads."""
-    if not settings.FIELD_ENABLED:
+    if not rt.on("FIELD_ENABLED"):
         return
     now = utcnow()
-    first = now - timedelta(seconds=settings.FIELD_FIRST_MEDIA_SECONDS)
-    grace = now - timedelta(seconds=settings.FIELD_RECONNECT_GRACE_SECONDS)
+    first = now - timedelta(seconds=int(rt.value("FIELD_FIRST_MEDIA_SECONDS")))
+    grace = now - timedelta(seconds=int(rt.value("FIELD_RECONNECT_GRACE_SECONDS")))
     for b in await FieldBroadcast.filter(state=BroadcastState.WAITING, state_changed_at__lt=first, updated_at__lt=first):
         await _set_state(b, BroadcastState.ENDED, now)
     for b in await FieldBroadcast.filter(state=BroadcastState.RECONNECTING, state_changed_at__lt=grace,

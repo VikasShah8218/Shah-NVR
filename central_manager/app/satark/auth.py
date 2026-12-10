@@ -26,6 +26,7 @@ from app.auth.principal import set_current
 from app.extapi import keys, media
 from app.extapi.models import ApiClient
 from app.extapi.services import client_principal
+from app.runtime import service as rt
 from settings.settings import settings
 
 logger = logging.getLogger("central.satark")
@@ -156,11 +157,11 @@ def _cookie_token(request: Request) -> str | None:
 
 async def require(request: Request) -> ApiClient:
     """Dependency of every Satark route except login: 404 when the adapter is off, 401 without a valid session."""
-    if not settings.SATARK_COMPAT_ENABLED:
+    if not rt.on("SATARK_COMPAT_ENABLED"):
         raise HTTPException(404, "Not Found")
     ip = request.client.host if request.client else None
     if settings.SATARK_AUTH_MODE == "lan":
-        allowed = [v.strip() for v in settings.SATARK_ALLOWED_IPS.split(",") if v.strip()]
+        allowed = rt.satark_allowed()
         if allowed and not keys.ip_allowed(ip, allowed):
             raise HTTPException(403, "This address may not call the Satark API")
         client = await satark_client()

@@ -6063,6 +6063,202 @@
         }
       }
     },
+    "/api/v1/settings/runtime": {
+      "get": {
+        "tags": [
+          "runtime-settings"
+        ],
+        "summary": "Integration settings: .env part, UI part, effective value",
+        "operationId": "get_runtime_api_v1_settings_runtime_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/runtime/{key}": {
+      "put": {
+        "tags": [
+          "runtime-settings"
+        ],
+        "summary": "Set the UI part of one setting (added on top of .env)",
+        "operationId": "put_runtime_api_v1_settings_runtime__key__put",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuntimeUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "runtime-settings"
+        ],
+        "summary": "Remove the UI part (the .env part stays)",
+        "operationId": "delete_runtime_api_v1_settings_runtime__key__delete",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/runtime/certificates/parse": {
+      "post": {
+        "tags": [
+          "runtime-settings"
+        ],
+        "summary": "Read a PEM certificate without saving it",
+        "operationId": "parse_certificate_api_v1_settings_runtime_certificates_parse_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertParseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertParseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/runtime/test/{service}": {
+      "post": {
+        "tags": [
+          "runtime-settings"
+        ],
+        "summary": "Connection test: gis | va (effective addresses)",
+        "operationId": "test_service_api_v1_settings_runtime_test__service__post",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Service"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/schedules": {
       "get": {
         "tags": [
@@ -14297,6 +14493,82 @@
         "type": "object",
         "title": "CameraUpdate"
       },
+      "CertParseIn": {
+        "properties": {
+          "pem": {
+            "type": "string",
+            "title": "Pem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pem"
+        ],
+        "title": "CertParseIn"
+      },
+      "CertParseOut": {
+        "properties": {
+          "certs": {
+            "items": {
+              "$ref": "#/components/schemas/CertView"
+            },
+            "type": "array",
+            "title": "Certs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "certs"
+        ],
+        "title": "CertParseOut"
+      },
+      "CertView": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "issuer": {
+            "type": "string",
+            "title": "Issuer"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "not_after": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Not After"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "self_signed": {
+            "type": "boolean",
+            "title": "Self Signed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "issuer",
+          "names",
+          "not_after",
+          "days_left",
+          "fingerprint",
+          "self_signed"
+        ],
+        "title": "CertView"
+      },
       "ChangeOut": {
         "properties": {
           "id": {
@@ -19941,6 +20213,12 @@
             "type": "object",
             "title": "Media Auth",
             "default": {}
+          },
+          "runtime": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Runtime",
+            "default": {}
           }
         },
         "type": "object",
@@ -23461,6 +23739,268 @@
         ],
         "title": "RefreshIn"
       },
+      "RuntimeEntry": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "help": {
+            "type": "string",
+            "title": "Help",
+            "default": ""
+          },
+          "item": {
+            "type": "string",
+            "title": "Item",
+            "default": ""
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices",
+            "default": []
+          },
+          "env": {
+            "title": "Env"
+          },
+          "ui": {
+            "title": "Ui"
+          },
+          "effective": {
+            "title": "Effective"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "default"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "certs": {
+            "items": {
+              "$ref": "#/components/schemas/CertView"
+            },
+            "type": "array",
+            "title": "Certs",
+            "default": []
+          },
+          "ui_pems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ui Pems",
+            "default": []
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "group",
+          "label"
+        ],
+        "title": "RuntimeEntry"
+      },
+      "RuntimeOut": {
+        "properties": {
+          "edit_enabled": {
+            "type": "boolean",
+            "title": "Edit Enabled"
+          },
+          "lock_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock Reason"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RuntimeStatus"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/RuntimeEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edit_enabled",
+          "version",
+          "status",
+          "entries"
+        ],
+        "title": "RuntimeOut"
+      },
+      "RuntimeStatus": {
+        "properties": {
+          "ens_key_set": {
+            "type": "boolean",
+            "title": "Ens Key Set"
+          },
+          "ens_key_fingerprint": {
+            "type": "string",
+            "title": "Ens Key Fingerprint"
+          },
+          "satark_auth_mode": {
+            "type": "string",
+            "title": "Satark Auth Mode"
+          },
+          "satark_login_set": {
+            "type": "boolean",
+            "title": "Satark Login Set"
+          },
+          "gis_key_set": {
+            "type": "boolean",
+            "title": "Gis Key Set"
+          },
+          "va_account_set": {
+            "type": "boolean",
+            "title": "Va Account Set"
+          },
+          "last_change_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Change Key"
+          },
+          "last_change_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Change By"
+          },
+          "last_change_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Change At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ens_key_set",
+          "ens_key_fingerprint",
+          "satark_auth_mode",
+          "satark_login_set",
+          "gis_key_set",
+          "va_account_set"
+        ],
+        "title": "RuntimeStatus"
+      },
+      "RuntimeUpdate": {
+        "properties": {
+          "value": {
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "RuntimeUpdate"
+      },
       "ScheduleBlock": {
         "properties": {
           "days": {
@@ -24871,6 +25411,24 @@
           "text"
         ],
         "title": "TemplateOut"
+      },
+      "TestOut": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "TestOut"
       },
       "TimelineOut": {
         "properties": {

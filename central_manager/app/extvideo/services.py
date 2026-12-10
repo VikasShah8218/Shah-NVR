@@ -20,6 +20,7 @@ from tortoise.transactions import in_transaction
 from app.extvideo.models import ExtVideoCollection, ExtVideoItem, ExtVideoReceipt, ItemStatus
 from app.extvideo.policy import link_expiry
 from app.nodes.models import MediaNode, NodeState
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -156,7 +157,7 @@ async def _requeue_stale(now: datetime) -> None:
 
 
 async def claim(node_id: int, free_bytes: int | None) -> dict | None:
-    if not settings.EXTVIDEO_ENABLED:
+    if not rt.on("EXTVIDEO_ENABLED"):
         return None
     if settings.EXTVIDEO_NODE_ID and node_id != settings.EXTVIDEO_NODE_ID:
         return None

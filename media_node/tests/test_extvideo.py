@@ -345,3 +345,26 @@ def test_tls_verify_extra_ca(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "EXTVIDEO_CA_FILE", str(tmp_path / "missing.pem"))
     with pytest.raises(service.DownloadError):
         service.tls_verify()
+
+
+def test_runtime_certs_from_central(monkeypatch):
+    """Certificates added on central's Settings → Integrations arrive in the heartbeat and are trusted for downloads
+    (60_RUNTIME_SETTINGS_PLAN.md §4); a repeat of the same version changes nothing."""
+    import ssl
+
+    import certifi
+    from app.node.services import apply_runtime
+
+    pem = open(certifi.where(), encoding="ascii").read().split("-----END CERTIFICATE-----")[0] + \
+        "-----END CERTIFICATE-----\n"
+    monkeypatch.setattr(settings, "EXTVIDEO_CA_FILE", "")
+    monkeypatch.setattr(runtime, "runtime_version", 0)
+    monkeypatch.setattr(runtime, "extvideo_ca_pems", [])
+    assert service.tls_verify() is True
+    apply_runtime({"version": 3, "extvideo_ca_pems": [pem, "not a cert"]})
+    assert runtime.runtime_version == 3 and runtime.extvideo_ca_pems == [pem]
+    assert isinstance(service.tls_verify(), ssl.SSLContext)
+    apply_runtime({"version": 3, "extvideo_ca_pems": []})  # same version: kept
+    assert runtime.extvideo_ca_pems == [pem]
+    apply_runtime(None)  # an older central sends nothing
+    assert runtime.extvideo_ca_pems == [pem]

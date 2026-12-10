@@ -168,3 +168,8 @@ export type FieldBroadcastPage = C["schemas"]["FieldBroadcastPage"]
 export type FieldBroadcastDetail = C["schemas"]["FieldBroadcastDetail"]
 export type FieldJob = C["schemas"]["FieldJobOut"]
 export type FieldClip = C["schemas"]["FieldClipOut"]
+// Settings → Integrations (docs/ESSI-Service-doc/60_RUNTIME_SETTINGS_PLAN.md)
+export type RuntimeSettings = C["schemas"]["RuntimeOut"]
+export type RuntimeEntry = C["schemas"]["RuntimeEntry"]
+export type CertDetails = C["schemas"]["CertView"]
+export type IntegrationTest = C["schemas"]["TestOut"]

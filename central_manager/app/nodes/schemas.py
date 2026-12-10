@@ -136,6 +136,8 @@ class HeartbeatOut(BaseModel):
     # {"secret_fp": central's fingerprint, "revoked": {"a:<client id>": not-before epoch}}: links of those clients
     # issued before that moment are refused (disabled / deleted clients: every link)
     media_auth: dict[str, Any] = {}
+    # runtime settings from Settings → Integrations (60_RUNTIME_SETTINGS_PLAN.md §4): {version, extvideo_ca_pems}
+    runtime: dict[str, Any] = {}
 
 
 class StreamAssignment(BaseModel):

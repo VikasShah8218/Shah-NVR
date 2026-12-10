@@ -9,9 +9,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Perm, PERM_LABELS, summaryText } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
 import { type LiveProtocol, type NodeAccessPreference, useSettings } from "@/lib/settings"
+import { IntegrationsTab } from "./IntegrationsTab"
 
 /** Who is signed in, their roles, camera scope and permissions (same as the desktop Settings → Account). */
 function AccountCard() {
@@ -69,7 +71,28 @@ function AccountCard() {
 
 type TestState = { kind: "idle" } | { kind: "testing" } | { kind: "ok"; text: string } | { kind: "fail"; text: string }
 
+/** Settings: this browser's options, plus the server's integration settings for admins (60_RUNTIME_SETTINGS_PLAN.md). */
 export function SettingsPage() {
+  const { can } = useAuth()
+  const integrations = can(Perm.INTEGRATIONS_MANAGE) || can(Perm.NODES_MANAGE) || can(Perm.EXTVIDEO_MANAGE) || can(Perm.FIELD_MANAGE)
+  return (
+    <div className="max-w-3xl space-y-4">
+      <PageHeader title="Settings" description={integrations ? "This browser's options, and the server's integration settings." : "Stored in this browser only."} />
+      {integrations ? (
+        <Tabs defaultValue="browser">
+          <TabsList>
+            <TabsTrigger value="browser">This browser</TabsTrigger>
+            <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          </TabsList>
+          <TabsContent value="browser" className="mt-4"><BrowserSettings /></TabsContent>
+          <TabsContent value="integrations" className="mt-4"><IntegrationsTab /></TabsContent>
+        </Tabs>
+      ) : <BrowserSettings />}
+    </div>
+  )
+}
+
+function BrowserSettings() {
   const { settings, update, reset } = useSettings()
   const qc = useQueryClient()
   const [url, setUrl] = useState(settings.centralUrl)
@@ -93,9 +116,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <PageHeader title="Settings" description="Stored in this browser only." />
-
+    <div className="space-y-4">
       <AccountCard />
 
       <Card>

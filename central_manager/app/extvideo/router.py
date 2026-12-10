@@ -21,6 +21,7 @@ from app.extvideo.schemas import (
     FailOut, ItemOut, LinkOut, ProgressIn, StatusOut,
 )
 from app.nodes.models import MediaNode
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -97,8 +98,8 @@ async def status():
         counts[str(status_value)] = int(row["n"] or 0)
         if status_value == ItemStatus.COMPLETED.value:
             stored = int(row["total"] or 0)
-    return StatusOut(enabled=settings.EXTVIDEO_ENABLED, ens_key_set=bool(ens_auth.secrets()),
-                     ens_key_fingerprint=ens_auth.fingerprint(), ens_origins=settings.ens_download_origins,
+    return StatusOut(enabled=rt.on("EXTVIDEO_ENABLED"), ens_key_set=bool(ens_auth.secrets()),
+                     ens_key_fingerprint=ens_auth.fingerprint(), ens_origins=rt.ens_origins(),
                      ttl_days=settings.EXTVIDEO_TTL_DAYS, fixed_node_id=settings.EXTVIDEO_NODE_ID,
                      nodes=await services.storage_nodes(), counts=counts, stored_bytes=stored)
 

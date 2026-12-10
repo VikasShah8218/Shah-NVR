@@ -179,6 +179,12 @@ class Settings(BaseSettings):
     SATARK_ALLOWED_IPS: str = ""  # lan mode: comma list of IPs / CIDRs of the Satark backend
     SATARK_SESSION_HOURS: int = 12  # frigate_token cookie lifetime
 
+    # ---------------- Runtime settings (docs/ESSI-Service-doc/60_RUNTIME_SETTINGS_PLAN.md)
+    # Settings → Integrations adds allow-lists, certificates, service addresses and feature pauses ON TOP of this
+    # file, with no restart. false = that page is read-only for everyone (production: open it only for a change).
+    RUNTIME_SETTINGS_EDIT: bool = True
+    RUNTIME_ALLOW_LOOPBACK: bool = False  # tests only: allow 127.x / localhost entries from the UI
+
     @property
     def ens_download_origins(self) -> list[str]:
         return [o.strip() for o in self.ENS_DOWNLOAD_ORIGINS.split(",") if o.strip()]

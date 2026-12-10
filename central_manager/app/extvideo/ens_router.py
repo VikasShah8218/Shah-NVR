@@ -21,7 +21,7 @@ from app.extvideo import ens_auth
 from app.extvideo.models import ExtVideoCollection, ExtVideoItem
 from app.extvideo.policy import PolicyError, check_download_url
 from app.extvideo.services import ENS, ens_meeting_view, ens_recording_view, save_handoff
-from settings.settings import settings
+from app.runtime import service as rt
 
 logger = logging.getLogger("central.extvideo.ens")
 
@@ -47,7 +47,7 @@ def _rate_ok(ip: str) -> bool:
 
 
 def _enabled() -> None:
-    if not settings.EXTVIDEO_ENABLED:
+    if not rt.on("EXTVIDEO_ENABLED"):
         raise HTTPException(404, "Not Found")
 
 
