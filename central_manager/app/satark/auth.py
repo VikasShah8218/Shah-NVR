@@ -162,8 +162,9 @@ async def require(request: Request) -> ApiClient:
     ip = request.client.host if request.client else None
     if settings.SATARK_AUTH_MODE == "lan":
         allowed = rt.satark_allowed()
-        if allowed and not keys.ip_allowed(ip, allowed):
-            raise HTTPException(403, "This address may not call the Satark API")
+        if not allowed or not keys.ip_allowed(ip, allowed):  # P5 / assessment M4: an empty list allows nobody
+            raise HTTPException(403, "This address may not call the Satark API" if allowed else
+                                "Satark LAN mode has no allowed IPs (SATARK_ALLOWED_IPS): every call is refused")
         client = await satark_client()
     else:
         token = _cookie_token(request)

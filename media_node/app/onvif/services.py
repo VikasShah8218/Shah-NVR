@@ -207,6 +207,8 @@ def _is_ip(v: str) -> bool:
 
 
 # ------------------------------------------------------------------ device
+SNAPSHOT_MAX_BYTES = 5 * 1024 * 1024
+
 class OnvifDevice:
     """`async with OnvifDevice(host, port, user, password) as dev: await dev.probe()`."""
 
@@ -334,22 +336,35 @@ class OnvifDevice:
         }
 
     async def snapshot(self, uri: str) -> tuple[bytes, str]:
-        """JPEG from a snapshot URI of this device (Digest or Basic auth as the camera asks)."""
-        if urlsplit(uri).hostname != self.host:
-            raise Fault("snapshot URI is not on this device")
+        """JPEG from a snapshot URI of this device (Digest or Basic auth as the camera asks).
+
+        SECURITY_HARDENING_PLAN P2 (assessment C4): only a URI the device itself advertises (GetSnapshotUri, re-hosted
+        to the device), never one the caller made up; its host / port pass the target check; the answer must be an
+        image of at most SNAPSHOT_MAX_BYTES, so the node cannot reflect other services' pages."""
+        from app.onvif.targets import BadTarget, check_url
+
+        advertised = {p["snapshot"] for p in await self.profiles() if p.get("snapshot")}
+        if uri not in advertised:
+            raise BadTarget("snapshot URI is not one this device advertises")
+        check_url(uri, self.host)
         try:
-            r = await self._http.get(uri)
+            r = await self._http.get(uri, follow_redirects=False)
             if r.status_code == 401 and self.soap.username:
                 scheme = r.headers.get("www-authenticate", "").lower()
                 auth = (httpx.DigestAuth if scheme.startswith("digest") else httpx.BasicAuth)(self.soap.username, self.soap.password)
-                r = await self._http.get(uri, auth=auth)
+                r = await self._http.get(uri, auth=auth, follow_redirects=False)
         except httpx.HTTPError as exc:
             raise Unreachable(f"snapshot: {type(exc).__name__}") from None
         if r.status_code == 401:
             raise NotAuthorized("snapshot: wrong username or password")
-        if r.status_code >= 400:
+        if r.status_code >= 300:
             raise Fault(f"snapshot: HTTP {r.status_code}")
-        return r.content, r.headers.get("content-type", "image/jpeg")
+        ctype = (r.headers.get("content-type") or "image/jpeg").split(";")[0].strip().lower()
+        if not ctype.startswith("image/"):
+            raise Fault("snapshot: the device did not answer with a picture")
+        if len(r.content) > SNAPSHOT_MAX_BYTES:
+            raise Fault("snapshot: picture too large")
+        return r.content, ctype
 
     # -------------------------------------------------------------- writes (explicit user actions only)
     async def set_time_from_node(self) -> dict:

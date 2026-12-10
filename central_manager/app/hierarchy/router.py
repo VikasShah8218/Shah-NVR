@@ -129,7 +129,8 @@ async def delete_node(node_id: int, subtree: bool = Query(default=False)):
 @router.post(f"{P}/placements/assign", response_model=LocationAssignOut,
              summary="Put cameras on a location (node_id null = take them off the tree)")
 async def assign(body: LocationAssignIn):
-    return LocationAssignOut(updated=await services.assign(body.camera_ids, body.node_id))
+    ids = await scope.visible_camera_ids(body.camera_ids)  # P4: never place cameras the caller cannot see
+    return LocationAssignOut(updated=await services.assign(ids, body.node_id))
 
 
 @router.get(f"{P}/placements/export", summary="Every camera with its location as CSV")

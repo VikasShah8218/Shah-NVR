@@ -78,6 +78,25 @@ logging.basicConfig(
 logger = logging.getLogger("central")
 
 
+def _security_warnings() -> None:
+    """Loud start-up lines for settings that weaken a secured site (docs/SECURITY_HARDENING_PLAN.md)."""
+    if not settings.AUTH_ENABLED:
+        return
+    if "*" in [o.strip() for o in settings.CORS_ORIGINS.split(",")]:
+        logger.error("SECURITY: CORS_ORIGINS=* is ignored while AUTH_ENABLED is on; list the web origins instead "
+                     "(e.g. http://<server>:5180) or add them on Settings -> Integrations")
+    if settings.AUTH_ADMIN_BY_ROLE_NAME:
+        logger.warning("SECURITY: AUTH_ADMIN_BY_ROLE_NAME=true: any role named 'Admin' is a Shah-NVR admin")
+    if settings.DOCS_ENABLED:
+        logger.warning("SECURITY: /docs and /openapi.json are open (DOCS_ENABLED=true); switch off in production")
+    try:
+        empty = settings.SATARK_AUTH_MODE == "lan" and not runtime_settings.satark_allowed()
+    except Exception:  # noqa: BLE001 - only a warning
+        empty = False
+    if empty:
+        logger.warning("Satark LAN mode has no allowed IPs (SATARK_ALLOWED_IPS): Satark calls are refused")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=settings.db_url.startswith("sqlite")):
@@ -99,6 +118,7 @@ async def lifespan(app: FastAPI):
         media_links.check_settings()
         node_auth.check_settings()
         logger.info("Node authentication: NODE_AUTH=%s", node_auth.mode())
+        _security_warnings()
         auth_provider = None
         if settings.AUTH_ENABLED:  # docs/AUTH_V2_PLAN.md: legacy (old server) or oidc (new server, auth_sdk)
             auth_provider = create_provider()
@@ -119,7 +139,8 @@ async def lifespan(app: FastAPI):
 
 
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
-app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, dependencies=[Depends(guard)])
+app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, dependencies=[Depends(guard)],
+              **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 app.add_middleware(AuditMiddleware)
 
 

@@ -173,7 +173,7 @@ def satark_allowed() -> list[str]:
 
 
 def cors_allows(origin: str) -> bool:
-    if "*" in env_list("CORS_ORIGINS"):
+    if "*" in env_list("CORS_ORIGINS") and not settings.AUTH_ENABLED:  # P7: "*" only on an open (dev) site
         return True
     return origin in effective_list("CORS_ORIGINS")
 
@@ -209,6 +209,20 @@ def _host_ok(host: str) -> None:
         raise SettingRejected("loopback addresses are not allowed")
     if ip.is_multicast:
         raise SettingRejected("multicast addresses are not allowed")
+
+
+def check_resolved(url: str) -> None:
+    """P9 / assessment L5: the saved host name must still not resolve to loopback / link-local / metadata (DNS
+    rebinding) at the moment of the call. Raises SettingRejected."""
+    import socket
+
+    host = urlsplit(str(url)).hostname or ""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return  # not resolvable: the call itself reports "not reachable"
+    for info in infos:
+        _host_ok(info[4][0].split("%")[0])
 
 
 def check_origin(raw: str) -> str:
@@ -376,7 +390,7 @@ def editable(spec: Spec) -> tuple[bool, str | None]:
         return False, "Set in .env"
     if spec.kind == "switch" and not getattr(settings, spec.key):
         return False, "Switched off in .env"
-    if spec.key == "CORS_ORIGINS" and "*" in env_list("CORS_ORIGINS"):
+    if spec.key == "CORS_ORIGINS" and "*" in env_list("CORS_ORIGINS") and not settings.AUTH_ENABLED:
         return False, "Any origin is allowed in .env (CORS_ORIGINS=*)"
     return True, None
 

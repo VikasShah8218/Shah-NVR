@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     #   legacy: the old Authentication-Server (AUTH_SERVER, AUTH_KEY HS256, login proxied by central)
     #   oidc:   the new Auth Server through auth_sdk (ES256 + JWKS, events; clients sign in on its login page)
     AUTH_PROVIDER: str = "legacy"
+    # SECURITY_HARDENING_PLAN P6 (assessment M1): admin comes only from SNVR's "*" permission. True = the old rule
+    # (a role named "Admin" is admin too); only as a short bridge while the Auth Server roles are fixed.
+    AUTH_ADMIN_BY_ROLE_NAME: bool = False
+    # P7: Swagger /docs, /redoc and /openapi.json (switch off in production, assessment L1)
+    DOCS_ENABLED: bool = True
     AUTH_ISSUER: str = "http://localhost:5181"  # exactly the new Auth Server's ISSUER
     AUTH_API_URL: str = ""  # where central reaches it when that differs from the issuer (empty = issuer)
     AUTH_OIDC_CLIENT_ID: str = "snvr-a"  # confidential server client: events.read permissions.read users.read
@@ -113,6 +118,9 @@ class Settings(BaseSettings):
     NODE_ENROLL_SECRET: str = ""  # the same in every node's .env; only used to register and receive the node key
     NODE_AUTH_SKEW_SECONDS: int = 300  # allowed clock difference for a signed call
     NODE_ENROLL_APPROVAL: bool = False  # a brand-new node name waits (OFFLINE) until an admin activates it
+    # SECURITY_HARDENING_PLAN P1: with AUTH_ENABLED, NODE_AUTH=log is honoured only until this date (YYYY-MM-DD, at
+    # most 7 days ahead); otherwise (and for NODE_AUTH=off) node calls are checked as if NODE_AUTH=enforce.
+    NODE_AUTH_LOG_UNTIL: str = ""
     NODE_TOKEN_TTL_SECONDS: int = 600  # node-page token for web / desktop (status, logs, segments)
     EXT_LINK_TTL_DEFAULT: int = 7200
     EXT_VOD_TTL_MAX: int = 43200  # recorded links: range length + 1 h, capped here

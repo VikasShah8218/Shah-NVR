@@ -5,6 +5,8 @@
 * Incoming (central -> node): control routes (ONVIF, PTZ, event push, field sync) need central's "c2n" signature.
 * Node pages (status, logs, segments, ...): central's signature or a node token (web / desktop), or a local caller.
 * NODE_AUTH: off = nothing checked; log = checked and logged, let through; enforce = refused (401).
+* Fail closed (docs/SECURITY_HARDENING_PLAN.md P1): with MEDIA_AUTH on, the effective mode is enforce, except
+  NODE_AUTH=log inside its NODE_AUTH_LOG_UNTIL window (max 7 days).
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import ipaddress
 import logging
 import secrets
 import time
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 from fastapi import HTTPException, Request
@@ -47,9 +50,26 @@ class _State:
 state = _State()
 
 
-def mode() -> str:
+def configured_mode() -> str:
     m = (settings.NODE_AUTH or "off").strip().lower()
     return m if m in MODES else "enforce"
+
+
+def log_window_ok(today: date | None = None) -> bool:
+    today = today or datetime.now(timezone.utc).date()
+    try:
+        until = date.fromisoformat((settings.NODE_AUTH_LOG_UNTIL or "").strip())
+    except ValueError:
+        return False
+    return today <= until <= today + timedelta(days=7)
+
+
+def mode() -> str:
+    """Effective mode: never weaker than enforce on a secured site (MEDIA_AUTH on)."""
+    m = configured_mode()
+    if settings.MEDIA_AUTH and m != "enforce" and not (m == "log" and log_window_ok()):
+        return "enforce"
+    return m
 
 
 def active() -> bool:
@@ -60,6 +80,12 @@ def check_settings() -> None:
     raw = (settings.NODE_AUTH or "off").strip().lower()
     if raw not in MODES:
         raise RuntimeError(f"NODE_AUTH must be one of {', '.join(MODES)} (got {settings.NODE_AUTH!r})")
+    if mode() != raw:
+        logger.error("SECURITY: NODE_AUTH=%s with MEDIA_AUTH on: central's calls are checked as NODE_AUTH=enforce%s",
+                     raw, "" if len(settings.NODE_ENROLL_SECRET) >= 32 else
+                     " but NODE_ENROLL_SECRET is missing, so this node cannot get its key and refuses central's "
+                     "control calls (py tools/node_secrets.py)")
+        return
     if raw != "off" and len(settings.NODE_ENROLL_SECRET) < 32:
         raise RuntimeError("NODE_AUTH=log/enforce needs NODE_ENROLL_SECRET (at least 32 characters, the same as "
                            "central's). Make it with: py tools/node_secrets.py")
@@ -67,7 +93,7 @@ def check_settings() -> None:
 
 def report() -> dict:
     """For the heartbeat / status page."""
-    return {"mode": mode(), "has_key": bool(state.key), "key_version": state.key_version,
+    return {"mode": mode(), "configured": configured_mode(), "has_key": bool(state.key), "key_version": state.key_version,
             "refused": state.refused, "last_error": state.last_error, "central_error": state.central_error}
 
 
@@ -122,6 +148,9 @@ def sign_request(request: httpx.Request, node_id: int | None) -> None:
     if path.split("?", 1)[0].endswith(REGISTER_PATH):
         if settings.NODE_ENROLL_SECRET:
             request.headers.update({H_TS: str(ts), H_NONCE: nonce, H_ENROLL: enroll_sig(ts, body, nonce)})
+        if state.key and node_id is not None:  # P3: proves we are that node, so central accepts a new address
+            request.headers.update({H_ID: str(node_id), H_SIG: sign(state.key, "n2c", ts, request.method, path, body,
+                                                                     nonce)})
         return
     if state.key and node_id is not None:
         request.headers.update({H_ID: str(node_id), H_TS: str(ts), H_NONCE: nonce,
