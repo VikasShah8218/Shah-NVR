@@ -20,7 +20,8 @@ from app.mediamtx.services import reconcile_tick, supervisor
 from app.mediamtx.utils import mtx
 from app.mediaauth.router import router as mediaauth_router
 from app.mediaauth.service import prune as _media_prune
-from app.node.router import router as node_router
+from app.node.router import ping_router, router as node_router
+from app.nodeauth import service as nodeauth
 from app.node.services import check_public_host, heartbeat_tick, load_local_state, register, stream_status_tick
 from app.node.utils import central
 from app.onvif.event_watch import events_supervisor_tick, stop_all as stop_camera_events
@@ -68,6 +69,8 @@ async def lifespan(app: FastAPI):
         if settings.MEDIA_AUTH and len(settings.MEDIA_TOKEN_SECRET) < 32:
             raise RuntimeError("MEDIA_AUTH=true needs MEDIA_TOKEN_SECRET (at least 32 characters, the same as central's)")
         logger.info("Signed media links: %s", "REQUIRED (MEDIA_AUTH on)" if settings.MEDIA_AUTH else "not checked")
+        nodeauth.check_settings()
+        logger.info("Node authentication: NODE_AUTH=%s", nodeauth.mode())
         await load_local_state()
         await storage.load()
         await storage.refresh()  # pick the recording target before MediaMTX gets its first paths
@@ -112,7 +115,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip().rstrip("/") for o in settings.CORS_ORIGINS.split(",") if o.strip()],
+                   allow_methods=["GET"], allow_headers=["*"])
+app.include_router(ping_router)
 app.include_router(node_router)
 app.include_router(mediaauth_router)
 app.include_router(recordings_router)

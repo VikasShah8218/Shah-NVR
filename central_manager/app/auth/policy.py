@@ -147,6 +147,8 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/nodes/{node_id}/drain"): any_of(P.NODES_MANAGE),
     ("POST", "/api/v1/nodes/{node_id}/cordon"): any_of(P.NODES_MANAGE),
     ("POST", "/api/v1/nodes/{node_id}/activate"): any_of(P.NODES_MANAGE),
+    ("POST", "/api/v1/nodes/{node_id}/rotate-key"): any_of(P.NODES_MANAGE, audit_changes=False),
+    ("POST", "/api/v1/nodes/{node_id}/revoke-key"): any_of(P.NODES_MANAGE, audit_changes=False),
     # ---------------------------------------------------------------- assignments / cluster
     ("GET", "/api/v1/assignments"): any_of(P.ASSIGNMENTS),
     ("PUT", "/api/v1/assignments/{camera_id}"): any_of(P.ASSIGNMENTS),

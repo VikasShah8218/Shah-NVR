@@ -8300,6 +8300,90 @@
         }
       }
     },
+    "/api/v1/nodes/{node_id}/rotate-key": {
+      "post": {
+        "tags": [
+          "Media Nodes"
+        ],
+        "summary": "New key for this node (the old one stops at once; the node fetches the new one by itself)",
+        "operationId": "rotate_key_api_v1_nodes__node_id__rotate_key_post",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nodes/{node_id}/revoke-key": {
+      "post": {
+        "tags": [
+          "Media Nodes"
+        ],
+        "summary": "Shut this node out (its calls are refused, cameras fail over) until activated again",
+        "operationId": "revoke_key_api_v1_nodes__node_id__revoke_key_post",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assignments": {
       "get": {
         "tags": [
@@ -21836,6 +21920,29 @@
               }
             ],
             "title": "Media Auth"
+          },
+          "auth": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth"
+          },
+          "node_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Token"
           }
         },
         "type": "object",
@@ -21945,6 +22052,28 @@
           "heartbeat_interval_seconds": {
             "type": "integer",
             "title": "Heartbeat Interval Seconds"
+          },
+          "node_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Key"
+          },
+          "key_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Version"
           }
         },
         "type": "object",

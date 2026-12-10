@@ -15,6 +15,17 @@ from app.core.api.models import LocalSegment, NodeStatus
 from settings.settings import settings
 
 _clients: dict[str, httpx.Client] = {}
+_tokens: dict[str, str] = {}  # node base URL -> node token from central (docs/NODE_AUTH_PLAN.md)
+
+
+def set_token(node: dict) -> None:
+    """Remember the node token of a node detail from central (both its LAN and public address)."""
+    for url in (node.get("api_url"), node.get("public_api_url")):
+        if url:
+            if node.get("node_token"):
+                _tokens[url.rstrip("/")] = node["node_token"]
+            else:
+                _tokens.pop(url.rstrip("/"), None)
 
 
 def _client(api_url: str) -> httpx.Client:
@@ -26,7 +37,8 @@ def _client(api_url: str) -> httpx.Client:
 
 def _get(api_url: str, path: str, **params):
     try:
-        response = _client(api_url).get(path, params=params or None)
+        token = _tokens.get(api_url.rstrip("/"))
+        response = _client(api_url).get(path, params=params or None, headers={"X-Node-Token": token} if token else None)
     except httpx.HTTPError as exc:
         raise ApiError(0, f"Node unreachable at {api_url}") from exc
     raise_for_response(response)

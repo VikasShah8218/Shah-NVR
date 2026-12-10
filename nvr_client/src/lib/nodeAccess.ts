@@ -18,11 +18,13 @@ export function useNodeAccessMap(nodes: MediaNode[]) {
       const entries = await Promise.all(nodes.map(async (node): Promise<[number, NodeAccess]> => {
         if (!hasPublicMapping(node)) return [node.id, "lan"]
         try {
-          const response = await fetch(`${node.api_url.replace(/\/+$/, "")}/api/v1/status`, {
+          // Open probe (docs/NODE_AUTH_PLAN.md): /status needs a node token now, and a 401 must not mean "not on the
+          // LAN". Any HTTP answer proves the LAN address is reachable (an older node without /ping answers 404).
+          const response = await fetch(`${node.api_url.replace(/\/+$/, "")}/api/v1/ping`, {
             signal: AbortSignal.timeout(1500),
             cache: "no-store",
           })
-          return [node.id, response.ok ? "lan" : "public"]
+          return [node.id, response.status < 500 ? "lan" : "public"]
         } catch {
           return [node.id, "public"]
         }

@@ -105,6 +105,15 @@ class Settings(BaseSettings):
     MEDIA_TOKEN_SECRET: str = ""
     MEDIA_TOKEN_SECRET_OLD: str = ""  # accepted while the secret is being changed
     MEDIA_TOKEN_TTL_SECONDS: int = 7200  # our own users' links
+
+    # ---------------- Node authentication (docs/NODE_AUTH_PLAN.md): signed central <-> node calls
+    # off = as before (no checks); log = check and count unsigned / bad calls but let them through; enforce = refuse.
+    NODE_AUTH: str = "off"
+    NODE_AUTH_SECRET: str = ""  # central only; every node key is derived from it (>= 32 chars, never commit it)
+    NODE_ENROLL_SECRET: str = ""  # the same in every node's .env; only used to register and receive the node key
+    NODE_AUTH_SKEW_SECONDS: int = 300  # allowed clock difference for a signed call
+    NODE_ENROLL_APPROVAL: bool = False  # a brand-new node name waits (OFFLINE) until an admin activates it
+    NODE_TOKEN_TTL_SECONDS: int = 600  # node-page token for web / desktop (status, logs, segments)
     EXT_LINK_TTL_DEFAULT: int = 7200
     EXT_VOD_TTL_MAX: int = 43200  # recorded links: range length + 1 h, capped here
     EXT_RATE_PER_SEC: float = 20.0

@@ -37,6 +37,7 @@ from app.auth.router import router as auth_router
 from app.groups.router import router as groups_router
 from app.hierarchy.router import router as hierarchy_router
 from app.extapi import media as media_links
+from app.nodeauth import service as node_auth
 from app.extapi.admin_router import media_router as media_token_router
 from app.extapi.admin_router import names_router as camera_names_router
 from app.extapi.admin_router import router as api_clients_router
@@ -96,6 +97,8 @@ async def lifespan(app: FastAPI):
         await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
         check_provider_setting()
         media_links.check_settings()
+        node_auth.check_settings()
+        logger.info("Node authentication: NODE_AUTH=%s", node_auth.mode())
         auth_provider = None
         if settings.AUTH_ENABLED:  # docs/AUTH_V2_PLAN.md: legacy (old server) or oidc (new server, auth_sdk)
             auth_provider = create_provider()

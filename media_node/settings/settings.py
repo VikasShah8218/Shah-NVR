@@ -117,6 +117,15 @@ class Settings(BaseSettings):
     MEDIA_AUTH: bool = False
     MEDIA_TOKEN_SECRET: str = ""  # the same as central's (never commit it)
     MEDIA_TOKEN_SECRET_OLD: str = ""
+
+    # Node authentication (docs/NODE_AUTH_PLAN.md): calls to / from central are signed with this node's own key,
+    # which central gives once at registration (signed with NODE_ENROLL_SECRET, the same value as central's).
+    # off = as before; log = checked and logged, let through; enforce = unsigned / bad calls refused (401).
+    NODE_AUTH: str = "off"
+    NODE_ENROLL_SECRET: str = ""
+    NODE_AUTH_SKEW_SECONDS: int = 300
+    # Browser origins allowed to read this node's API (web client). Comma list; "*" = any (the old behaviour).
+    CORS_ORIGINS: str = "*"
     # Recorded HLS keeps playing past the link's expiry while the player keeps fetching (D-E9, §6.5)
     HLS_STICKY_IDLE_SECONDS: int = 30
     HLS_STICKY_MAX_HOURS: float = 0  # 0 = no limit

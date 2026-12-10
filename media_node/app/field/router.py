@@ -18,11 +18,12 @@ import re
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.extvideo import service as store
 from app.mediaauth import service as mediaauth
 from app.mediaauth import tokens
+from app.nodeauth import service as nodeauth
 from app.node.utils import CentralError, central, runtime
 from settings.settings import settings
 
@@ -187,7 +188,7 @@ async def _fail(upload_id: str, node_id: int, message: str) -> None:
         pass
 
 
-@router.post("/sync", summary="Fetch assignments and apply MediaMTX paths now (a new broadcast)")
+@router.post("/sync", dependencies=[Depends(nodeauth.require_central)], summary="Fetch assignments and apply MediaMTX paths now (a new broadcast)")
 async def sync():
     from app.mediamtx.services import reconcile_tick
 

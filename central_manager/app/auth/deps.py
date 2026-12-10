@@ -71,7 +71,10 @@ async def guard(request: Request) -> None:
     if rule is None:
         logger.error("No access rule for %s %s: refused", method, path)
         raise HTTPException(403, "No access rule for this endpoint")
-    if rule.internal:  # node -> central (its own key: plan §7.6)
+    if rule.internal:  # node -> central: signed with the node's own key (docs/NODE_AUTH_PLAN.md)
+        from app.nodeauth.service import check_internal
+
+        request.state.node_id = await check_internal(request)
         set_current(local_admin())
         return
     if rule.external:  # outside application (40_EXTERNAL_STREAM_API_PLAN.md): its API key, whatever AUTH_ENABLED says

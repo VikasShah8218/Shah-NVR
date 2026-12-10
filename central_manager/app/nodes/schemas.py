@@ -26,6 +26,9 @@ class NodeRegisterOut(BaseModel):
     node_id: int
     state: NodeState
     heartbeat_interval_seconds: int
+    # docs/NODE_AUTH_PLAN.md: only after a good enroll signature (NODE_AUTH log / enforce)
+    node_key: str | None = None
+    key_version: int | None = None
 
 
 class DiskInfo(BaseModel):
@@ -262,6 +265,10 @@ class NodeOut(BaseModel):
     assigned_cameras: int = 0
     # signed media links as the node reports them: {"enabled", "secret_ok"}; None = node too old to say
     media_auth: dict[str, Any] | None = None
+    # node authentication (docs/NODE_AUTH_PLAN.md): mode, key version, revoked / approved, signed / refused call counts
+    auth: dict[str, Any] | None = None
+    # short-lived token for this node's own pages (status, logs, segments); None while NODE_AUTH is off
+    node_token: str | None = None
 
 
 class NodeUpdate(BaseModel):

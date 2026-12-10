@@ -130,6 +130,7 @@ class NodeDetailStore(BaseStore):
         if nid != self._node_id:
             return
         node["res"] = node_resources(node)
+        node_api.set_token(node)  # node-page reads carry central's node token (refreshed with every poll)
         self._node = node
         points = _history.setdefault(nid, [])
         stamp = node.get("last_heartbeat_at")

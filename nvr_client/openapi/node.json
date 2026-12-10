@@ -5,6 +5,25 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/ping": {
+      "get": {
+        "tags": [
+          "Node"
+        ],
+        "summary": "Liveness for health checks (no data, no login)",
+        "operationId": "ping_api_v1_ping_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/status": {
       "get": {
         "tags": [

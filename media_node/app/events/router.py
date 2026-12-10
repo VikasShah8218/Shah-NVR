@@ -2,13 +2,15 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+
+from app.nodeauth import service as nodeauth
 from pydantic import BaseModel
 
 from app.events.models import EventWindow
 from app.events.services import apply_window
 
-router = APIRouter(prefix="/api/v1/events", tags=["Events"])
+router = APIRouter(prefix="/api/v1/events", tags=["Events"])  # push: central signed; list: node page
 
 
 class EventWindowIn(BaseModel):
@@ -31,13 +33,13 @@ class EventWindowOut(BaseModel):
     uploaded: bool
 
 
-@router.post("", summary="An event of one of this node's cameras (central pushes each change)")
+@router.post("", dependencies=[Depends(nodeauth.require_central)], summary="An event of one of this node's cameras (central pushes each change)")
 async def push_event(body: EventWindowIn):
     await apply_window(body.model_dump())
     return {"ok": True}
 
 
-@router.get("", response_model=list[EventWindowOut], summary="Recent event windows on this node (debug)")
+@router.get("", dependencies=[Depends(nodeauth.require_reader)], response_model=list[EventWindowOut], summary="Recent event windows on this node (debug)")
 async def list_windows(camera_id: int | None = None, limit: int = Query(100, ge=1, le=1000)):
     qs = EventWindow.all()
     if camera_id is not None:
