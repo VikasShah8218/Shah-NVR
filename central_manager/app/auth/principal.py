@@ -51,3 +51,10 @@ def set_current(principal: Principal) -> None:
 def current() -> Principal:
     """The caller of the running request. Outside a request (background loops, tests) = local admin."""
     return _current.get() or local_admin()
+
+
+def admin_from(is_all: bool, roles) -> bool:
+    """SNVR admin = the "*" permission of app SNVR; the role *name* counts only with AUTH_ADMIN_BY_ROLE_NAME (P6)."""
+    from settings.settings import settings
+
+    return bool(is_all) or (settings.AUTH_ADMIN_BY_ROLE_NAME and ADMIN_ROLE in roles)

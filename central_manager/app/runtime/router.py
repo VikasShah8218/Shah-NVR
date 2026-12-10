@@ -141,6 +141,10 @@ async def test_service(service: str):
         if not base:
             return TestOut(ok=False, message="No GIS address set")
         try:
+            rt.check_resolved(str(base))
+        except rt.SettingRejected as exc:
+            return TestOut(ok=False, message=f"Address refused: {exc}")
+        try:
             async with httpx.AsyncClient(timeout=float(rt.value("GIS_TIMEOUT_SECONDS")), follow_redirects=False) as h:
                 r = await h.get(f"{str(base).rstrip('/')}/api/v1/cameras",
                                 headers={"X-API-Key": settings.GIS_API_KEY} if settings.GIS_API_KEY else {})
@@ -153,6 +157,10 @@ async def test_service(service: str):
         base = rt.value("VA_BASE_URL")
         if not base:
             return TestOut(ok=False, message="No Video Analytics address set")
+        try:
+            rt.check_resolved(str(base))
+        except rt.SettingRejected as exc:
+            return TestOut(ok=False, message=f"Address refused: {exc}")
         try:
             async with httpx.AsyncClient(timeout=settings.VA_TIMEOUT_SECONDS, follow_redirects=False) as h:
                 if rt.value("VA_AUTH_URL") and settings.VA_USERNAME:

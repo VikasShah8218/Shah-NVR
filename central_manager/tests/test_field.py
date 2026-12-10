@@ -434,9 +434,8 @@ def test_satark_lan_mode_allow_list(c, monkeypatch):
     monkeypatch.setattr(settings, "SATARK_AUTH_MODE", "lan")
     monkeypatch.setattr(settings, "SATARK_ALLOWED_IPS", "10.9.9.9")
     assert c.get("/api/mobile_streams/sessions").status_code == 403  # testclient is not 10.9.9.9
-    monkeypatch.setattr(settings, "SATARK_ALLOWED_IPS", "testclient,127.0.0.1")
-    monkeypatch.setattr(settings, "SATARK_ALLOWED_IPS", "")
-    assert c.get("/api/mobile_streams/sessions").status_code == 200
+    monkeypatch.setattr(settings, "SATARK_ALLOWED_IPS", "")  # SECURITY_HARDENING_PLAN P5: empty list = nobody
+    assert c.get("/api/mobile_streams/sessions").status_code == 403
 
 
 def test_satark_create_echoes_exactly_and_whip_url_is_null(c):

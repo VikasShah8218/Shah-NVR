@@ -35,8 +35,8 @@ async def _get(bookmark_id: int) -> Bookmark:
 
 @router.post("", response_model=BookmarkOut, status_code=status.HTTP_201_CREATED)
 async def create_bookmark(body: BookmarkCreate):
-    if not await Camera.exists(id=body.camera_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
+    if not await Camera.exists(id=body.camera_id) or not await scope.camera_visible(body.camera_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")  # before the write (assessment L2)
     b = await Bookmark.create(**body.model_dump())
     return _out(await _get(b.id))
 

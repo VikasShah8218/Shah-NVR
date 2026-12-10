@@ -45,3 +45,42 @@ def total_quota(quotas: list[int | None]) -> int | None:
     if not quotas or any(q is None for q in quotas):
         return None
     return sum(quotas)
+
+
+# ---------------------------------------------------------------- node addresses (SECURITY_HARDENING_PLAN P3)
+
+
+def _bad_ip(host: str, loopback_ok: bool) -> str | None:
+    import ipaddress
+
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        if host.lower() == "localhost":
+            return None if loopback_ok else "localhost is only allowed for a node on central's own PC"
+        import re
+
+        return None if re.fullmatch(r"[A-Za-z0-9.-]{1,253}", host) else "host name has characters that are not allowed"
+    if ip.is_unspecified or ip.is_multicast or ip.is_link_local:
+        return f"{host} is not a usable node address (0.0.0.0, multicast, link-local / cloud metadata)"
+    if ip.is_loopback and not loopback_ok:
+        return "loopback addresses are only allowed for a node on central's own PC"
+    return None
+
+
+def check_node_address(api_url: str, media_host: str, loopback_ok: bool) -> str | None:
+    """Why a registering node's address is refused (None = fine). Assessment H1: central calls api_url and reflects
+    the answers, so it must be a plain http(s) base URL of a real host."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(api_url.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return "api_url must be http(s)://host:port"
+    if parts.username or parts.password or parts.query or parts.fragment or any(c.isspace() for c in api_url):
+        return "api_url must not carry user:password, a query, a fragment or spaces"
+    try:
+        parts.port
+    except ValueError:
+        return "api_url has a bad port"
+    return _bad_ip(parts.hostname, loopback_ok) or (_bad_ip(media_host.strip(), loopback_ok) if media_host.strip()
+                                                    else "media_host is missing")
