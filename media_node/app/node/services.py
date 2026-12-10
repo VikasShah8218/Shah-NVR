@@ -189,6 +189,10 @@ async def refresh_assignments() -> None:
         added = new.keys() - runtime.assignments.keys()
         removed = runtime.assignments.keys() - new.keys()
         logger.info("Assignments changed: +%s -%s (total %s)", sorted(added), sorted(removed), len(new))
+        if removed:
+            from app.events.services import close_losses
+
+            await close_losses(removed, utcnow())
         runtime.assignments = new
         await KeyValue.set_value(KV_ASSIGNMENTS, {str(k): v for k, v in new.items()})
 
@@ -215,7 +219,9 @@ async def stream_status_tick() -> None:
                 if any(mode_now(c, now) == "event" for c in runtime.assignments.values()) else set())
     for cam in runtime.assignments.values():
         recorded = [s for s in cam["streams"] if s["record"]]
-        if recorded and runtime.mediamtx_running:
+        # field (phone) cameras: a drop is normal and the live state tells it; no video loss (plan 56 §3)
+        pushed = all(s.get("source_url") == "publisher" for s in recorded)
+        if recorded and runtime.mediamtx_running and not pushed:
             up = any((live.get(s["path_name"]) or {}).get("ready") for s in recorded)
             await watch_video_loss(cam["camera_id"], up, now)
         for s in cam["streams"]:

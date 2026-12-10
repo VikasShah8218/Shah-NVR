@@ -278,7 +278,7 @@ function BroadcastSheet({ id, onClose }: { id: string | null; onClose: () => voi
                 <Button asChild size="sm" variant="outline"><Link to={`/cameras/${b.camera_id}`}><MonitorPlay className="size-4" /> Watch live</Link></Button>
               )}
               {b.camera_id != null && (
-                <Button asChild size="sm" variant="outline"><Link to={`/playback?camera=${b.camera_id}`}><Play className="size-4" /> Recording</Link></Button>
+                <Button asChild size="sm" variant="outline"><Link to={`/playback?camera=${b.camera_id}&t=${new Date(b.first_live_at ?? b.started_at).toISOString()}`}><Play className="size-4" /> Recording</Link></Button>
               )}
             </div>
 

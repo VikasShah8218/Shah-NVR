@@ -263,7 +263,8 @@ def test_report_stops_the_live_at_once_and_disables_the_camera(c):
         **h(key), "Content-Type": "application/sdp"})
     assert r.status_code == 409  # an ended live takes no video
     again = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
-    assert again["broadcast_id"] != s["broadcast_id"]  # the next live is a new broadcast
+    assert again["broadcast_id"] != s["broadcast_id"]  # the next live is a new broadcast (same camera: plan 56)
+    assert again["camera_id"] == s["camera_id"]
 
 
 def test_report_does_not_stop_when_switched_off(c, monkeypatch):
@@ -283,7 +284,7 @@ def test_phone_silent_ends_but_heartbeats_keep_a_reconnect(c):
     status_report(c, node_id, s["camera_id"], "CONNECTING")
     _sweep_after(c, s["broadcast_id"], 50, sessions_too=False)  # video gone 50 s, heartbeats still coming
     assert broadcast(c, s["broadcast_id"])["state"] == "reconnecting"
-    _sweep_after(c, s["broadcast_id"], 50)  # no heartbeat for 50 s either: Close without the form
+    _sweep_after(c, s["broadcast_id"], 190)  # no heartbeat for 190 s either: Close without the form
     b = broadcast(c, s["broadcast_id"])
     assert b["state"] == "ended" and b["end_reason"] == "heartbeat_lost"
     assert c.get(f"/api/v1/cameras/{s['camera_id']}").json()["enabled"] is False
@@ -309,6 +310,74 @@ def test_operator_end_disables_and_records_reason(c):
     b = broadcast(c, s["broadcast_id"])
     assert b["end_reason"] == "operator" and b["state"] in ("ended", "closed")
     assert c.get(f"/api/v1/cameras/{s['camera_id']}").json()["enabled"] is False
+
+
+# ---------------------------------------------------------------- camera reuse (plan 56)
+
+def test_next_live_of_a_phone_reuses_its_camera(c):
+    node_id, _, key = setup_world(c)
+    dev = {"label": "phone1", "deviceId": "B1", "deviceName": "Pixel"}
+    s = c.post("/api/field/v1/sessions", json=dev, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    c.post(f"/api/field/v1/sessions/{s['session_id']}/report", json=report_body(), headers=h(key))  # Stop + form
+    assert c.get(f"/api/v1/cameras/{s['camera_id']}").json()["enabled"] is False
+    s2 = c.post("/api/field/v1/sessions", json=dev, headers=h(key)).json()
+    assert s2["broadcast_id"] != s["broadcast_id"] and s2["camera_id"] == s["camera_id"]
+    cam = c.get(f"/api/v1/cameras/{s['camera_id']}").json()
+    assert cam["enabled"] is True and cam["field_state"] == "waiting" and cam["name"] == "Satark · phone1"
+    a = c.get("/internal/v1/nodes/%d/assignments" % node_id).json()
+    assert [x["camera_id"] for x in a["cameras"]] == [s["camera_id"]]
+    # the first live finishing later (upload done, DELETE) must not disable the camera of the new live
+    c.delete(f"/api/field/v1/sessions/{s['session_id']}", headers=h(key))
+    assert broadcast(c, s["broadcast_id"])["state"] == "closed"
+    cam = c.get(f"/api/v1/cameras/{s['camera_id']}").json()
+    assert cam["enabled"] is True and cam["field_state"] == "waiting"
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    assert broadcast(c, s2["broadcast_id"])["state"] == "live"
+    assert broadcast(c, s["broadcast_id"])["state"] == "closed"
+
+
+def test_a_live_camera_is_never_reused_and_switch_off_makes_new_ones(c, monkeypatch):
+    node_id, _, key = setup_world(c)
+    dev = {"label": "p", "deviceId": "SAME"}
+    s = c.post("/api/field/v1/sessions", json=dev, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    other = c.post("/api/field/v1/sessions", json=dev, headers=h(key)).json()  # another phone, same Build.ID
+    assert other["camera_id"] != s["camera_id"]
+    c.post(f"/api/field/v1/sessions/{s['session_id']}/report", json=report_body(), headers=h(key))
+    from settings.settings import settings
+    monkeypatch.setattr(settings, "FIELD_REUSE_CAMERAS", False)
+    again = c.post("/api/field/v1/sessions", json={"label": "p", "deviceId": "SAME", "deviceName": "x"},
+                   headers=h(key)).json()
+    assert again["camera_id"] not in (s["camera_id"], other["camera_id"])
+
+
+def test_retention_keeps_a_reused_camera_until_its_newest_live_is_old(c):
+    node_id, _, key = setup_world(c)
+    dev = {"deviceId": "R1"}
+    s = c.post("/api/field/v1/sessions", json=dev, headers=h(key)).json()
+    c.post(f"/api/field/v1/sessions/{s['session_id']}/report", json=report_body(), headers=h(key))
+    c.delete(f"/api/field/v1/sessions/{s['session_id']}", headers=h(key))
+    s2 = c.post("/api/field/v1/sessions", json=dev, headers=h(key)).json()
+    c.post(f"/api/field/v1/sessions/{s2['session_id']}/report", json=report_body(camera_name="user_42_2"),
+           headers=h(key))
+    c.delete(f"/api/field/v1/sessions/{s2['session_id']}", headers=h(key))
+    assert s2["camera_id"] == s["camera_id"]
+
+    async def age(first_days, second_days):
+        from app.field import services
+        from app.field.models import FieldBroadcast
+        from app.cameras.models import Camera
+        from utilities.common import utcnow
+        now = utcnow()
+        await FieldBroadcast.filter(public_id=s["broadcast_id"]).update(closed_at=now - timedelta(days=first_days))
+        await FieldBroadcast.filter(public_id=s2["broadcast_id"]).update(closed_at=now - timedelta(days=second_days))
+        services._retention_at = None
+        await services._retention(now)
+        return await Camera.exists(id=s["camera_id"])
+    assert run(c, age, 60, 2) is True  # the newest live is recent: keep
+    assert run(c, age, 60, 40) is False  # all older than 30 days + 1: gone
+    assert broadcast(c, s2["broadcast_id"])["camera_id"] is None
 
 
 # ---------------------------------------------------------------- Satark adapter: login + sessions

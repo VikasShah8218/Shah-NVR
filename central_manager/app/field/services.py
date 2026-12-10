@@ -82,7 +82,8 @@ async def _set_state(b: FieldBroadcast, state: BroadcastState, now: datetime | N
         b.closed_at = now
         b.ended_at = b.ended_at or now
     await b.save(update_fields=["state", "state_changed_at", "ended_at", "closed_at", "updated_at"])
-    if b.camera_id:
+    # plan 56: a reused camera belongs to the phone's newest live; an older broadcast closing later leaves it alone
+    if b.camera_id and not await FieldBroadcast.filter(camera_id=b.camera_id, id__gt=b.id).exists():
         fields = {"field_state": state.value}
         if state in (BroadcastState.ENDED, BroadcastState.CLOSED):
             # plan 55: ended = no more live, so no operations; the scheduler releases it, the node drops the path,
@@ -161,6 +162,17 @@ async def _new_broadcast(client: ApiClient, label, device_id, device_name) -> Fi
     node = await _pick()
     group_id = await _group_for(client)
     name = f"{label_of(client)} · {label or device_name or 'phone'}"[:128]
+    camera = await _phone_camera(client, label, device_id, device_name) if rt.on("FIELD_REUSE_CAMERAS") else None
+    if camera is not None:
+        await Camera.filter(id=camera.id).update(
+            name=name, enabled=True, field_state=BroadcastState.WAITING.value, group_id=group_id,
+            retention_days=retention_days(client))
+        broadcast = await FieldBroadcast.create(
+            public_id=new_id("fb"), client=client, label=label, device_id=device_id, device_name=device_name,
+            camera_id=camera.id, node=node, state_changed_at=utcnow())
+        await assign_camera(camera.id, node, "field_broadcast")
+        logger.info("Field broadcast %s: new, reusing camera %s on node %s", broadcast.public_id, camera.id, node.name)
+        return broadcast
     async with in_transaction():
         camera = await Camera.create(
             name=name, description="Field Streams broadcast", enabled=True, expose_via_onvif=False,
@@ -173,6 +185,24 @@ async def _new_broadcast(client: ApiClient, label, device_id, device_name) -> Fi
     await assign_camera(camera.id, node, "field_broadcast")
     logger.info("Field broadcast %s: new, camera %s on node %s", broadcast.public_id, camera.id, node.name)
     return broadcast
+
+
+async def _phone_camera(client: ApiClient, label, device_id, device_name) -> Camera | None:
+    """The camera of this phone's last live (plan 56 §4): same client and device fields, that live over. A camera
+    still live is never shared: two phones may report the same Android Build.ID."""
+    if not (device_id or label or device_name):
+        return None
+    last = await FieldBroadcast.filter(
+        client_id=client.id, label=label, device_id=device_id, device_name=device_name, camera_id__isnull=False,
+    ).order_by("-id").first()
+    if last is None or last.state in OPEN_STATES:
+        return None
+    if await FieldBroadcast.filter(camera_id=last.camera_id, state__in=OPEN_STATES).exists():
+        return None
+    camera = await Camera.get_or_none(id=last.camera_id, kind="mobile")
+    if camera is None or not await CameraStream.exists(camera_id=camera.id, profile=PROFILE, source_url=PUBLISHER):
+        return None
+    return camera
 
 
 async def _poke_node(node_id: int) -> None:
@@ -370,16 +400,25 @@ async def _stop_silent(now: datetime) -> None:
                 await stop_live(b, "heartbeat_lost", now)
 
 
+_retention_at: datetime | None = None
+
+
 async def _retention(now: datetime) -> None:
-    """Closed broadcasts past their retention: the mobile camera goes (its recordings were aged out already)."""
-    for b in await FieldBroadcast.filter(state=BroadcastState.CLOSED, camera_id__isnull=False).prefetch_related(
-            "client").limit(200):
-        days = retention_days(b.client)
-        if b.closed_at and b.closed_at < now - timedelta(days=days + 1):
-            camera_id = b.camera_id
-            await FieldBroadcast.filter(id=b.id).update(camera_id=None)
+    """A mobile camera goes when its newest broadcast closed more than its retention ago and none is open
+    (plan 56: one camera serves many lives of a phone). Its recordings were aged out already. Every 10 minutes."""
+    global _retention_at
+    if _retention_at is not None and now - _retention_at < timedelta(minutes=10):
+        return
+    _retention_at = now
+    for camera_id in await Camera.filter(kind="mobile").values_list("id", flat=True):
+        bs = await FieldBroadcast.filter(camera_id=camera_id).prefetch_related("client").order_by("-id")
+        if not bs or any(b.state != BroadcastState.CLOSED for b in bs):
+            continue
+        newest = max((b.closed_at for b in bs if b.closed_at), default=None)
+        if newest and newest < now - timedelta(days=retention_days(bs[0].client) + 1):
+            await FieldBroadcast.filter(camera_id=camera_id).update(camera_id=None)
             await Camera.filter(id=camera_id, kind="mobile").delete()
-            logger.info("Field broadcast %s: mobile camera %s removed after retention", b.public_id, camera_id)
+            logger.info("Field: mobile camera %s removed after retention (%s broadcasts)", camera_id, len(bs))
 
 
 # ---------------------------------------------------------------- report (§5)

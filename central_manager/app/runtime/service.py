@@ -76,6 +76,8 @@ SPECS: tuple[Spec, ...] = (
          help="Paused: new ENS handoffs get 503 and no downloads start; stored files still play."),
     Spec("FIELD_ENABLED", "switch", "field", "Field Streams",
          help="Paused: no new broadcasts or uploads; running timers stop; stored clips still play."),
+    Spec("FIELD_REUSE_CAMERAS", "switch", "field", "One camera per phone",
+         help="On: a phone's next live reuses its camera (one Playback timeline). Paused: a new camera per live."),
     Spec("FIELD_STOP_ON_REPORT", "switch", "field", "Report ends the live",
          help="On: the report (sent when the officer presses Stop) ends the live at once and disables the camera. "
               "Paused: the live ends only by the timers."),
