@@ -230,6 +230,87 @@ def test_delete_before_report_is_a_reconnect_after_report_ends(c):
     assert c.get(f"/api/v1/cameras/{s['camera_id']}").json()["enabled"] is False
 
 
+# ---------------------------------------------------------------- live stop (plan 55)
+
+def _sweep_after(c, public_id, seconds, sessions_too=True):
+    async def go():
+        from app.field.models import FieldBroadcast, FieldSession
+        from app.field.services import sweep_tick
+        from utilities.common import utcnow
+        old = utcnow() - timedelta(seconds=seconds)
+        b = await FieldBroadcast.get(public_id=public_id)
+        await FieldBroadcast.filter(id=b.id).update(state_changed_at=old)
+        if sessions_too:
+            await FieldSession.filter(broadcast_id=b.id).update(last_heartbeat_at=old, created_at=old)
+            await FieldSession.filter(broadcast_id=b.id, released_at__isnull=False).update(released_at=old)
+        await sweep_tick()
+    run(c, go)
+
+
+def test_report_stops_the_live_at_once_and_disables_the_camera(c):
+    node_id, _, key = setup_world(c)
+    s = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    assert broadcast(c, s["broadcast_id"])["state"] == "live"
+    c.post(f"/api/field/v1/sessions/{s['session_id']}/report", json=report_body(), headers=h(key))
+    b = broadcast(c, s["broadcast_id"])
+    assert b["state"] == "ended" and b["end_reason"] == "report"
+    cam = c.get(f"/api/v1/cameras/{s['camera_id']}").json()
+    assert cam["enabled"] is False and cam["field_state"] == "ended"
+    status_report(c, node_id, s["camera_id"], "RECORDING")  # a late node report never reopens it
+    assert broadcast(c, s["broadcast_id"])["state"] == "ended"
+    r = c.post(f"/api/field/v1/sessions/{s['session_id']}/whip", content=b"v=0", headers={
+        **h(key), "Content-Type": "application/sdp"})
+    assert r.status_code == 409  # an ended live takes no video
+    again = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
+    assert again["broadcast_id"] != s["broadcast_id"]  # the next live is a new broadcast
+
+
+def test_report_does_not_stop_when_switched_off(c, monkeypatch):
+    node_id, _, key = setup_world(c)
+    from settings.settings import settings
+    monkeypatch.setattr(settings, "FIELD_STOP_ON_REPORT", False)
+    s = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    c.post(f"/api/field/v1/sessions/{s['session_id']}/report", json=report_body(), headers=h(key))
+    assert broadcast(c, s["broadcast_id"])["state"] == "live"
+
+
+def test_phone_silent_ends_but_heartbeats_keep_a_reconnect(c):
+    node_id, _, key = setup_world(c)
+    s = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    status_report(c, node_id, s["camera_id"], "CONNECTING")
+    _sweep_after(c, s["broadcast_id"], 50, sessions_too=False)  # video gone 50 s, heartbeats still coming
+    assert broadcast(c, s["broadcast_id"])["state"] == "reconnecting"
+    _sweep_after(c, s["broadcast_id"], 50)  # no heartbeat for 50 s either: Close without the form
+    b = broadcast(c, s["broadcast_id"])
+    assert b["state"] == "ended" and b["end_reason"] == "heartbeat_lost"
+    assert c.get(f"/api/v1/cameras/{s['camera_id']}").json()["enabled"] is False
+
+
+def test_session_deleted_without_rejoin_ends(c):
+    node_id, _, key = setup_world(c)
+    s = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    c.delete(f"/api/field/v1/sessions/{s['session_id']}", headers=h(key))
+    _sweep_after(c, s["broadcast_id"], 5)  # within the rejoin window: maybe a reconnect
+    assert broadcast(c, s["broadcast_id"])["state"] == "live"
+    _sweep_after(c, s["broadcast_id"], 40)
+    b = broadcast(c, s["broadcast_id"])
+    assert b["state"] == "ended" and b["end_reason"] == "released"
+
+
+def test_operator_end_disables_and_records_reason(c):
+    node_id, _, key = setup_world(c)
+    s = c.post("/api/field/v1/sessions", json={"deviceId": "d"}, headers=h(key)).json()
+    status_report(c, node_id, s["camera_id"], "RECORDING")
+    assert c.post(f"/api/v1/field/broadcasts/{s['broadcast_id']}/end").status_code == 200
+    b = broadcast(c, s["broadcast_id"])
+    assert b["end_reason"] == "operator" and b["state"] in ("ended", "closed")
+    assert c.get(f"/api/v1/cameras/{s['camera_id']}").json()["enabled"] is False
+
+
 # ---------------------------------------------------------------- Satark adapter: login + sessions
 
 def seal(key_b64: str, fields: dict) -> dict:

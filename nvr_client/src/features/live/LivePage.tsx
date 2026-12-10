@@ -556,6 +556,9 @@ function CameraOptionList({
   )
 }
 
+/** An ended field live stays this long on the grid with a notice, then the tile is cleared (plan 55). */
+const FIELD_ENDED_TILE_MS = 6000
+
 /** Field Streams (plan 51): a phone / drone feed shows whether it is live, waiting for the reconnect, or over. */
 const FIELD_BADGE: Record<string, { label: string; tone: string }> = {
   waiting: { label: "WAITING", tone: "bg-muted-foreground/70" },
@@ -595,7 +598,14 @@ function LiveTile({
   const navigate = useNavigate()
   const { can } = useAuth()
   const markEvent = useCreateEvent()
-  const live = useLive(camera.id)
+  // Field Streams (plan 55): an ended phone live is over: no player, no reconnects; the tile leaves the grid soon
+  const fieldEnded = camera.kind === "mobile" && (camera.field_state === "ended" || camera.field_state === "closed")
+  const live = useLive(fieldEnded ? null : camera.id)
+  useEffect(() => {
+    if (!fieldEnded) return
+    const t = window.setTimeout(onRemove, FIELD_ENDED_TILE_MS)
+    return () => window.clearTimeout(t)
+  }, [fieldEnded]) // eslint-disable-line react-hooks/exhaustive-deps -- onRemove is a new closure every render
   const [override, setOverride] = useState<LiveProtocol | null>(null)
   const videoEl = useRef<HTMLVideoElement | null>(null)
   const setVideo = useCallback((v: HTMLVideoElement | null) => {
@@ -614,8 +624,14 @@ function LiveTile({
 
   return (
     <div className="group relative size-full" onDoubleClick={onExpand}>
-      <LivePlayer cameraId={camera.id} profile={profile} protocol={protocol} suspended={suspended} className="size-full" onVideo={setVideo}
-        reconnectSignal={reconnects} />
+      {fieldEnded ? (
+        <div className="grid size-full place-items-center bg-video px-3 text-center text-sm text-white/80">
+          <span>Live ended by the field user<span className="mt-1 block text-xs text-white/50">Recording stays in Playback · removing this tile…</span></span>
+        </div>
+      ) : (
+        <LivePlayer cameraId={camera.id} profile={profile} protocol={protocol} suspended={suspended} className="size-full" onVideo={setVideo}
+          reconnectSignal={reconnects} />
+      )}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 overflow-hidden bg-gradient-to-b from-black/60 to-transparent px-2 py-1.5 text-xs text-white">
         <span className="min-w-0 flex-1 truncate font-medium">{camera.name}</span>
         <FieldBadge state={camera.kind === "mobile" ? camera.field_state : null} />

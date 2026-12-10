@@ -144,6 +144,8 @@ class FieldBroadcastRow(BaseModel):
     first_live_at: datetime | None
     ended_at: datetime | None
     closed_at: datetime | None
+    # why the live ended (plan 55): report | released | heartbeat_lost | operator | no_video | reconnect_timeout
+    end_reason: str | None = None
     has_report: bool
     clip_status: str | None  # none | receiving | completed | error
     gis_status: str | None

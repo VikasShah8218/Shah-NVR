@@ -84,8 +84,10 @@ async def _set_state(b: FieldBroadcast, state: BroadcastState, now: datetime | N
     await b.save(update_fields=["state", "state_changed_at", "ended_at", "closed_at", "updated_at"])
     if b.camera_id:
         fields = {"field_state": state.value}
-        if state == BroadcastState.CLOSED:
-            fields["enabled"] = False  # the scheduler releases it; its recordings stay until retention
+        if state in (BroadcastState.ENDED, BroadcastState.CLOSED):
+            # plan 55: ended = no more live, so no operations; the scheduler releases it, the node drops the path,
+            # its recordings stay until retention and a clip upload still attaches to the broadcast
+            fields["enabled"] = False
         await Camera.filter(id=b.camera_id).update(**fields)
     logger.info("Field broadcast %s: %s -> %s", b.public_id, old, state)
 
@@ -211,9 +213,24 @@ async def release_session(session: FieldSession) -> None:
         return
     b.released = True
     await b.save(update_fields=["released", "updated_at"])
-    if b.state in OPEN_STATES:
-        await _set_state(b, BroadcastState.ENDED, now)
+    await stop_live(b, "released", now)
     await maybe_close(b)
+
+
+async def stop_live(b: FieldBroadcast, reason: str, now: datetime | None = None) -> bool:
+    """End the live now (docs/ESSI-Service-doc/55_FIELD_LIVE_STOP_PLAN.md): report, phone silent, sessions deleted,
+    operator, or a timeout. The reason is kept in metadata["end_reason"]. False when it was not open."""
+    if b.state not in OPEN_STATES:
+        return False
+    now = now or utcnow()
+    if b.state == BroadcastState.LIVE and b.last_live_at:
+        b.live_seconds += max((now - b.last_live_at).total_seconds(), 0)
+        b.last_live_at = now
+    b.metadata = {**(b.metadata or {}), "end_reason": reason}
+    await b.save(update_fields=["metadata", "live_seconds", "last_live_at", "updated_at"])
+    await _set_state(b, BroadcastState.ENDED, now)
+    logger.info("Field broadcast %s: live stopped (%s)", b.public_id, reason)
+    return True
 
 
 async def maybe_close(b: FieldBroadcast) -> None:
@@ -227,8 +244,7 @@ async def maybe_close(b: FieldBroadcast) -> None:
 
 async def end_broadcast(b: FieldBroadcast) -> None:
     """Operator: stop treating it as live (a running publisher is dropped when the node removes the path)."""
-    if b.state in OPEN_STATES:
-        await _set_state(b, BroadcastState.ENDED)
+    await stop_live(b, "operator")
     b.released = True
     await b.save(update_fields=["released", "updated_at"])
     await maybe_close(b)
@@ -315,10 +331,11 @@ async def sweep_tick() -> None:
     first = now - timedelta(seconds=int(rt.value("FIELD_FIRST_MEDIA_SECONDS")))
     grace = now - timedelta(seconds=int(rt.value("FIELD_RECONNECT_GRACE_SECONDS")))
     for b in await FieldBroadcast.filter(state=BroadcastState.WAITING, state_changed_at__lt=first, updated_at__lt=first):
-        await _set_state(b, BroadcastState.ENDED, now)
+        await stop_live(b, "no_video", now)
     for b in await FieldBroadcast.filter(state=BroadcastState.RECONNECTING, state_changed_at__lt=grace,
                                          updated_at__lt=grace):
-        await _set_state(b, BroadcastState.ENDED, now)
+        await stop_live(b, "reconnect_timeout", now)
+    await _stop_silent(now)
     idle = now - timedelta(hours=settings.FIELD_CLOSE_AFTER_HOURS)
     for b in await FieldBroadcast.filter(state=BroadcastState.ENDED, ended_at__lt=idle):
         await _set_state(b, BroadcastState.CLOSED, now)
@@ -330,6 +347,27 @@ async def sweep_tick() -> None:
 
     await uploads.expire_tick(now)
     await _retention(now)
+
+
+async def _stop_silent(now: datetime) -> None:
+    """Plan 55 §3: the phone is gone, not reconnecting.
+    * every session deleted and no new one for FIELD_RELEASE_REJOIN_SECONDS (a reconnect opens one within seconds);
+    * video gone (RECONNECTING) and neither a heartbeat nor a new session for FIELD_HEARTBEAT_LOST_SECONDS
+      (Close without the form, app killed). Bad network with heartbeats still coming stays RECONNECTING."""
+    rejoin = now - timedelta(seconds=int(rt.value("FIELD_RELEASE_REJOIN_SECONDS")))
+    silent = now - timedelta(seconds=int(rt.value("FIELD_HEARTBEAT_LOST_SECONDS")))
+    for b in await FieldBroadcast.filter(state__in=OPEN_STATES):
+        sessions = await FieldSession.filter(broadcast_id=b.id).values("released_at", "last_heartbeat_at", "created_at")
+        if not sessions:
+            continue
+        if all(s["released_at"] for s in sessions):
+            if max(s["released_at"] for s in sessions) < rejoin:
+                await stop_live(b, "released", now)
+            continue
+        if b.state == BroadcastState.RECONNECTING:
+            last = max(max(s["last_heartbeat_at"] or s["created_at"], s["created_at"]) for s in sessions)
+            if last < silent and (b.state_changed_at or now) < silent:
+                await stop_live(b, "heartbeat_lost", now)
 
 
 async def _retention(now: datetime) -> None:
@@ -427,6 +465,8 @@ async def save_report(b: FieldBroadcast, body: dict) -> FieldReport:
 
     if lat is not None and lon is not None and options(client).get("gis"):
         await hooks.enqueue_gis(b, report, client)
+    if rt.on("FIELD_STOP_ON_REPORT"):  # plan 55: the app sends the report when the officer presses Stop
+        await stop_live(b, "report")
     return report
 
 

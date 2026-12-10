@@ -63,6 +63,7 @@ async def _rows(broadcasts: list[FieldBroadcast]) -> list[dict]:
         "camera_name": b.camera_name, "username": b.username, "user_ref": b.user_ref, "was_online": b.was_online,
         "drops": b.drops, "live_seconds": round(b.live_seconds, 1), "started_at": b.started_at,
         "first_live_at": b.first_live_at, "ended_at": b.ended_at, "closed_at": b.closed_at,
+        "end_reason": (b.metadata or {}).get("end_reason"),
         "has_report": b.id in reports, "clip_status": str(clips[b.id]) if b.id in clips else None,
         "gis_status": jobs.get((b.id, "gis")), "va_status": jobs.get((b.id, "va")), "collection_id": b.collection_id,
     } for b in broadcasts]

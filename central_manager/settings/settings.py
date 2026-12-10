@@ -151,6 +151,10 @@ class Settings(BaseSettings):
     FIELD_JOIN_SECONDS: int = 120  # a new session of the same device within this joins the open broadcast
     FIELD_FIRST_MEDIA_SECONDS: int = 90  # no video this long after the first session -> ended
     FIELD_RECONNECT_GRACE_SECONDS: int = 120  # video gone this long -> ended
+    # Live stop (docs/ESSI-Service-doc/55_FIELD_LIVE_STOP_PLAN.md)
+    FIELD_STOP_ON_REPORT: bool = True  # the report (sent when the officer presses Stop) ends the live at once
+    FIELD_HEARTBEAT_LOST_SECONDS: int = 45  # video gone and no heartbeat / new session this long -> ended
+    FIELD_RELEASE_REJOIN_SECONDS: int = 30  # every session deleted and no new one this long -> ended
     FIELD_CLOSE_AFTER_HOURS: int = 24  # ended -> closed when no report / upload arrives
     FIELD_RETENTION_DAYS: int = 30  # default for a client without field_options.retention_days
     FIELD_PUBLISH_TOKEN_TTL: int = 600  # starting to publish; a running publisher is never cut

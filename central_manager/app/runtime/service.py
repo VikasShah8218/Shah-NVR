@@ -67,11 +67,18 @@ SPECS: tuple[Spec, ...] = (
     Spec("FIELD_FIRST_MEDIA_SECONDS", "value", "field", "Wait for first video (seconds)", "int", 30, 600),
     Spec("FIELD_RECONNECT_GRACE_SECONDS", "value", "field", "Reconnect grace (seconds)", "int", 30, 900),
     Spec("FIELD_RETENTION_DAYS", "value", "field", "Keep clips (days)", "int", 1, 3650),
+    Spec("FIELD_HEARTBEAT_LOST_SECONDS", "value", "field", "End when phone silent (seconds)", "int", 20, 600,
+         help="Video gone and no heartbeat or new session this long: the live ends (app closed without the form)."),
+    Spec("FIELD_RELEASE_REJOIN_SECONDS", "value", "field", "End after session deleted (seconds)", "int", 10, 300,
+         help="Every session deleted and no new one this long: the live ends (a reconnect opens one sooner)."),
     # ---- phase 2: feature pauses
     Spec("EXTVIDEO_ENABLED", "switch", "ens", "ENS recordings",
          help="Paused: new ENS handoffs get 503 and no downloads start; stored files still play."),
     Spec("FIELD_ENABLED", "switch", "field", "Field Streams",
          help="Paused: no new broadcasts or uploads; running timers stop; stored clips still play."),
+    Spec("FIELD_STOP_ON_REPORT", "switch", "field", "Report ends the live",
+         help="On: the report (sent when the officer presses Stop) ends the live at once and disables the camera. "
+              "Paused: the live ends only by the timers."),
     Spec("SATARK_COMPAT_ENABLED", "switch", "satark", "Satark adapter",
          help="Paused: the Satark paths answer 404 (the app cannot log in or stream)."),
     Spec("GIS_ENABLED", "switch", "gis", "GIS registration", help="Paused: GIS jobs wait (failed, retry later)."),
