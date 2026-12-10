@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from fastapi.responses import Response
 
 from app.field import services
-from app.field.models import FieldBroadcast, FieldSession
+from app.field.models import OPEN_STATES, FieldBroadcast, FieldSession
 
 logger = logging.getLogger("central.field.live")
 
@@ -26,6 +26,8 @@ _locations: dict[str, str] = {}  # session id -> the node's WHIP resource URL (t
 async def forward_offer(b: FieldBroadcast, session: FieldSession, sdp: bytes) -> Response:
     if not sdp or len(sdp) > 64 * 1024:
         raise HTTPException(400, "An SDP offer is required")
+    if b.state not in OPEN_STATES:  # plan 55: an ended live never takes video again (a new session = a new live)
+        raise HTTPException(409, "This live has ended; start a new session")
     url = await services.node_whip_url(b)
     token = services.publish_token(b, session)
     headers = {"Content-Type": "application/sdp", "Authorization": f"Bearer {token}"}

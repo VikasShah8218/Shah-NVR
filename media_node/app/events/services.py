@@ -169,6 +169,22 @@ async def watch_video_loss(camera_id: int, ready: bool, now: datetime) -> None:
         _open_loss[camera_id] = w.key
 
 
+async def close_losses(camera_ids, now: datetime) -> int:
+    """Cameras that left this node (disabled, moved, a field live ended): their open video loss can never see the
+    video come back here, so it ends now (docs/ESSI-Service-doc/56_FIELD_CAMERA_REUSE_PLAN.md §3).
+    Call it while the leaving cameras are still in runtime.assignments (their event marking decides the upload)."""
+    ended = 0
+    for camera_id in camera_ids:
+        _seen_ready.discard(camera_id)
+        _down_since.pop(camera_id, None)
+        _open_loss.pop(camera_id, None)
+        for w in await EventWindow.filter(node_made=True, type="video_loss", camera_id=camera_id, end_time__isnull=True):
+            await end_event(w, now)
+            ended += 1
+            logger.info("Camera %s left this node: its video loss event ends", camera_id)
+    return ended
+
+
 # ---------------------------------------------------------------- keep / delete held chunks
 
 
@@ -233,9 +249,15 @@ async def load_open_losses() -> None:
     global _loss_loaded
     if not _loss_loaded:
         _loss_loaded = True
+        gone = set()
         for w in await EventWindow.filter(node_made=True, type="video_loss", end_time__isnull=True):
+            if w.camera_id not in runtime.assignments:
+                gone.add(w.camera_id)  # left while the node was down / before this fix (plan 56 §3)
+                continue
             _open_loss.setdefault(w.camera_id, w.key)
             _seen_ready.add(w.camera_id)
+        if gone:
+            await close_losses(gone, utcnow())
 
 
 async def event_tick() -> None:

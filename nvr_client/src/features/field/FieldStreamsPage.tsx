@@ -44,6 +44,16 @@ const STATES = [
   { value: "closed", label: "Closed" },
 ]
 
+/** Why the live ended (plan 55). */
+const END_REASON: Record<string, string> = {
+  report: "Stopped by the field user",
+  released: "Field app closed the session",
+  heartbeat_lost: "Field app went silent",
+  operator: "Ended by an operator",
+  no_video: "No video arrived",
+  reconnect_timeout: "Did not reconnect in time",
+}
+
 const STATE_TONE: Record<string, string> = {
   live: "bg-success/15 text-success border-success/30",
   reconnecting: "bg-warning/15 text-warning border-warning/40",
@@ -133,7 +143,10 @@ export function FieldStreamsPage() {
                       {b.source}{b.device_name ? ` · ${b.device_name}` : ""}{b.camera_name ? ` · ${b.camera_name}` : ""}
                     </div>
                   </TableCell>
-                  <TableCell><StateBadge state={b.state} /></TableCell>
+                  <TableCell>
+                    <StateBadge state={b.state} />
+                    {b.end_reason && <div className="mt-0.5 whitespace-nowrap text-[11px] text-muted-foreground">{END_REASON[b.end_reason] ?? b.end_reason}</div>}
+                  </TableCell>
                   <TableCell className="hidden lg:table-cell whitespace-nowrap text-muted-foreground">{when(b.started_at)}</TableCell>
                   <TableCell className="hidden md:table-cell whitespace-nowrap tabular-nums text-muted-foreground">
                     {duration(b.live_seconds)}{b.drops ? <span className="ml-1 text-warning" title="Connection drops">· {b.drops}×</span> : null}
@@ -265,7 +278,7 @@ function BroadcastSheet({ id, onClose }: { id: string | null; onClose: () => voi
                 <Button asChild size="sm" variant="outline"><Link to={`/cameras/${b.camera_id}`}><MonitorPlay className="size-4" /> Watch live</Link></Button>
               )}
               {b.camera_id != null && (
-                <Button asChild size="sm" variant="outline"><Link to={`/playback?camera=${b.camera_id}`}><Play className="size-4" /> Recording</Link></Button>
+                <Button asChild size="sm" variant="outline"><Link to={`/playback?camera=${b.camera_id}&t=${new Date(b.first_live_at ?? b.started_at).toISOString()}`}><Play className="size-4" /> Recording</Link></Button>
               )}
             </div>
 
@@ -274,6 +287,7 @@ function BroadcastSheet({ id, onClose }: { id: string | null; onClose: () => voi
               <dt className="text-muted-foreground">Started</dt><dd>{when(b.started_at)}</dd>
               <dt className="text-muted-foreground">First video</dt><dd>{when(b.first_live_at)}</dd>
               <dt className="text-muted-foreground">Ended</dt><dd>{when(b.ended_at)}</dd>
+              <dt className="text-muted-foreground">Ended by</dt><dd>{b.end_reason ? END_REASON[b.end_reason] ?? b.end_reason : "—"}</dd>
               <dt className="text-muted-foreground">Live time</dt><dd>{duration(b.live_seconds)}{b.drops ? ` · ${b.drops} drop${b.drops === 1 ? "" : "s"}` : ""}</dd>
               <dt className="text-muted-foreground">Node</dt><dd>{b.node_name ?? "—"}</dd>
               {b.camera_name && <><dt className="text-muted-foreground">Name</dt><dd className="font-mono text-xs leading-5">{b.camera_name}</dd></>}

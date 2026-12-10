@@ -5458,6 +5458,8 @@ export interface components {
             ended_at: string | null;
             /** Closed At */
             closed_at: string | null;
+            /** End Reason */
+            end_reason?: string | null;
             /** Has Report */
             has_report: boolean;
             /** Clip Status */
@@ -5535,6 +5537,8 @@ export interface components {
             ended_at: string | null;
             /** Closed At */
             closed_at: string | null;
+            /** End Reason */
+            end_reason?: string | null;
             /** Has Report */
             has_report: boolean;
             /** Clip Status */

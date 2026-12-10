@@ -18291,6 +18291,17 @@
             ],
             "title": "Closed At"
           },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
           "has_report": {
             "type": "boolean",
             "title": "Has Report"
@@ -18614,6 +18625,17 @@
               }
             ],
             "title": "Closed At"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
           },
           "has_report": {
             "type": "boolean",

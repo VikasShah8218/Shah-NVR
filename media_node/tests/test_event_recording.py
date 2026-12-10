@@ -263,3 +263,63 @@ def test_site_timezone_survives_a_restart(tmp_path, node, monkeypatch):
         assert runtime.site_timezone == "Asia/Kolkata"
 
     run_db(tmp_path, body)
+
+
+# ---------------------------------------------------------------- plan 56: no stuck video loss
+
+def test_video_loss_ends_when_the_camera_leaves(tmp_path, node, monkeypatch):
+    cams = {"cameras": [{"camera_id": 1, "streams": [{"profile": "main", "record": True, "source_url": "rtsp://x"}]}]}
+
+    async def assignments(node_id):
+        return cams
+
+    monkeypatch.setattr(node_services, "central", SimpleNamespace(assignments=assignments))
+
+    async def body():
+        await node_services.refresh_assignments()
+        await ev.watch_video_loss(1, True, T0)
+        await ev.watch_video_loss(1, False, T0 + timedelta(seconds=10))
+        await ev.watch_video_loss(1, False, T0 + timedelta(seconds=40))
+        w = await EventWindow.get(type="video_loss")
+        assert w.end_time is None
+        cams["cameras"] = []  # disabled / moved / field live ended
+        await node_services.refresh_assignments()
+        assert (await EventWindow.get(id=w.id)).end_time is not None
+        assert 1 not in ev._open_loss and 1 not in ev._seen_ready
+
+    run_db(tmp_path, body)
+
+
+def test_open_loss_of_an_unassigned_camera_ends_at_start(tmp_path, node):
+    async def body():
+        w = await ev.add_event(27, "video_loss", T0)
+        ev._loss_loaded = False
+        runtime.assignments = {}
+        await ev.load_open_losses()
+        assert (await EventWindow.get(id=w.id)).end_time is not None
+
+    run_db(tmp_path, body)
+
+
+def test_field_camera_never_raises_video_loss(tmp_path, node, monkeypatch):
+    async def list_runtime_paths():
+        return {}  # the phone stopped: no path ready
+
+    async def stream_status(node_id, items):
+        pass
+
+    import app.mediamtx.utils as mtx_utils
+    monkeypatch.setattr(mtx_utils, "mtx", SimpleNamespace(list_runtime_paths=list_runtime_paths))
+    monkeypatch.setattr(node_services, "central", SimpleNamespace(stream_status=stream_status))
+    runtime.mediamtx_running = True
+    runtime.assignments = {27: {"camera_id": 27, "streams": [
+        {"profile": "main", "record": True, "source_url": "publisher", "path_name": "cam-27/main"}]}}
+    ev._seen_ready.add(27)  # it was live
+
+    async def body():
+        for s in (0, 30, 60):
+            monkeypatch.setattr(node_services, "utcnow", lambda s=s: T0 + timedelta(seconds=s))
+            await node_services.stream_status_tick()
+        assert await EventWindow.filter(type="video_loss").count() == 0
+
+    run_db(tmp_path, body)
