@@ -7,7 +7,7 @@ import "../../video"
 import "../assignments"
 
 // Port of nvr_client/src/features/cameras/CameraDetailPage.tsx:
-// tabs Overview / Device (ONVIF) / Video / Recordings / Assignment.
+// tabs Overview / Device (ONVIF) / Camera events / Video / Recordings / Backfill / Assignment.
 PageScroll {
     id: root
     objectName: "cameraDetail"
@@ -70,9 +70,11 @@ PageScroll {
 
     AppTabs {
         visible: root.ready
-        // each tab needs a permission (device 20, video/encoder 21, recordings 2, backfill 25, assignment 24 or 20)
+        // each tab needs a permission (device / camera events 20, video/encoder 21, recordings 2, backfill 25,
+        // assignment 24 or 20)
         options: [{ value: "overview", label: "Overview", ok: true },
                   { value: "device", label: "Device", ok: Auth.allowed["20"] === true },
+                  { value: "events", label: "Camera events", ok: Auth.allowed["20"] === true },
                   { value: "video", label: "Video", ok: Auth.allowed["21"] === true },
                   { value: "recordings", label: "Recordings", ok: Auth.allowed["2"] === true },
                   { value: "backfill", label: "Backfill", ok: Auth.allowed["25"] === true },
@@ -146,6 +148,23 @@ PageScroll {
                     }
                     FieldRow { label: "Username"; value: root.c.username ?? "—" }
                     FieldRow { label: "Password"; value: root.c.has_password ? "Set" : "Not set" }
+                    FieldRow {
+                        objectName: "cameraRecordingRow"
+                        label: "Recording"
+                        readonly property string mode: root.c.recording_mode || "always"
+                        readonly property string state: Schedules.cameraState(root.c)
+                        value: (mode === "schedule" ? (root.c.recording_schedule_name || "Schedule") : mode === "never" ? "Never"
+                                : mode === "event" ? "Event" : "Always")
+                            + " · " + (mode === "always" ? "on"
+                                : mode === "event" ? (root.c.event_pre_seconds ?? 10) + " s before, " + (root.c.event_post_seconds ?? 30) + " s after each event"
+                                : Schedules.lowerFirst(Schedules.nowText(state, root.c.recording_next_change || "")))
+                        valueColor: state === "continuous" ? Theme.success : state === "event" ? Theme.warning : Theme.mutedForeground
+                    }
+                    FieldRow {
+                        objectName: "cameraEventMarksRow"
+                        label: "Event marks"
+                        value: root.c.event_marking === false ? "Off (marks you add by hand are kept)" : "On"
+                    }
                     FieldRow { label: "Keep recordings"; value: Fmt.retention(root.c.retention_days) }
                     FieldRow { label: "Added"; value: Fmt.dateTime(root.c.created_at) }
                 }
@@ -262,6 +281,13 @@ PageScroll {
         Layout.fillWidth: true
         camera: root.c
         active: visible
+    }
+
+    // ================================================================= camera events (ONVIF)
+    CameraEventsTab {
+        visible: root.ready && root.tab === "events"
+        Layout.fillWidth: true
+        camera: root.c
     }
 
     // ================================================================= H2 video settings

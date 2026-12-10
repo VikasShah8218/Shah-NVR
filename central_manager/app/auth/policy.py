@@ -21,6 +21,7 @@ class Rule:
     need: tuple[frozenset[int], ...] = ()  # () = any signed-in user
     public: bool = False  # no token at all (login, config, health)
     internal: bool = False  # node -> central API (its own key, docs plan §7.6)
+    external: bool = False  # outside application: X-API-Key (40_EXTERNAL_STREAM_API_PLAN.md), never a user token
     query_token: bool = False
     audit: str | None = None  # audit action for reads; False-y = only changes are audited
     audit_changes: bool = True
@@ -37,6 +38,7 @@ def all_of(*perms: int, **kw) -> Rule:
 SIGNED_IN = Rule()
 PUBLIC = Rule(public=True)
 INTERNAL = Rule(internal=True)
+EXTERNAL = Rule(external=True)
 CAMERA_READ = any_of(P.LIVE, P.PLAYBACK, P.EXPORT, P.CAMERAS_MANAGE, P.GROUPS_MANAGE, P.ASSIGNMENTS)
 
 POLICY: dict[tuple[str, str], Rule] = {
@@ -47,6 +49,7 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/auth/refresh"): PUBLIC,
     ("POST", "/api/v1/auth/logout"): Rule(audit_changes=False),  # the router writes "auth.logout"
     ("GET", "/api/v1/auth/me"): SIGNED_IN,
+    ("GET", "/api/v1/auth/status"): any_of(P.DASHBOARD),
     ("GET", "/api/v1/access/subjects"): any_of(P.ACCESS_MANAGE),
     ("GET", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
     ("PUT", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
@@ -70,6 +73,45 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/groups/assign"): any_of(P.GROUPS_MANAGE),
     ("PATCH", "/api/v1/groups/{group_id}"): any_of(P.GROUPS_MANAGE),
     ("DELETE", "/api/v1/groups/{group_id}"): any_of(P.GROUPS_MANAGE),
+    # ---------------------------------------------------------------- location hierarchy (counts follow the camera scope)
+    ("GET", "/api/v1/hierarchy/schema"): SIGNED_IN,
+    ("PUT", "/api/v1/hierarchy/schema"): any_of(P.CAMERAS_MANAGE),
+    ("GET", "/api/v1/hierarchy/templates"): SIGNED_IN,
+    ("GET", "/api/v1/hierarchy/nodes"): SIGNED_IN,
+    ("GET", "/api/v1/hierarchy/nodes/search"): SIGNED_IN,
+    ("GET", "/api/v1/hierarchy/nodes/export"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/hierarchy/nodes/import"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/hierarchy/nodes"): any_of(P.CAMERAS_MANAGE),
+    ("GET", "/api/v1/hierarchy/nodes/{node_id}"): SIGNED_IN,
+    ("PATCH", "/api/v1/hierarchy/nodes/{node_id}"): any_of(P.CAMERAS_MANAGE),
+    ("DELETE", "/api/v1/hierarchy/nodes/{node_id}"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/hierarchy/placements/assign"): any_of(P.CAMERAS_MANAGE),
+    ("GET", "/api/v1/hierarchy/placements/export"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/hierarchy/placements/import"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/hierarchy/reindex"): any_of(P.CAMERAS_MANAGE),
+    # ---------------------------------------------------------------- external API admin (40_EXTERNAL_STREAM_API_PLAN.md)
+    ("GET", "/api/v1/api-clients"): any_of(P.ACCESS_MANAGE),
+    ("POST", "/api/v1/api-clients"): any_of(P.ACCESS_MANAGE),
+    ("GET", "/api/v1/api-clients/{client_id}"): any_of(P.ACCESS_MANAGE),
+    ("PATCH", "/api/v1/api-clients/{client_id}"): any_of(P.ACCESS_MANAGE),
+    ("DELETE", "/api/v1/api-clients/{client_id}"): any_of(P.ACCESS_MANAGE),
+    ("POST", "/api/v1/api-clients/{client_id}/rotate"): any_of(P.ACCESS_MANAGE),
+    ("POST", "/api/v1/api-clients/{client_id}/revoke-links"): any_of(P.ACCESS_MANAGE),
+    ("GET", "/api/v1/api-clients/{client_id}/usage"): any_of(P.ACCESS_MANAGE),
+    ("GET", "/api/v1/camera-names/duplicates"): CAMERA_READ,
+    ("GET", "/api/v1/camera-names/check"): any_of(P.CAMERAS_MANAGE),
+    ("GET", "/api/v1/media/token"): any_of(P.PLAYBACK, P.EXPORT, query_token=True),
+    ("GET", "/api/v1/cameras/{camera_id}/placement"): CAMERA_READ,
+    ("PUT", "/api/v1/cameras/{camera_id}/placement"): any_of(P.CAMERAS_MANAGE),
+    # ---------------------------------------------------------------- recording schedules
+    ("GET", "/api/v1/schedules"): any_of(P.CAMERAS_MANAGE, P.DASHBOARD),
+    ("GET", "/api/v1/schedules/site-time"): SIGNED_IN,
+    ("POST", "/api/v1/schedules"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/schedules/apply"): any_of(P.CAMERAS_MANAGE),
+    ("GET", "/api/v1/schedules/{schedule_id}"): any_of(P.CAMERAS_MANAGE, P.DASHBOARD),
+    ("GET", "/api/v1/schedules/{schedule_id}/preview"): any_of(P.CAMERAS_MANAGE, P.DASHBOARD),
+    ("PUT", "/api/v1/schedules/{schedule_id}"): any_of(P.CAMERAS_MANAGE),
+    ("DELETE", "/api/v1/schedules/{schedule_id}"): any_of(P.CAMERAS_MANAGE),
     # ---------------------------------------------------------------- recordings / playback / bookmarks / exports
     ("GET", "/api/v1/cameras/{camera_id}/recordings"): any_of(P.PLAYBACK),
     ("GET", "/api/v1/playback/{camera_id}/index.m3u8"): any_of(P.PLAYBACK, query_token=True, audit="playback.open"),
@@ -79,6 +121,12 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/bookmarks"): any_of(P.BOOKMARKS_EDIT),
     ("PATCH", "/api/v1/bookmarks/{bookmark_id}"): any_of(P.BOOKMARKS_EDIT),
     ("DELETE", "/api/v1/bookmarks/{bookmark_id}"): any_of(P.BOOKMARKS_EDIT),
+    # events (docs/EVENT_RECORDING_PLAN.md E10): read with playback, mark with bookmark editing
+    ("GET", "/api/v1/events"): any_of(P.PLAYBACK),
+    ("GET", "/api/v1/events/{event_id}"): any_of(P.PLAYBACK),
+    ("POST", "/api/v1/cameras/{camera_id}/events"): any_of(P.BOOKMARKS_EDIT),
+    ("POST", "/api/v1/events/{event_id}/end"): any_of(P.BOOKMARKS_EDIT),
+    ("DELETE", "/api/v1/events/{event_id}"): any_of(P.CAMERAS_MANAGE),
     ("POST", "/api/v1/exports"): any_of(P.EXPORT),
     ("GET", "/api/v1/exports"): any_of(P.EXPORT),
     ("GET", "/api/v1/exports/{job_id}"): any_of(P.EXPORT),
@@ -99,6 +147,8 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/nodes/{node_id}/drain"): any_of(P.NODES_MANAGE),
     ("POST", "/api/v1/nodes/{node_id}/cordon"): any_of(P.NODES_MANAGE),
     ("POST", "/api/v1/nodes/{node_id}/activate"): any_of(P.NODES_MANAGE),
+    ("POST", "/api/v1/nodes/{node_id}/rotate-key"): any_of(P.NODES_MANAGE, audit_changes=False),
+    ("POST", "/api/v1/nodes/{node_id}/revoke-key"): any_of(P.NODES_MANAGE, audit_changes=False),
     # ---------------------------------------------------------------- assignments / cluster
     ("GET", "/api/v1/assignments"): any_of(P.ASSIGNMENTS),
     ("PUT", "/api/v1/assignments/{camera_id}"): any_of(P.ASSIGNMENTS),
@@ -115,6 +165,8 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/onvif/cameras/{camera_id}/time-sync"): any_of(P.CAMERAS_MANAGE),
     ("POST", "/api/v1/onvif/cameras/{camera_id}/ntp"): any_of(P.CAMERAS_MANAGE),
     ("POST", "/api/v1/onvif/cameras/{camera_id}/reboot"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/onvif/cameras/{camera_id}/events/probe"): any_of(P.CAMERAS_MANAGE),
+    ("POST", "/api/v1/onvif/events/apply"): any_of(P.CAMERAS_MANAGE),
     ("GET", "/api/v1/cameras/{camera_id}/streams/{profile}/encoder"): any_of(P.ENCODER),
     ("PUT", "/api/v1/cameras/{camera_id}/streams/{profile}/encoder"): any_of(P.ENCODER),
     ("PUT", "/api/v1/cameras/{camera_id}/streams/{profile}/encoder/mapping"): any_of(P.ENCODER),
@@ -130,13 +182,55 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/cameras/{camera_id}/backfill/probe"): any_of(P.BACKFILL),
     ("POST", "/api/v1/cameras/{camera_id}/backfill/jobs"): any_of(P.BACKFILL),
     ("GET", "/api/v1/cameras/{camera_id}/backfill/jobs"): any_of(P.BACKFILL),
+    # ---------------------------------------------------------------- External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md)
+    # ENS handoff: no user token, the handler checks the HMAC signature (and audits it itself)
+    ("POST", "/api/v1/integrations/ens/satark-alert-meetings/{room_name}/recordings"): PUBLIC,
+    ("GET", "/api/v1/integrations/ens/satark-alert-meetings"): any_of(P.EXTVIDEO_VIEW),
+    ("GET", "/api/v1/integrations/ens/satark-alert-meetings/{room_name}"): any_of(P.EXTVIDEO_VIEW),
+    ("GET", "/api/v1/extvideo/status"): any_of(P.EXTVIDEO_VIEW, P.EXTVIDEO_MANAGE),
+    ("GET", "/api/v1/extvideo/collections"): any_of(P.EXTVIDEO_VIEW),
+    ("GET", "/api/v1/extvideo/collections/{collection_id}"): any_of(P.EXTVIDEO_VIEW),
+    ("DELETE", "/api/v1/extvideo/collections/{collection_id}"): any_of(P.EXTVIDEO_MANAGE),
+    ("GET", "/api/v1/extvideo/items/{item_id}/link"): any_of(P.EXTVIDEO_VIEW, audit="extvideo.play"),
+    ("POST", "/api/v1/extvideo/items/{item_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
+    ("DELETE", "/api/v1/extvideo/items/{item_id}"): any_of(P.EXTVIDEO_MANAGE),
+    # ---------------------------------------------------------------- Field Streams (51_FIELD_STREAMS_PLAN.md)
+    ("GET", "/api/v1/field/status"): any_of(P.FIELD_VIEW, P.FIELD_MANAGE),
+    ("GET", "/api/v1/field/broadcasts"): any_of(P.FIELD_VIEW),
+    ("GET", "/api/v1/field/broadcasts/{broadcast_id}"): any_of(P.FIELD_VIEW),
+    ("POST", "/api/v1/field/broadcasts/{broadcast_id}/end"): any_of(P.FIELD_MANAGE),
+    ("DELETE", "/api/v1/field/broadcasts/{broadcast_id}"): any_of(P.FIELD_MANAGE),
+    ("POST", "/api/v1/field/clips/{item_id}/analytics"): any_of(P.FIELD_MANAGE),
+    ("POST", "/api/v1/field/jobs/{job_id}/retry"): any_of(P.FIELD_MANAGE),
+    ("POST", "/api/v1/field/jobs/{job_id}/stop"): any_of(P.FIELD_MANAGE),
+    # ---------------------------------------------------------------- Settings → Integrations (60_RUNTIME_SETTINGS_PLAN.md)
+    # changes write their own audit row with old / new value (R8), so the generic change audit is off
+    ("GET", "/api/v1/settings/runtime"): any_of(P.INTEGRATIONS_MANAGE, P.NODES_MANAGE, P.EXTVIDEO_MANAGE, P.FIELD_MANAGE),
+    ("PUT", "/api/v1/settings/runtime/{key}"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
+    ("DELETE", "/api/v1/settings/runtime/{key}"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
+    ("POST", "/api/v1/settings/runtime/certificates/parse"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
+    ("POST", "/api/v1/settings/runtime/test/{service}"): any_of(P.INTEGRATIONS_MANAGE, audit_changes=False),
 }
+
+# Satark adapter (app/satark): the reference VMS's paths. No user token: the adapter checks its own login cookie
+# (or the LAN allow-list) itself, and answers 404 while SATARK_COMPAT_ENABLED is off.
+SATARK_PREFIXES = ("/api/mobile_streams/", "/api/go2rtc/", "/api/external_videos/", "/api/external_video_analytics/")
+SATARK_PATHS = ("/api/version", "/api/login", "/api/login/key", "/api/mobile_streams/sessions",
+                "/api/mobile_streams/upload")
 
 
 def rule_for(method: str, path: str) -> Rule | None:
     """The rule of a route template. `/internal/v1/*` is the node API (plan §7.6)."""
     if path.startswith("/internal/v1/"):
         return INTERNAL
+    if path.startswith("/api/ext/v1/vod/"):  # signed playback links: the token in the URL is the authority
+        return PUBLIC
+    if path.startswith("/api/ext/v1/"):  # external API: X-API-Key of an outside application
+        return EXTERNAL
+    if path.startswith("/api/field/v1/"):  # Field Streams client API: X-API-Key of a publishing application
+        return EXTERNAL
+    if path in SATARK_PATHS or path.startswith(SATARK_PREFIXES):
+        return PUBLIC
     return POLICY.get((method.upper(), path))
 
 

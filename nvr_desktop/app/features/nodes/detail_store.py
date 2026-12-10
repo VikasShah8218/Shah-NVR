@@ -130,6 +130,7 @@ class NodeDetailStore(BaseStore):
         if nid != self._node_id:
             return
         node["res"] = node_resources(node)
+        node_api.set_token(node)  # node-page reads carry central's node token (refreshed with every poll)
         self._node = node
         points = _history.setdefault(nid, [])
         stamp = node.get("last_heartbeat_at")
@@ -307,8 +308,9 @@ class NodeDetailStore(BaseStore):
     def download(self, chunk) -> None:
         """chunk: a row of the Recorded chunks tab."""
         start = parse_iso(chunk["start_time"]).astimezone()
-        download_chunk(self.ctx.toasts, self._resolved_api_url(), chunk["id"], chunk["camera_id"],
-                       chunk["profile"], start)
+        cid = chunk["camera_id"]
+        download_chunk(self.ctx.toasts, self._resolved_api_url(), chunk["id"], cid, chunk["profile"], start,
+                       media_token=lambda: self.api.media_token([cid]))
 
     node = Property("QVariant", lambda self: self._node, notify=nodeChanged)
     history = Property("QVariantList", lambda self: list(_history.get(self._node_id, [])), notify=nodeChanged)

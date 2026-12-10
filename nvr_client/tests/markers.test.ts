@@ -53,3 +53,34 @@ test("bookmarks become markers with label and optional range", () => {
   assert.equal(range.label, "vehicle: Truck")
   assert.equal(range.color, "#ff8800")
 })
+
+test("event markers: moment, range, ongoing; click plays from the pre-event seconds", async () => {
+  const { eventMarker, eventTypeLabel } = await import("../src/features/playback/markers.ts")
+  const base = { id: 7, type: "manual", label: "Door", pre_seconds: 10 }
+  const point = eventMarker({ ...base, start_time: "2026-11-17T10:00:00Z", end_time: "2026-11-17T10:00:00Z" })
+  assert.equal(point.endT, null)
+  assert.equal(point.seekT, Date.parse("2026-11-17T09:59:50Z"))
+  assert.equal(point.label, "Marked: Door")
+  const range = eventMarker({ ...base, type: "video_loss", label: null, start_time: "2026-11-17T10:00:00Z", end_time: "2026-11-17T10:05:00Z" })
+  assert.equal(range.endT, Date.parse("2026-11-17T10:05:00Z"))
+  assert.equal(range.color, "#ef4444")
+  const open = eventMarker({ ...base, start_time: "2026-11-17T10:00:00Z", end_time: null }, Date.parse("2026-11-17T10:01:00Z"))
+  assert.equal(open.endT, Date.parse("2026-11-17T10:01:00Z"))
+  assert.ok(open.label?.endsWith("(ongoing)"))
+  assert.equal(eventTypeLabel("onvif_line.crossing"), "Onvif line crossing")
+})
+
+test("analytics events: colours, titles, no doubled title, groups", async () => {
+  const { eventMarker, eventText, eventColor, EVENT_TYPE_GROUPS } = await import("../src/features/playback/markers.ts")
+  assert.equal(eventColor("line_crossing"), "#d946ef")
+  assert.equal(eventText({ type: "line_crossing", label: "Line crossing · Gate line ×3" }), "Line crossing · Gate line ×3")
+  assert.equal(eventText({ type: "digital_input", label: "Input DI1" }), "Input DI1")  // was "Input: Input DI1"
+  assert.equal(eventText({ type: "manual", label: "Gate open" }), "Marked: Gate open")
+  assert.equal(eventText({ type: "intrusion", label: null }), "Intrusion")
+  const m = eventMarker({ id: 1, type: "intrusion", start_time: "2026-11-26T10:00:00Z", end_time: "2026-11-26T10:00:05Z",
+    label: "Intrusion · Parking", pre_seconds: 10 })
+  assert.equal(m.label, "Intrusion · Parking")
+  assert.equal(m.color, "#e11d48")
+  const analytics = EVENT_TYPE_GROUPS.find((g) => g.group === "analytics")!
+  assert.equal(analytics.types.length, 8)
+})

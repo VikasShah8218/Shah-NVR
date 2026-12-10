@@ -5,8 +5,10 @@ import "../theme"
 
 // Recording timeline (port of nvr_client/src/features/playback/Timeline.tsx): recorded ranges vs gaps
 // for the visible window, local-time ticks, a "now" marker, markers (bookmarks), a hover line with a
-// preview picture, and the playhead. Click to seek (a click on a marker seeks to its exact start);
-// drag to pan (when `pannable`). All times are epoch milliseconds.
+// preview picture, and the playhead. Click to seek (a click on a marker seeks to its start, an event to its
+// pre-event seconds);
+// drag to pan (when `pannable`); drag the playhead itself to scrub (when `scrubbable`: scrubStarted, scrubbed every
+// SCRUB_MS while moving, scrubEnded on release; no seek signal). All times are epoch milliseconds.
 ColumnLayout {
     id: timeline
 
@@ -19,14 +21,29 @@ ColumnLayout {
     property double boundsEnd: viewEnd
     property double playhead: -1   // < 0 = no playhead
     property bool pannable: false
+    property bool scrubbable: false
+    readonly property bool scrubbing: area.scrubbing
+    property double scrubTime: -1  // where the dragged playhead is
     // Placed markers [{id, t, x, width, color, label}] (features/playback/markers.py): x/width are 0..1,
     // width null = a point in time.
     property var markers: []
     // Hover preview: function(ms) -> {url, at} or {} (gap); null = no previews.
     property var thumbAt: null
     property int barHeight: 56
+    // Synchronized playback: one thin row per camera under the bar [{id, name, index, ranges: [{a, b}]}]
+    // (drawn when there are 2+); a click on a row seeks like a click on the bar.
+    property var lanes: []
+    property int laneHeight: 6
+    readonly property var laneColors: Theme.chart.concat(["#81a1c1"])
     signal seek(double ms)
     signal pan(double viewStart)
+    signal scrubStarted()
+    signal scrubbed(double ms)
+    signal scrubEnded(double ms)
+    readonly property double shownPlayhead: area.scrubbing ? scrubTime : playhead
+    function nearPlayhead(x) {
+        return scrubbable && playhead >= viewStart && playhead <= viewEnd && Math.abs(x - xOf(playhead)) <= 8
+    }
 
     readonly property double span: Math.max(1, viewEnd - viewStart)
     property double now: Date.now()
@@ -56,6 +73,15 @@ ColumnLayout {
 
     Timer { interval: 5000; running: timeline.visible; repeat: true; onTriggered: timeline.now = Date.now() }
     Timer { id: thumbTimer; interval: 150; onTriggered: timeline.thumbTime = timeline.hover }
+    // scrubbing: at most one seek per 120 ms (the player seeks keyframes meanwhile)
+    Timer {
+        id: scrubTimer
+        interval: 120
+        repeat: true
+        running: area.scrubbing
+        property double sent: -1
+        onTriggered: if (timeline.scrubTime !== sent) { sent = timeline.scrubTime; timeline.scrubbed(sent) }
+    }
 
     Item {
         id: track
@@ -128,7 +154,7 @@ ColumnLayout {
             }
         }
 
-        // markers (bookmarks; motion / ONVIF events later): a range is a band under the bar, a point a pin
+        // markers (bookmarks and events): a range is a band under the bar, a point a pin
         Repeater {
             model: timeline.markers
             delegate: Item {
@@ -172,26 +198,50 @@ ColumnLayout {
             color: Theme.alpha(Theme.foreground, 0.4)
         }
 
-        // playhead
+        // playhead (its knob grows while it can be / is being dragged)
         Item {
-            visible: timeline.playhead >= timeline.viewStart && timeline.playhead <= timeline.viewEnd
-            x: timeline.xOf(timeline.playhead)
+            objectName: "timelinePlayhead"
+            visible: timeline.shownPlayhead >= timeline.viewStart && timeline.shownPlayhead <= timeline.viewEnd
+            x: timeline.xOf(timeline.shownPlayhead)
+            readonly property bool big: area.scrubbing || (timeline.hover >= 0 && area.containsMouse && area.overPlayhead)
             Rectangle { x: -1; y: 12; width: 2; height: timeline.barHeight - 12; color: Theme.warning }
-            Rectangle { x: -4; y: 9; width: 8; height: 8; radius: 4; color: Theme.warning }
+            Rectangle {
+                x: parent.big ? -6 : -4; y: parent.big ? 7 : 9
+                width: parent.big ? 12 : 8; height: width; radius: width / 2; color: Theme.warning
+            }
         }
 
         MouseArea {
             id: area
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: timeline.pannable ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
+            cursorShape: scrubbing || overPlayhead ? Qt.SizeHorCursor
+                       : timeline.pannable ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
 
             property real pressX: 0
             property double pressStart: 0
             property bool moved: false
+            property bool scrubbing: false
+            property bool overPlayhead: false
 
-            onPressed: mouse => { pressX = mouse.x; pressStart = timeline.viewStart; moved = false }
+            onPressed: mouse => {
+                pressX = mouse.x; pressStart = timeline.viewStart; moved = false
+                if (timeline.nearPlayhead(mouse.x)) {
+                    scrubbing = true
+                    scrubTimer.sent = -1
+                    timeline.scrubTime = timeline.playhead
+                    thumbTimer.stop()
+                    timeline.thumbTime = -1
+                    timeline.scrubStarted()
+                }
+            }
             onPositionChanged: mouse => {
+                overPlayhead = timeline.nearPlayhead(mouse.x)
+                if (scrubbing) {
+                    timeline.scrubTime = timeline.clamp(timeline.timeAt(mouse.x), timeline.boundsStart, timeline.boundsEnd)
+                    timeline.hover = timeline.scrubTime
+                    return
+                }
                 timeline.hover = timeline.timeAt(mouse.x)
                 timeline.hoverMarker = timeline.markerAt(mouse.x, mouse.y)
                 if (!moved)
@@ -210,18 +260,84 @@ ColumnLayout {
                 }
             }
             onReleased: mouse => {
+                if (scrubbing) {
+                    scrubbing = false
+                    timeline.scrubEnded(timeline.scrubTime)
+                    return
+                }
                 if (moved)
                     return
                 const marker = timeline.markerAt(mouse.x, mouse.y)
-                const t = marker ? marker.t : timeline.timeAt(mouse.x)
+                // a marker plays from its start (an event from its pre-event seconds: `seek_t`)
+                const t = marker ? (marker.seek_t ?? marker.t) : timeline.timeAt(mouse.x)
                 timeline.seek(timeline.clamp(t, timeline.boundsStart, timeline.boundsEnd))
             }
+            onCanceled: if (scrubbing) { scrubbing = false; timeline.scrubEnded(timeline.scrubTime) }
             onExited: {
                 timeline.hover = -1
                 timeline.hoverMarker = null
                 thumbTimer.stop()
                 timeline.thumbTime = -1
             }
+        }
+    }
+
+    // per-camera lanes (sync playback)
+    Item {
+        id: laneArea
+        objectName: "timelineLanes"
+        visible: timeline.lanes.length > 1
+        Layout.fillWidth: true
+        Layout.preferredHeight: visible ? timeline.lanes.length * (timeline.laneHeight + 8) : 0
+        clip: true
+        Repeater {
+            model: timeline.lanes
+            delegate: Item {
+                id: lane
+                required property var modelData
+                required property int index
+                readonly property color tint: timeline.laneColors[(modelData.index ?? index) % timeline.laneColors.length]
+                y: index * (timeline.laneHeight + 8)
+                width: laneArea.width
+                height: timeline.laneHeight + 8
+                Rectangle { y: 4; width: parent.width; height: timeline.laneHeight; radius: 2; color: Theme.muted; opacity: 0.6 }
+                Repeater {
+                    model: lane.modelData.ranges.filter(r => r.b > timeline.viewStart && r.a < timeline.viewEnd)
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property real x0: Math.max(0, timeline.xOf(modelData.a))
+                        x: x0
+                        y: 4
+                        width: Math.max(1.5, timeline.xOf(Math.min(modelData.b, timeline.viewEnd)) - x0)
+                        height: timeline.laneHeight
+                        radius: 1
+                        color: lane.tint
+                    }
+                }
+                Text {
+                    x: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: lane.modelData.name
+                    color: Theme.foreground
+                    style: Text.Outline
+                    styleColor: Theme.background
+                    font.family: Theme.font
+                    font.pixelSize: 10
+                }
+            }
+        }
+        // playhead through the lanes
+        Rectangle {
+            visible: timeline.shownPlayhead >= timeline.viewStart && timeline.shownPlayhead <= timeline.viewEnd
+            x: timeline.xOf(timeline.shownPlayhead) - 1
+            width: 2
+            height: parent.height
+            color: Theme.warning
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => timeline.seek(timeline.clamp(timeline.timeAt(mouse.x), timeline.boundsStart, timeline.boundsEnd))
         }
     }
 

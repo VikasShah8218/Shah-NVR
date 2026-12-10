@@ -1,5 +1,5 @@
 import { Check, ChevronsUpDown, Loader2, Search } from "lucide-react"
-import { useMemo, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 import { useCameraOptions } from "@/api/queries"
 import type { CameraOption } from "@/api/types"
 import { ErrorState } from "@/components/common"
@@ -63,29 +63,35 @@ export function CameraPicker({
   label,
   onChange,
   className,
+  trigger,
+  selected,
 }: {
   value: number | null
   /** name of the selected camera (the caller usually has it already) */
   label?: string
   onChange: (c: CameraOption) => void
   className?: string
+  /** own trigger button (e.g. "+ Add camera") instead of the camera name */
+  trigger?: ReactNode
+  /** cameras shown as already chosen (several: synchronized playback) */
+  selected?: (id: number) => boolean
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" aria-expanded={open} className={cn("justify-between font-normal", className)}>
+        {trigger ?? <Button variant="outline" role="combobox" aria-expanded={open} className={cn("justify-between font-normal", className)}>
           <span className={cn("truncate", !label && "text-muted-foreground")}>{label ?? (value != null ? `Camera #${value}` : "Select camera")}</span>
           <ChevronsUpDown className="size-4 opacity-50" />
-        </Button>
+        </Button>}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-2">
         <div className="relative mb-2">
           <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
           <Input autoFocus className="pl-8" placeholder="Search name or #id" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <CameraOptionsList className="max-h-72 overflow-y-auto" search={search} isSelected={(c) => c.id === value}
+        <CameraOptionsList className="max-h-72 overflow-y-auto" search={search} isSelected={(c) => (selected ? selected(c.id) : c.id === value)}
           onPick={(c) => { onChange(c); setOpen(false) }} />
       </PopoverContent>
     </Popover>

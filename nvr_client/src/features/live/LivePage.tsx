@@ -6,7 +6,9 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Flag,
   Folder,
+  History,
   ImageDown,
   Maximize,
   MoreVertical,
@@ -24,8 +26,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { ApiError, unwrap } from "@/api/client"
-import { useCameraOptions, useCamerasByIds, useCentral, useGroupSearch, useLive } from "@/api/queries"
-import type { Camera, CameraGroup, CameraOption, GroupDetail } from "@/api/types"
+import { useCameraOptions, useCamerasByIds, useCentral, useCreateEvent, useGroupSearch, useHierarchySchema, useLive } from "@/api/queries"
+import type { Camera, CameraGroup, CameraOption, GroupDetail, LocationNodeDetail } from "@/api/types"
 import { EmptyState, ErrorState, Loading } from "@/components/common"
 import { DigitalZoom } from "@/components/DigitalZoom"
 import { StatusDot } from "@/components/StatusBadge"
@@ -46,6 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { GroupTree } from "@/features/groups/GroupTree"
+import { LocationTree } from "@/features/hierarchy/LocationTree"
 import { useTreeExpanded } from "@/features/groups/useTreeExpanded"
 import { revealKeys } from "@/lib/groupTree"
 import { type Paged, pageCount } from "@/lib/pager"
@@ -55,6 +58,7 @@ import { useDebounced } from "@/lib/usePaged"
 import { cn } from "@/lib/utils"
 import { LivePlayer, pickStream, saveSnapshot } from "./LivePlayer"
 import { PtzOverlay } from "./PtzOverlay"
+import { playbackLinkFor } from "../playback/syncUrl"
 
 const LAYOUTS = [1, 4, 9, 16] as const
 type Layout = (typeof LAYOUTS)[number]
@@ -71,14 +75,19 @@ interface LiveState {
 }
 
 interface GridScope {
-  groupId: number
+  /** a camera group (and its sub-groups), or a location (and everything below it) */
+  groupId?: number
+  locationId?: number
   name: string
 }
 
 const SIDEBAR_TAB_KEY = "shah-nvr.live.sidebarTab"
-type SidebarTab = "groups" | "all"
+type SidebarTab = "groups" | "locations" | "all"
 
-const scopeParams = (scope?: GridScope) => (scope ? { group_id: scope.groupId, recursive: true } : {})
+const scopeParams = (scope?: GridScope) => (!scope ? {}
+  : scope.locationId != null ? { location_node_id: scope.locationId }
+    : { group_id: scope.groupId, recursive: true })
+const scopeKey = (scope?: GridScope) => (!scope ? null : scope.locationId != null ? `loc-${scope.locationId}` : `grp-${scope.groupId}`)
 
 type OptionsPage = Paged<CameraOption>
 
@@ -87,7 +96,7 @@ type OptionsPage = Paged<CameraOption>
 function useGridPages(scope?: GridScope) {
   const { url, api, poll } = useCentral()
   const count = useQuery({
-    queryKey: [url, "cameras", "options", "enabled-count", scope?.groupId ?? null],
+    queryKey: [url, "cameras", "options", "enabled-count", scopeKey(scope)],
     queryFn: () => unwrap<OptionsPage>(api.GET("/api/v1/cameras/options", {
       params: { query: { enabled: true, limit: 1, ...scopeParams(scope) } },
     })),
@@ -116,7 +125,12 @@ export function LivePage() {
   const gridRef = useRef<HTMLDivElement>(null)
   const { api } = useCentral()
   const navigate = useNavigate()
-  const [tab, setTabNow] = useState<SidebarTab>(() => (readStored<string>(SIDEBAR_TAB_KEY, "groups") === "all" ? "all" : "groups"))
+  const [tab, setTabNow] = useState<SidebarTab>(() => {
+    const t = readStored<string>(SIDEBAR_TAB_KEY, "groups")
+    return t === "all" || t === "locations" ? t : "groups"
+  })
+  const hasLocations = (useHierarchySchema().data?.levels.length ?? 0) > 0
+  const locationExpanded = useTreeExpanded("shah-nvr.live.locations.expanded")
   const setTab = (t: SidebarTab) => {
     setTabNow(t)
     writeStored(SIDEBAR_TAB_KEY, t)
@@ -149,7 +163,7 @@ export function LivePage() {
   const [paging, setPaging] = useState(false)
   const showGridPage = async (page: number, scope: GridScope | undefined = state.scope) => {
     let target = page
-    if (scope?.groupId === state.scope?.groupId) {
+    if (scopeKey(scope) === scopeKey(state.scope)) {
       if (gridPages == null) return
       target = ((page - 1 + gridPages) % gridPages) + 1 // wraps around: last page › first page
     }
@@ -181,6 +195,17 @@ export function LivePage() {
       toast.error(error instanceof Error ? error.message : String(error))
     }
   }
+  const playLocation = (n: { id: number; name: string }) => {
+    setCameraPicker(false)
+    void showGridPage(1, { locationId: n.id, name: n.name })
+  }
+  const playLocationById = async (nodeId: number) => {
+    try {
+      playLocation(await unwrap<LocationNodeDetail>(api.GET("/api/v1/hierarchy/nodes/{node_id}", { params: { path: { node_id: nodeId } } })))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    }
+  }
   const revealGroup = (g: CameraGroup) => {
     treeExpanded.open([...revealKeys(g.path), String(g.id)])
     setTab("groups")
@@ -190,7 +215,7 @@ export function LivePage() {
   const scopeGone = !!state.scope && grid.error instanceof ApiError && grid.error.status === 404
   useEffect(() => {
     if (!scopeGone) return
-    toast.info(`Group "${state.scope?.name}" no longer exists: showing all cameras`)
+    toast.info(`"${state.scope?.name}" no longer exists: showing all cameras`)
     save({ ...state, scope: undefined, page: undefined })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the scope disappears
   }, [scopeGone])
@@ -241,20 +266,36 @@ export function LivePage() {
     />
   )
 
+  const locationTree = (big: boolean) => (
+    <LocationTree
+      expanded={locationExpanded}
+      showCameras
+      draggable={!big}
+      onPickCamera={(c) => place(c.id)}
+      cameraBadge={(c) => (visible.includes(c.id) ? <span className="text-[10px] text-primary">on view</span> : null)}
+      actions={(n) => (
+        <Button variant="ghost" size="icon-sm" title={`Play ${n.name} on the grid`} aria-label={`Play ${n.name}`}
+          disabled={n.cameras_total === 0} onClick={() => playLocation(n)}><Play /></Button>
+      )}
+      emptyText={<>No locations yet. <Link className="text-primary hover:underline" to="/locations">Set up locations</Link>.</>}
+    />
+  )
+
   const sidebarBody = (big: boolean) => (
     searching ? (
       <>
         <GroupSearchResults q={query} big={big} onReveal={revealGroup} onPlay={playGroup} />
         {cameraList(big)}
       </>
-    ) : tab === "groups" ? groupTree(big) : cameraList(big)
+    ) : tab === "groups" ? groupTree(big) : tab === "locations" && hasLocations ? locationTree(big) : cameraList(big)
   )
 
   const sidebarTabs = (
     <ToggleGroup type="single" variant="outline" size="sm" className="w-full" value={tab}
       onValueChange={(v) => v && setTab(v as SidebarTab)}>
       <ToggleGroupItem value="groups" className="flex-1">Groups</ToggleGroupItem>
-      <ToggleGroupItem value="all" className="flex-1">All cameras</ToggleGroupItem>
+      {hasLocations && <ToggleGroupItem value="locations" className="flex-1">Locations</ToggleGroupItem>}
+      <ToggleGroupItem value="all" className="flex-1">{hasLocations ? "All" : "All cameras"}</ToggleGroupItem>
     </ToggleGroup>
   )
 
@@ -303,6 +344,13 @@ export function LivePage() {
               <SelectItem value="hls">LL-HLS only</SelectItem>
             </SelectContent>
           </Select>
+          {can(Perm.PLAYBACK) && visible.some((id) => id != null) && (
+            <Button variant="outline" size="sm" data-testid="live-to-playback"
+              title="Play the recordings of the cameras on this grid (first 6) in sync, from 1 minute ago"
+              onClick={() => navigate(playbackLinkFor(visible.filter((id): id is number => id != null), new Date(Date.now() - 60_000)))}>
+              <History className="size-4" /> Playback these cameras
+            </Button>
+          )}
           {state.scope && (
             <span className="flex items-center gap-1 rounded-lg border bg-accent/40 py-0.5 pr-0.5 pl-2 text-xs" title="Grid pages run through this group (and its sub-groups)">
               <Folder className="size-3.5 shrink-0 text-primary/80" />
@@ -357,6 +405,8 @@ export function LivePage() {
                     if (id) place(id, i)
                     const groupId = Number(e.dataTransfer.getData("text/group-id"))
                     if (groupId) void playGroupById(groupId)
+                    const locationId = Number(e.dataTransfer.getData("text/location-id"))
+                    if (locationId) void playLocationById(locationId)
                   }}
                   className={cn(
                     "relative min-h-0 overflow-hidden rounded-md ring-1 ring-border",
@@ -488,7 +538,7 @@ function CameraOptionList({
         >
           <StatusDot status={c.status} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{c.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{c.name}</span>{c.kind === "mobile" && <FieldBadge state={c.field_state} small />}</span>
             {searching && c.group_path && <span className="block truncate text-[11px] text-muted-foreground">{c.group_path}</span>}
           </span>
           {visible.includes(c.id) && <span className={cn("text-primary", big ? "text-xs" : "text-[10px]")}>on view</span>}
@@ -503,6 +553,29 @@ function CameraOptionList({
         </Button>
       )}
     </>
+  )
+}
+
+/** An ended field live stays this long on the grid with a notice, then the tile is cleared (plan 55). */
+const FIELD_ENDED_TILE_MS = 6000
+
+/** Field Streams (plan 51): a phone / drone feed shows whether it is live, waiting for the reconnect, or over. */
+const FIELD_BADGE: Record<string, { label: string; tone: string }> = {
+  waiting: { label: "WAITING", tone: "bg-muted-foreground/70" },
+  live: { label: "LIVE", tone: "bg-success/85" },
+  reconnecting: { label: "RECONNECTING", tone: "bg-warning/90 text-black" },
+  ended: { label: "ENDED", tone: "bg-muted-foreground/70" },
+  closed: { label: "ENDED", tone: "bg-muted-foreground/70" },
+}
+
+function FieldBadge({ state, small }: { state?: string | null; small?: boolean }) {
+  const b = state ? FIELD_BADGE[state] : undefined
+  if (!b) return null
+  return (
+    <span className={cn("shrink-0 rounded px-1 font-semibold text-white", small ? "text-[9px]" : "text-[10px]", b.tone,
+      state === "reconnecting" && "animate-pulse")}>
+      {b.label}
+    </span>
   )
 }
 
@@ -523,7 +596,16 @@ function LiveTile({
   onExpand: () => void
 }) {
   const navigate = useNavigate()
-  const live = useLive(camera.id)
+  const { can } = useAuth()
+  const markEvent = useCreateEvent()
+  // Field Streams (plan 55): an ended phone live is over: no player, no reconnects; the tile leaves the grid soon
+  const fieldEnded = camera.kind === "mobile" && (camera.field_state === "ended" || camera.field_state === "closed")
+  const live = useLive(fieldEnded ? null : camera.id)
+  useEffect(() => {
+    if (!fieldEnded) return
+    const t = window.setTimeout(onRemove, FIELD_ENDED_TILE_MS)
+    return () => window.clearTimeout(t)
+  }, [fieldEnded]) // eslint-disable-line react-hooks/exhaustive-deps -- onRemove is a new closure every render
   const [override, setOverride] = useState<LiveProtocol | null>(null)
   const videoEl = useRef<HTMLVideoElement | null>(null)
   const setVideo = useCallback((v: HTMLVideoElement | null) => {
@@ -531,6 +613,7 @@ function LiveTile({
   }, [])
   const protocol = override ?? gridProtocol
   const recording = camera.streams.some((s) => s.record && s.status === "RECORDING")
+  const standby = !recording && camera.streams.some((s) => s.record && s.status === "EVENT_STANDBY")
   const [reconnects, setReconnects] = useState(0) // ↻: bump = fresh connection
 
   const copyRtsp = () => {
@@ -541,13 +624,25 @@ function LiveTile({
 
   return (
     <div className="group relative size-full" onDoubleClick={onExpand}>
-      <LivePlayer cameraId={camera.id} profile={profile} protocol={protocol} suspended={suspended} className="size-full" onVideo={setVideo}
-        reconnectSignal={reconnects} />
+      {fieldEnded ? (
+        <div className="grid size-full place-items-center bg-video px-3 text-center text-sm text-white/80">
+          <span>Live ended by the field user<span className="mt-1 block text-xs text-white/50">Recording stays in Playback · removing this tile…</span></span>
+        </div>
+      ) : (
+        <LivePlayer cameraId={camera.id} profile={profile} protocol={protocol} suspended={suspended} className="size-full" onVideo={setVideo}
+          reconnectSignal={reconnects} />
+      )}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 overflow-hidden bg-gradient-to-b from-black/60 to-transparent px-2 py-1.5 text-xs text-white">
         <span className="min-w-0 flex-1 truncate font-medium">{camera.name}</span>
+        <FieldBadge state={camera.kind === "mobile" ? camera.field_state : null} />
         {recording && (
           <span className="flex shrink-0 items-center gap-1 rounded bg-danger/80 px-1 text-[10px] font-semibold">
             <span className="size-1.5 animate-pulse rounded-full bg-white" /> REC
+          </span>
+        )}
+        {standby && (
+          <span className="shrink-0 rounded bg-warning/80 px-1 text-[10px] font-semibold text-black" title="Event recording: video is kept only around events">
+            EVENT
           </span>
         )}
         <span className="shrink-0 text-white/60">{profile}</span>
@@ -582,6 +677,11 @@ function LiveTile({
               <DropdownMenuItem onClick={() => saveSnapshot(videoEl.current, camera.name) || toast.error("No video frame yet")}>
                 <ImageDown className="size-4" /> Snapshot
               </DropdownMenuItem>
+              {can(Perm.BOOKMARKS_EDIT) && (
+                <DropdownMenuItem onClick={() => markEvent.mutate({ cameraId: camera.id, body: { type: "manual", duration_seconds: 0, ongoing: false } })}>
+                  <Flag className="size-4" /> Mark event now
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={copyRtsp}>
                 <Copy className="size-4" /> Copy RTSP URL
               </DropdownMenuItem>

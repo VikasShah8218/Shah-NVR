@@ -12,6 +12,9 @@ from dataclasses import dataclass
 RATES = [0.5, 1, 2, 4, 8, 16]
 REVERSE_TICK_MS = 100
 EXACT_SEEK_MAX_RATE = 2  # above this, seek to keyframes (cheap) instead of exact frames
+# From this speed on, play the keyframes-only ("trick") playlist: 16x then decodes ~16 frames/s instead of ~480
+# (docs/IFRAME_SCRUBBING_PLAN.md). Between the 4x and 8x rates, so sync's +-10 % speed nudge never crosses it.
+TRICK_MIN_RATE = 6
 
 
 @dataclass(frozen=True)
@@ -33,3 +36,8 @@ def reverse_done(target: float, floor: float = 0.0) -> bool:
 def seek_precision(rate: float) -> str:
     """Exact frames at slow reverse; keyframe seeks when going fast (one decode per seek)."""
     return "exact" if rate <= EXACT_SEEK_MAX_RATE else "keyframes"
+
+
+def uses_trick(rate: float) -> bool:
+    """Keyframes only at this (nominal) speed? Full decode up to 4x, keyframes from 8x."""
+    return abs(rate) >= TRICK_MIN_RATE

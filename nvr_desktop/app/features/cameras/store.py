@@ -16,13 +16,14 @@ from app.core.context import AppContext
 from app.core.auth.permissions import CAMERA_READ
 from app.core.paged_store import PagedStore
 from app.features.cameras import forms
+from app.features.hierarchy.forms import placement_changed
 
 CAMERA_ROLES = [
     "id", "name", "description", "username", "has_password", "enabled", "retention_days",
     "created_at", "updated_at", "streams", "assignment", "lastSegment", "recordStatus",
     "onvif_host", "onvif_port", "manufacturer", "deviceModel", "firmware", "serial", "mac",
     "onvif_services", "onvif_reachable", "clock_offset_seconds", "onvif_checked_at",
-    "expose_via_onvif", "has_ptz", "group_id", "group_path",
+    "expose_via_onvif", "has_ptz", "group_id", "group_path", "location",
 ]
 
 # Server-side filters of the Cameras page (same as the web).
@@ -33,6 +34,7 @@ FILTERS = {
     "not_recording": {"enabled": True, "status": "NOT_RECORDING"},
     "connecting": {"enabled": True, "status": "CONNECTING"},
     "ungrouped": {"ungrouped": True},
+    "unplaced": {"unplaced": True},  # location hierarchy: on no location
 }
 FILTER_OPTIONS = [
     {"value": "all", "label": "All cameras"},
@@ -41,6 +43,7 @@ FILTER_OPTIONS = [
     {"value": "not_recording", "label": "Not recording"},
     {"value": "connecting", "label": "Connecting"},
     {"value": "ungrouped", "label": "Ungrouped"},
+    {"value": "unplaced", "label": "No location"},
 ]
 
 
@@ -66,6 +69,7 @@ class CamerasStore(PagedStore):
         super().__init__(ctx, CAMERA_ROLES, poll_seconds=ctx.prefs.pollSeconds, parent=parent)
         self._filter = "all"
         self._group_filter = 0  # camera group filter (the group and its sub-groups); 0 = any group
+        self._location_filter = 0  # location filter (the location and everything below it); 0 = any location
         self._known: dict[int, dict] = {}  # id -> camera (current page + tracked cameras)
         self._tracked: dict[str, set[int]] = {}  # consumer -> camera ids it shows
         self._revision = 0
@@ -76,6 +80,8 @@ class CamerasStore(PagedStore):
     # ------------------------------------------------------------------ the Cameras page (paged)
     def _load(self, limit: int, offset: int):
         scope = {"group_id": self._group_filter, "recursive": True} if self._group_filter and self._filter != "ungrouped" else {}
+        if self._location_filter and self._filter != "unplaced":
+            scope["location_node_id"] = self._location_filter
         rows, total = self.api.cameras(q=self._query, limit=limit, offset=offset, **FILTERS[self._filter], **scope)
         return [_decorate(c.to_qml()) for c in rows], total
 
@@ -109,7 +115,18 @@ class CamerasStore(PagedStore):
             self.filterChanged.emit()
             self.reset()
 
+    @Slot(int)
+    def setLocationFilter(self, node_id: int) -> None:
+        node_id = max(0, node_id)
+        if node_id != self._location_filter:
+            self._location_filter = node_id
+            if node_id and self._filter == "unplaced":
+                self._filter = "all"
+            self.filterChanged.emit()
+            self.reset()
+
     filter = Property(str, lambda self: self._filter, notify=filterChanged)
+    locationFilter = Property(int, lambda self: self._location_filter, notify=filterChanged)
     groupFilter = Property(int, lambda self: self._group_filter, notify=filterChanged)
     filterOptions = Property("QVariantList", lambda self: FILTER_OPTIONS, constant=True)
 
@@ -170,8 +187,16 @@ class CamerasStore(PagedStore):
     @Slot("QVariant")
     def create(self, form) -> None:
         body = forms.create_body(form)
+        place = forms.placement_of(form)
+
+        def run():
+            camera = self.api.create_camera(body)
+            if place and placement_changed(None, place):  # location hierarchy: saved after the camera
+                self.api.set_placement(camera.id, place)
+            return camera.to_qml()
+
         self.act(
-            lambda: self.api.create_camera(body).to_qml(),
+            run,
             success=lambda c: f'Camera "{c["name"]}" added',
             after=lambda c: (self.saved.emit(c["id"]), self._after_change(c["id"])),
         )
@@ -181,9 +206,12 @@ class CamerasStore(PagedStore):
         original = self.byId(camera_id) or {"streams": []}
         body = forms.update_body(form)
         diff = forms.stream_diff(original["streams"], form)
+        place = forms.placement_of(form)
 
         def run():
             self.api.update_camera(camera_id, body)
+            if place and placement_changed(original.get("location"), place):
+                self.api.set_placement(camera_id, place)
             for stream in diff["add"]:
                 self.api.add_stream(camera_id, stream)
             for change in diff["update"]:

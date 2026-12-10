@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { frameStepTarget, RATES, reverseDone, reverseTarget } from "../src/features/playback/transport.ts"
+import { frameStepTarget, RATES, reverseDone, reverseTarget, TRICK_MIN_RATE, usesTrick } from "../src/features/playback/transport.ts"
 
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`)
 
@@ -37,4 +37,11 @@ test("reverse stops at zero and reports done", () => {
 
 test("rates include the old ones plus 16x", () => {
   for (const r of [0.5, 1, 2, 4, 8, 16]) assert.ok(RATES.includes(r))
+})
+
+test("keyframes only from 8x; sync's ±10 % nudge never crosses the threshold", () => {
+  assert.deepEqual(RATES.filter(usesTrick), [8, 16])
+  assert.equal(usesTrick(4 * 1.1), false)
+  assert.equal(usesTrick(8 * 0.9), true)
+  assert.ok(TRICK_MIN_RATE > 4 && TRICK_MIN_RATE < 8)
 })

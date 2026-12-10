@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     HLS_PART_SECONDS: float = 0.2
     WEBRTC_PORT: int = 8889
     WEBRTC_UDP_PORT: int = 8189
+    # Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): phones on mobile data whose UDP is blocked fall
+    # back to WebRTC over TCP on this port (0 = off). Open it (TCP) in the firewall like WEBRTC_UDP_PORT (UDP).
+    WEBRTC_TCP_PORT: int = 8189
+    FIELD_ENABLED: bool = True  # accept pushed video (publisher paths) and clip uploads
+    FIELD_RTMP_ENABLED: bool = False  # also take RTMP pushes (drones, OBS): rtmp://node:RTMP_PORT/cam-N/main?t=...
+    RTMP_PORT: int = 1935
+    FIELD_SRT_ENABLED: bool = False  # also take SRT pushes: streamid=publish:cam-N/main:t:<token>
+    SRT_PORT: int = 8890
 
     # H5 virtual ONVIF NVR. Desired enable/name come from central; the secret stays on this node.
     ONVIF_AUTH_MODE: str = "local"
@@ -71,6 +79,12 @@ class Settings(BaseSettings):
     SEGMENT_SECONDS: int = 60  # length of one recorded chunk
     PART_SECONDS: float = 1.0  # MediaMTX fMP4 fragment length (= max data lost on power cut)
     HLS_PART_TARGET_SECONDS: float = 4.0  # playback part length (grouped on keyframes)
+    # Event recording (docs/EVENT_RECORDING_PLAN.md): cameras that can be in event mode record shorter chunks
+    # (whole chunks are kept or deleted); a held chunk no event covers is deleted this long after its pre-event
+    # seconds have passed (time for a late event to arrive); a camera down this long makes a video_loss event.
+    EVENT_SEGMENT_SECONDS: int = 10
+    EVENT_GRACE_SECONDS: int = 30
+    VIDEO_LOSS_SECONDS: int = 15
 
     # Loops
     HEARTBEAT_INTERVAL_SECONDS: int = 5
@@ -78,8 +92,17 @@ class Settings(BaseSettings):
     SCAN_INTERVAL_SECONDS: int = 5
     UPLOAD_INTERVAL_SECONDS: int = 3
     STATUS_INTERVAL_SECONDS: int = 10
+    EVENT_INTERVAL_SECONDS: int = 5
     DELETION_INTERVAL_SECONDS: int = 60
     ONVIF_CHECK_INTERVAL_SECONDS: float = 300  # camera reachable + clock offset (no login, see app/onvif/health.py)
+    # Camera events from ONVIF PullPoint (docs/ONVIF_EVENTS_PLAN.md §5): node-wide switch, start-up pacing, timing
+    ONVIF_EVENTS_ENABLED: bool = True
+    ONVIF_EVENTS_CONCURRENCY: int = 20
+    ONVIF_EVENTS_PULL_SECONDS: int = 10
+    ONVIF_EVENTS_RENEW_SECONDS: int = 30
+    # Camera analytics (docs/ONVIF_ANALYTICS_EVENTS_PLAN.md A4): new events per kind per minute per camera; above it
+    # they are counted, not stored, and the status says "busy"
+    ONVIF_ANALYTICS_PER_MINUTE: int = 30
     BACKFILL_INTERVAL_SECONDS: float = 5
     EXPORT_INTERVAL_SECONDS: float = 3
     EXPORT_FILE_TTL_HOURS: int = 24
@@ -87,15 +110,57 @@ class Settings(BaseSettings):
     # Disk protection: above MAX, delete oldest recordings until below TARGET.
     STORAGE_CHECK_INTERVAL_SECONDS: float = 10
     ADDRESS_CHECK_INTERVAL_SECONDS: float = 120  # re-detect the LAN IP (PUBLIC_HOST=auto)  # health / space of every storage volume
+
+    # Signed media links (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md §6). Off = everything plays without
+    # a token, as before. On = MediaMTX asks this agent about every new viewer (RTSP / HLS / WebRTC) and recorded
+    # media / export files need a valid token; viewers on this PC (127.0.0.1) are always allowed.
+    MEDIA_AUTH: bool = False
+    MEDIA_TOKEN_SECRET: str = ""  # the same as central's (never commit it)
+    MEDIA_TOKEN_SECRET_OLD: str = ""
+
+    # Node authentication (docs/NODE_AUTH_PLAN.md): calls to / from central are signed with this node's own key,
+    # which central gives once at registration (signed with NODE_ENROLL_SECRET, the same value as central's).
+    # off = as before; log = checked and logged, let through; enforce = unsigned / bad calls refused (401).
+    NODE_AUTH: str = "off"
+    NODE_ENROLL_SECRET: str = ""
+    NODE_AUTH_SKEW_SECONDS: int = 300
+    # Browser origins allowed to read this node's API (web client). Comma list; "*" = any (the old behaviour).
+    CORS_ORIGINS: str = "*"
+    # Recorded HLS keeps playing past the link's expiry while the player keeps fetching (D-E9, §6.5)
+    HLS_STICKY_IDLE_SECONDS: int = 30
+    HLS_STICKY_MAX_HOURS: float = 0  # 0 = no limit
+
+    # External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md §6): this node downloads and keeps
+    # files that did not come from our cameras (ENS meeting recordings). Its own folder, never touched by camera
+    # retention. Needs internet out to the ENS host (443).
+    EXTVIDEO_ENABLED: bool = False
+    EXTVIDEO_DIR: Path = Path("./data/external_videos")
+    EXTVIDEO_MIN_FREE_GB: float = 20.0  # never fill the disk below this
+    EXTVIDEO_DOWNLOAD_PROXY: str = ""  # e.g. http://proxy:3128 where only a proxy reaches the internet
+    EXTVIDEO_INTERVAL_SECONDS: float = 5
+    # extra certificate(s) to trust for ENS downloads (PEM; e.g. a LAN ENS with a self-signed cert), on top of the
+    # normal CA list. Relative paths are relative to the media_node folder. Certificate checks are never switched off.
+    EXTVIDEO_CA_FILE: str = ""
     DISK_MAX_USED_PERCENT: float = 95.0
     DISK_TARGET_USED_PERCENT: float = 92.0
     DISK_MIN_KEEP_HOURS: float = 1.0  # never auto-delete recordings younger than this
 
-    @field_validator("DATA_DIR", "RECORDINGS_DIR", "EXPORTS_DIR", "MEDIAMTX_BIN")
+    @field_validator("DATA_DIR", "RECORDINGS_DIR", "EXPORTS_DIR", "MEDIAMTX_BIN", "EXTVIDEO_DIR")
     @classmethod
     def relative_to_base(cls, v: Path) -> Path:
         """Relative paths in .env are relative to the media_node folder, not the working directory."""
         return (v if v.is_absolute() else BASE_DIR / v).resolve()
+
+    @field_validator("FFMPEG_BIN", "FFPROBE_BIN")
+    @classmethod
+    def bundled_ffmpeg(cls, v: str) -> str:
+        """A bare name that is not on PATH falls back to the copy shipped in media_node/bin (next to MediaMTX)."""
+        import shutil
+        if v and os.sep not in v and "/" not in v and not shutil.which(v):
+            bundled = BASE_DIR / "bin" / (v if v.lower().endswith(".exe") or os.name != "nt" else v + ".exe")
+            if bundled.is_file():
+                return str(bundled)
+        return v
 
     @property
     def public_host(self) -> str:

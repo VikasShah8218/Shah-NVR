@@ -15,15 +15,18 @@ import logging
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 
+from app.mediaauth import service as mediaauth
+from app.nodeauth import service as nodeauth
 from app.recordings.models import LocalSegment
 from app.recordings.schemas import LocalSegmentOut, LocalSegmentPage
 from app.recordings.services import file_exists, read_slice
 from app.recordings.thumbnails import ThumbnailError, clamp_width, thumb_slot, thumbnails
 from app.recordings.utils import (
     Mp4IndexError,
+    keyframe_segment,
     rebase_timestamps,
     video_only_init,
     video_only_part,
@@ -32,7 +35,8 @@ from app.recordings.utils import (
 from app.storage.services import storage
 from settings.settings import settings
 
-router = APIRouter(prefix="/api/v1", tags=["Recorded media"])
+# MEDIA_AUTH on: every media request needs ?t= (checked in _segment once the camera is known; 40_EXTERNAL_STREAM_API_PLAN §6.2)
+router = APIRouter(prefix="/api/v1", tags=["Recorded media"], dependencies=[Depends(mediaauth.capture_request)])
 logger = logging.getLogger("node.recordings")
 _audio_jobs = asyncio.Semaphore(4)
 
@@ -44,6 +48,7 @@ async def _segment(segment_id: UUID) -> tuple[LocalSegment, Path]:
     seg = await LocalSegment.get_or_none(id=segment_id)
     if seg is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Recording not found on this node")
+    mediaauth.require("rec", seg.camera_id, sticky=True)
     volume = storage.get(seg.volume_id)
     if volume is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The storage holding this recording was removed")
@@ -83,6 +88,29 @@ async def media_part(segment_id: UUID, index: int, video_only: bool = False):
             except Mp4IndexError as exc:  # not MediaMTX's layout: the original part is still correct
                 logger.warning("Serving segment %s part %d with all tracks: %s", segment_id, index, exc)
     return Response(bytes(data), media_type="video/mp4", headers=CACHE_HEADERS)
+
+
+KEYFRAME_MAX_PARTS = 8
+
+
+@router.get(
+    "/media/{segment_id}/keyframes/{index}.m4s",
+    summary="Keyframes only of parts index..index+count-1 (fast playback / scrubbing; pair with init.mp4?video_only)",
+)
+async def media_keyframes(segment_id: UUID, index: int, count: int = Query(default=1, ge=1, le=KEYFRAME_MAX_PARTS)):
+    """Each keyframe lasts until the next one, so the segment plays as long as the parts it replaces."""
+    seg, root = await _segment(segment_id)
+    if not 0 <= index < len(seg.parts):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Part not found")
+    last = seg.parts[min(len(seg.parts), index + count) - 1]
+    start, end = seg.parts[index]["o"], last["o"] + last["s"]
+    try:
+        data = await asyncio.to_thread(
+            keyframe_segment, root / seg.rel_path, seg.init_size, start, end, seg.tracks, seg.start_time, index + 1,
+        )
+    except Mp4IndexError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No keyframes: {exc}") from exc
+    return Response(data, media_type="video/mp4", headers=CACHE_HEADERS)
 
 
 @router.get("/media/{segment_id}/file.mp4")
@@ -152,7 +180,7 @@ async def media_thumb(segment_id: UUID, at_ms: int = 0, w: int | None = None):
     return Response(data, media_type="image/jpeg", headers=CACHE_HEADERS)
 
 
-@router.get("/segments", response_model=LocalSegmentPage, summary="Chunks stored on this node, newest first (paged)")
+@router.get("/segments", dependencies=[Depends(nodeauth.require_reader)], response_model=LocalSegmentPage, summary="Chunks stored on this node, newest first (paged)")
 async def list_local_segments(
     camera_id: int | None = None,
     limit: int = Query(50, ge=1, le=1000),

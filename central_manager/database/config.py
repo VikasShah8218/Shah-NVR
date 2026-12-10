@@ -3,12 +3,19 @@ from settings.settings import settings
 APP_MODELS = [
     "app.cameras.models",
     "app.groups.models",
+    "app.hierarchy.models",
+    "app.schedules.models",
     "app.nodes.models",
     "app.assignments.models",
     "app.recordings.models",
     "app.bookmarks.models",
+    "app.events.models",
     "app.access.models",
     "app.audit.models",
+    "app.extapi.models",
+    "app.extvideo.models",
+    "app.field.models",
+    "app.runtime.models",
 ]
 
 # Used by both the application and Aerich (`aerich init -t database.config.TORTOISE_ORM`).

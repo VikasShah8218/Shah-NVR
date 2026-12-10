@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import App
 import "../../theme"
 import "../../components"
+import "../schedules"
 
 // Add / edit a camera (port of CameraFormSheet.tsx). Validation and the stream diff run in Python
 // (app/features/cameras/forms.py) so both clients behave the same.
@@ -14,6 +15,8 @@ Sheet {
     property var errors: []
     property int groupId: 0          // camera group (0 = none)
     property string groupLabel: ""
+    property int locationId: 0       // location hierarchy (0 = none); saved after the camera
+    property string locationLabel: ""
 
     title: camera ? "Edit " + camera.name : "Add camera"
     description: "The scheduler assigns the camera to a media node within a few seconds; recorded streams start recording right away."
@@ -32,6 +35,17 @@ Sheet {
         ptzSwitch.checked = cam ? !!cam.has_ptz : false
         groupId = cam && cam.group_id ? cam.group_id : 0
         groupLabel = cam && cam.group_path ? cam.group_path : ""
+        const place = cam && cam.location ? cam.location : null
+        locationId = place && place.node_id ? place.node_id : 0
+        locationLabel = place && place.path_label ? place.path_label : ""
+        latField.text = place && place.lat !== null && place.lat !== undefined ? String(place.lat) : ""
+        lonField.text = place && place.lon !== null && place.lon !== undefined ? String(place.lon) : ""
+        headingField.text = place && place.heading !== null && place.heading !== undefined ? String(place.heading) : ""
+        recording.mode = cam ? (cam.recording_mode || "always") : "always"
+        recording.scheduleId = cam && cam.recording_schedule_id ? cam.recording_schedule_id : 0
+        recording.events = Schedules.eventSettingsOf(cam)
+        recording.current = cam ? { mode: cam.recording_mode || "always", scheduleId: cam.recording_schedule_id || 0,
+                                     state: Schedules.cameraState(cam), nextChange: cam.recording_next_change || "" } : null
         streams.clear()
         if (cam) {
             for (const s of cam.streams)
@@ -52,7 +66,12 @@ Sheet {
         return {
             name: nameField.text, description: descField.text, username: userField.text, password: passField.text,
             retention_days: retentionField.text, keep_until_full: untilFullSwitch.checked,
-            enabled: enabledSwitch.checked, has_ptz: ptzSwitch.checked, group_id: groupId, streams: list
+            enabled: enabledSwitch.checked, has_ptz: ptzSwitch.checked, group_id: groupId,
+            recording_mode: recording.mode, recording_schedule_id: recording.scheduleId, events: recording.events,
+            streams: list,
+            // only when the Location row is shown (a location hierarchy exists)
+            placement: Locations.hasLevels ? { node_id: locationId, lat: latField.text, lon: lonField.text,
+                                               heading: headingField.text } : null
         }
     }
 
@@ -91,6 +110,36 @@ Sheet {
             onPicked: (id, label) => { sheet.groupId = id; sheet.groupLabel = label }
         }
     }
+    FormField {
+        visible: Locations.hasLevels
+        label: "Location"
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            LocationPicker {
+                objectName: "cameraLocationPicker"
+                Layout.fillWidth: true
+                value: sheet.locationId
+                label: sheet.locationLabel
+                noneLabel: "No location"
+                onPicked: (id, label) => { sheet.locationId = id; sheet.locationLabel = label }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                AppInput { id: latField; objectName: "cameraLatField"; placeholderText: "Own latitude"; Layout.fillWidth: true }
+                AppInput { id: lonField; objectName: "cameraLonField"; placeholderText: "Own longitude"; Layout.fillWidth: true }
+                AppInput { id: headingField; objectName: "cameraHeadingField"; placeholderText: "Heading °"; Layout.preferredWidth: 110 }
+            }
+            AppText {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                variant: "small"
+                text: "Own point and heading are optional: without them the camera uses its location's point."
+            }
+        }
+    }
     RowLayout {
         Layout.fillWidth: true
         spacing: 12
@@ -127,6 +176,7 @@ Sheet {
             Layout.fillWidth: true
         }
     }
+    RecordingFields { id: recording; objectName: "cameraRecording"; Layout.fillWidth: true }
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: enabledRow.implicitHeight + 20
@@ -244,7 +294,10 @@ Sheet {
                     onTextEdited: streams.setProperty(streamBox.index, "source_url", text)
                 }
                 AppText {
-                    text: streamBox.record ? "Recorded continuously and available live." : "Live only: connects to the camera when someone watches."
+                    text: streamBox.record ? (recording.mode === "always" ? "Recorded continuously and available live."
+                        : recording.mode === "never" ? "Recording is off for this camera (Recording: Never); live view works."
+                        : recording.mode === "event" ? "Recorded around events only; always available live."
+                        : "Recorded on the camera's schedule; always available live.") : "Live only: connects to the camera when someone watches."
                     variant: "small"
                     font.pixelSize: 11
                 }

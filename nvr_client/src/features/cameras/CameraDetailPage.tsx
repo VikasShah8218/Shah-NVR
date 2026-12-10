@@ -17,6 +17,7 @@ import { formatBytes, retentionLabel, timeAgo } from "@/lib/format"
 import { deviceLabel } from "@/lib/onvif"
 import { useSettings } from "@/lib/settings"
 import { DAY, fmtDateTime } from "@/lib/time"
+import { nowText } from "@/lib/schedule"
 import { MoveCameraDialog } from "../assignments/MoveCameraDialog"
 import { LivePlayer } from "../live/LivePlayer"
 import { Timeline } from "../playback/Timeline"
@@ -24,6 +25,8 @@ import { CameraFormSheet } from "./CameraFormSheet"
 import { DeviceTab } from "./DeviceTab"
 import { VideoTab } from "./VideoTab"
 import { BackfillTab } from "./BackfillTab"
+import { CameraEventsTab } from "./CameraEventsTab"
+import { cameraEventsKey } from "@/lib/cameraEvents"
 import { Pager } from "@/components/Pager"
 
 export function CameraDetailPage() {
@@ -69,6 +72,7 @@ export function CameraDetailPage() {
           {can(Perm.PLAYBACK) && <TabsTrigger value="recordings">Recordings</TabsTrigger>}
           {can(Perm.ASSIGNMENTS, Perm.CAMERAS_MANAGE) && <TabsTrigger value="assignment">Assignment</TabsTrigger>}
           {can(Perm.CAMERAS_MANAGE) && <TabsTrigger value="device">Device</TabsTrigger>}
+          {can(Perm.CAMERAS_MANAGE) && <TabsTrigger value="events">Camera events</TabsTrigger>}
           {can(Perm.ENCODER) && <TabsTrigger value="video">Video</TabsTrigger>}
           {can(Perm.BACKFILL) && <TabsTrigger value="backfill">Edge storage</TabsTrigger>}
         </TabsList>
@@ -83,6 +87,9 @@ export function CameraDetailPage() {
         </TabsContent>
         <TabsContent value="device">
           <DeviceTab camera={c} active={tab === "device"} />
+        </TabsContent>
+        <TabsContent value="events">
+          <CameraEventsTab key={cameraEventsKey(c)} camera={c} />
         </TabsContent>
         <TabsContent value="video">
           <VideoTab key={c.id} camera={c} active={tab === "video"} />
@@ -143,6 +150,18 @@ function Overview({ camera: c }: { camera: Camera }) {
             </Field>
             <Field label="Username">{c.username ?? "—"}</Field>
             <Field label="Password">{c.has_password ? "Set" : "Not set"}</Field>
+            <Field label="Recording">
+              <span title={nowText(c.recording_state ?? c.recording_now, c.recording_next_change)}>
+                {c.recording_mode === "schedule" ? (
+                  <Link to="/schedules" className="hover:text-primary">{c.recording_schedule_name ?? "Schedule"}</Link>
+                ) : c.recording_mode === "never" ? "Never" : c.recording_mode === "event" ? "Event" : "Always"}
+                <span className={c.recording_now ? "text-success" : c.recording_state === "event" ? "text-warning" : "text-muted-foreground"}>
+                  {" · "}{c.recording_mode === "always" ? "on"
+                    : c.recording_mode === "event" ? `${c.event_pre_seconds} s before to ${c.event_post_seconds} s after each event`
+                      : nowText(c.recording_state ?? c.recording_now, c.recording_next_change).replace(/^./, (x) => x.toLowerCase())}
+                </span>
+              </span>
+            </Field>
             <Field label="Keep recordings">{retentionLabel(c.retention_days)}</Field>
             {c.model && <Field label="Device">{deviceLabel(c.manufacturer, c.model)}</Field>}
             <Field label="Added">{fmtDateTime(new Date(c.created_at))}</Field>

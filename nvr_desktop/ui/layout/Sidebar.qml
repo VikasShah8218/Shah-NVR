@@ -13,12 +13,16 @@ Rectangle {
         { page: "dashboard", label: "Dashboard", icon: "gauge" },
         { page: "live", label: "Live View", icon: "monitor-play" },
         { page: "playback", label: "Playback", icon: "history" },
+        { page: "events", label: "Events", icon: "zap" },
         { page: "cameras", label: "Cameras", icon: "camera" },
         { page: "groups", label: "Groups", icon: "folder-tree" },
+        { page: "locations", label: "Locations", icon: "map-pinned" },
+        { page: "schedules", label: "Schedules", icon: "calendar-clock" },
         { page: "discover", label: "Discover", icon: "search" },
         { page: "nodes", label: "Media Nodes", icon: "server" },
         { page: "assignments", label: "Assignments", icon: "arrow-left-right" },
         { page: "access", label: "Access", icon: "key-round" },
+        { page: "extvideo", label: "External videos", icon: "film" },
         { page: "audit", label: "Audit log", icon: "scroll-text" },
         { page: "settings", label: "Settings", icon: "settings" }
     ]

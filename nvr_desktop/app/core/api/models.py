@@ -45,6 +45,18 @@ class Stream(ApiModel):
     audio_last_observed_at: datetime | None = None
 
 
+class Placement(ApiModel):
+    """Where a camera is on the location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md)."""
+    camera_id: int
+    node_id: int | None = None
+    path_label: str | None = None  # "Kashmir › Anantnag › PP Sangam › P0130"
+    lat: float | None = None
+    lon: float | None = None
+    heading: float | None = None
+    effective_lat: float | None = None  # own point, else the nearest location above with one
+    effective_lon: float | None = None
+
+
 class CameraOption(ApiModel):
     """Small picker / live-sidebar row (GET /api/v1/cameras/options)."""
     id: int
@@ -56,6 +68,8 @@ class CameraOption(ApiModel):
     node_id: int | None = None
     group_id: int | None = None
     group_path: str | None = None  # "Anantnag › Bijbehara"
+    location_node_id: int | None = None
+    location_path: str | None = None
 
 
 class CameraGroup(ApiModel):
@@ -78,6 +92,79 @@ class CameraGroup(ApiModel):
 
 class GroupDetail(CameraGroup):
     breadcrumb: list[dict] = []  # [{id, name}] ancestors from the top (not the group itself)
+
+
+# ---------------------------------------------------------------- location hierarchy (20_HIERARCHY_PLAN.md)
+class LevelField(ApiModel):
+    key: str
+    label: str
+    type: str = "text"  # text | number | select
+    options: list[str] | None = None
+    required: bool = False
+
+
+class HierarchyLevel(ApiModel):
+    id: int
+    key: str
+    name: str
+    depth: int
+    has_geo: bool = False
+    fields: list[LevelField] = []
+    nodes: int = 0
+
+
+class HierarchySchema(ApiModel):
+    levels: list[HierarchyLevel] = []
+    nodes: int = 0
+    placed_cameras: int = 0
+
+
+class SchemaPlan(ApiModel):
+    applied: bool
+    changes: list[str] = []
+    errors: list[str] = []
+    levels: list[dict] = []
+
+
+class HierarchyTemplate(ApiModel):
+    key: str
+    name: str
+    description: str | None = None
+    levels: list[dict] = []
+    text: str = ""
+
+
+class LocationNode(ApiModel):
+    id: int
+    level_id: int
+    level_key: str
+    level_name: str
+    parent_id: int | None = None
+    depth: int = 0
+    code: str | None = None
+    name: str
+    path: str = ""
+    path_label: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    attrs: dict[str, Any] | None = None
+    child_nodes: int = 0
+    cameras_direct: int = 0
+    cameras_total: int = 0
+    is_leaf_level: bool = False
+
+
+class LocationDetail(LocationNode):
+    breadcrumb: list[dict] = []  # [{id, name, level_key}] from the top (not the node itself)
+
+
+class CsvImportResult(ApiModel):
+    dry_run: bool
+    rows: int = 0
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    errors: list[dict] = []  # [{row, message}]
 
 
 class CameraAlert(ApiModel):
@@ -126,6 +213,49 @@ class Camera(ApiModel):
     onvif_checked_at: datetime | None = None
     group_id: int | None = None
     group_path: str | None = None
+    location: Placement | None = None  # location hierarchy; None = not placed (or an older central)
+    # recording schedules (docs/RECORDING_SCHEDULES_PLAN.md); defaults = an older central without schedules
+    recording_mode: str = "always"  # always | schedule | event | never
+    recording_schedule_id: int | None = None
+    recording_schedule_name: str | None = None
+    recording_now: bool = True
+    recording_next_change: str | None = None  # ISO with the site offset, kept as text (site wall clock)
+    # event recording (docs/EVENT_RECORDING_PLAN.md); defaults = an older central without events
+    recording_state: str | None = None  # continuous | event | off right now (None: older central, use recording_now)
+    event_pre_seconds: int = 10
+    event_post_seconds: int = 30
+    event_marking: bool = True
+    # camera events from ONVIF (docs/ONVIF_EVENTS_PLAN.md); defaults = an older central without them
+    onvif_events_enabled: bool = False
+    onvif_event_kinds: list[str] | None = None  # None = all kinds
+    onvif_events_store_other: bool = False
+    onvif_events_status: dict | None = None  # state, offered, topics, last_event_at, since, detail (from the node)
+
+
+class ScheduleBlock(ApiModel):
+    days: list[int]  # 0 = Monday ... 6 = Sunday
+    start: str  # "HH:MM"
+    end: str  # "HH:MM" or "24:00"; end <= start runs past midnight
+    mode: str = "continuous"
+
+
+class RecordingSchedule(ApiModel):
+    """GET /api/v1/schedules: a weekly recording plan."""
+    id: int
+    name: str
+    description: str | None = None
+    blocks: list[ScheduleBlock] = []
+    camera_count: int = 0
+    recording_now: bool = False
+    state_now: str | None = None  # continuous | event | off (None: older central, use recording_now)
+    next_change: str | None = None  # ISO with the site offset
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class SiteTime(ApiModel):
+    timezone: str
+    now: str  # ISO with the site offset
 
 
 class LiveUrls(ApiModel):
@@ -134,6 +264,7 @@ class LiveUrls(ApiModel):
     rtsp: str
     hls: str
     webrtc: str
+    whep: str = ""  # WHEP endpoint, keeps the media token (server MEDIA_AUTH on)
     audio_state: str = "unknown"
     audio_codec: str | None = None
     audio_sample_rate: int | None = None
@@ -145,6 +276,7 @@ class LiveInfo(ApiModel):
     node_id: int
     node_name: str
     generation: int
+    expires_at: datetime | None = None  # MEDIA_AUTH on: last moment the links can start playing
     streams: list[LiveUrls]
 
 
@@ -163,6 +295,16 @@ class OnvifDiscovered(ApiModel):
     node_name: str
     camera_id: int | None = None
     camera_name: str | None = None
+
+
+class CameraEventsProbe(ApiModel):
+    """POST /api/v1/onvif/cameras/{id}/events/probe: what the camera offers (central also saves it in the status)."""
+
+    camera_id: int | None = None
+    offered: list[str] = []
+    topics: dict[str, str] = {}
+    all_topics: list[str] = []
+    analytics: list[dict] = []  # [{kind, topics, rules: [{name, type}]}] (docs/ONVIF_ANALYTICS_EVENTS_PLAN.md A7)
 
 
 class OnvifClock(ApiModel):
@@ -320,6 +462,8 @@ class MediaNode(ApiModel):
     last_heartbeat_at: datetime | None = None
     metrics: dict[str, Any] | None = None
     assigned_cameras: int = 0
+    auth: dict[str, Any] | None = None  # node authentication state (docs/NODE_AUTH_PLAN.md)
+    node_token: str | None = None  # for this node's own pages (status, logs, chunks); None while NODE_AUTH is off
 
 
 class ClusterHealth(ApiModel):
@@ -517,6 +661,25 @@ class ExportJob(ApiModel):
     finished_at: datetime | None = None
     expires_at: datetime | None = None
     updated_at: datetime
+
+
+# ---------------------------------------------------------------- events (central /api/v1/events)
+class NvrEvent(ApiModel):
+    """An event: a moment (end == start), a range, or still going on (end None)."""
+    id: int
+    camera_id: int
+    camera_name: str = ""
+    type: str  # manual | api | video_loss (ONVIF types later)
+    source: str = ""
+    start_time: datetime
+    end_time: datetime | None = None
+    label: str | None = None
+    data: dict | None = None
+    pre_seconds: int = 10
+    post_seconds: int = 30
+    merged: bool = False
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 # ---------------------------------------------------------------- bookmarks (central /api/v1/bookmarks)

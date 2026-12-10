@@ -18,9 +18,13 @@ from tortoise.contrib.fastapi import RegisterTortoise
 
 from app.mediamtx.services import reconcile_tick, supervisor
 from app.mediamtx.utils import mtx
-from app.node.router import router as node_router
+from app.mediaauth.router import router as mediaauth_router
+from app.mediaauth.service import prune as _media_prune
+from app.node.router import ping_router, router as node_router
+from app.nodeauth import service as nodeauth
 from app.node.services import check_public_host, heartbeat_tick, load_local_state, register, stream_status_tick
 from app.node.utils import central
+from app.onvif.event_watch import events_supervisor_tick, stop_all as stop_camera_events
 from app.onvif.health import onvif_tick
 from app.onvif.router import router as onvif_router
 from app.onvif.ptz_router import router as ptz_router
@@ -29,8 +33,14 @@ from app.onvif_server.service import onvif_server
 from app.recordings.router import router as recordings_router
 from app.recordings.services import deletion_tick, scan_tick, upload_tick
 from app.recordings.backfill import backfill_tick
+from app.events.router import router as events_router
+from app.events.services import event_tick
 from app.exports.router import router as exports_router
 from app.exports.service import export_cleanup_tick, export_tick
+from app.extvideo.router import router as extvideo_router
+from app.field.router import router as field_router
+from app.extvideo.service import cleanup_tick as extvideo_cleanup_tick
+from app.extvideo.service import download_tick as extvideo_download_tick
 from app.storage.services import storage, storage_tick
 from database.config import TORTOISE_ORM
 from database.migrate import migrate
@@ -46,12 +56,21 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("node")
 
 
+async def media_sticky_prune() -> None:
+    _media_prune()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Local SQLite state; tables are created automatically.
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=True):
         await migrate()  # bring an older local database up to date
         logger.info("Clients reach this node at %s (PUBLIC_HOST=%s)", settings.public_host, settings.PUBLIC_HOST)
+        if settings.MEDIA_AUTH and len(settings.MEDIA_TOKEN_SECRET) < 32:
+            raise RuntimeError("MEDIA_AUTH=true needs MEDIA_TOKEN_SECRET (at least 32 characters, the same as central's)")
+        logger.info("Signed media links: %s", "REQUIRED (MEDIA_AUTH on)" if settings.MEDIA_AUTH else "not checked")
+        nodeauth.check_settings()
+        logger.info("Node authentication: NODE_AUTH=%s", nodeauth.mode())
         await load_local_state()
         await storage.load()
         await storage.refresh()  # pick the recording target before MediaMTX gets its first paths
@@ -67,13 +86,18 @@ async def lifespan(app: FastAPI):
                 ("scanner", settings.SCAN_INTERVAL_SECONDS, scan_tick),
                 ("uploader", settings.UPLOAD_INTERVAL_SECONDS, upload_tick),
                 ("stream-status", settings.STATUS_INTERVAL_SECONDS, stream_status_tick),
+                ("events", settings.EVENT_INTERVAL_SECONDS, event_tick),
                 ("deletion", settings.DELETION_INTERVAL_SECONDS, deletion_tick),
                 ("storage", settings.STORAGE_CHECK_INTERVAL_SECONDS, storage_tick),
                 ("address", settings.ADDRESS_CHECK_INTERVAL_SECONDS, check_public_host),
                 ("onvif-health", settings.ONVIF_CHECK_INTERVAL_SECONDS, onvif_tick),
+                ("onvif-events", settings.RECONCILE_INTERVAL_SECONDS, events_supervisor_tick),
                 ("backfill", settings.BACKFILL_INTERVAL_SECONDS, backfill_tick),
                 ("exports", settings.EXPORT_INTERVAL_SECONDS, export_tick),
                 ("export-cleanup", 3600, export_cleanup_tick),
+                ("media-sticky", 10, media_sticky_prune),
+                ("extvideo-download", settings.EXTVIDEO_INTERVAL_SECONDS, extvideo_download_tick),
+                ("extvideo-cleanup", 600, extvideo_cleanup_tick),
             )
         ]
         logger.info("Media node '%s' started; API %s", settings.NODE_NAME, settings.api_url)
@@ -83,6 +107,7 @@ async def lifespan(app: FastAPI):
             for t in tasks:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            await stop_camera_events()
             await onvif_server.stop()
             await supervisor.stop()
             await mtx.close()
@@ -90,13 +115,19 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip().rstrip("/") for o in settings.CORS_ORIGINS.split(",") if o.strip()],
+                   allow_methods=["GET"], allow_headers=["*"])
+app.include_router(ping_router)
 app.include_router(node_router)
+app.include_router(mediaauth_router)
 app.include_router(recordings_router)
 app.include_router(onvif_router)
 app.include_router(ptz_router)
 app.include_router(onvif_server_router)
 app.include_router(exports_router)
+app.include_router(extvideo_router)
+app.include_router(field_router)
+app.include_router(events_router)
 
 
 @app.get("/", tags=["System"])

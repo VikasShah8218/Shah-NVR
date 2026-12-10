@@ -2,12 +2,16 @@
 
 The form arrives from QML as a dict:
   {name, description, username, password, retention_days, keep_until_full, enabled,
-   streams: [{profile, source_url, record, rtsp_transport, existing}]}
+   recording_mode (always | schedule | event | never), recording_schedule_id (0 = none),
+   events: {pre, post, marking} (optional), streams: [{profile, source_url, record, rtsp_transport, existing}]}
 """
 
 from __future__ import annotations
 
 import re
+
+from app.features.events import event_settings
+from app.features.hierarchy.forms import placement_body, validate_placement
 
 PROFILE_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
 URL_RE = re.compile(r"^(rtsps?|rtmp|srt|https?)://", re.IGNORECASE)
@@ -47,7 +51,36 @@ def validate(form: dict) -> list[str]:
                 raise ValueError
         except (TypeError, ValueError):
             errors.append("Retention must be a whole number of days (1 or more).")
+    if form.get("recording_mode") == "schedule" and not _schedule_id(form):
+        errors.append("Choose a recording schedule.")
+    if form.get("events") and not event_settings.valid(form["events"]):
+        errors.append(event_settings.INVALID_TEXT)
+    place = form.get("placement")
+    if place:  # only when the form shows the Location row (a location hierarchy exists)
+        errors += validate_placement(place.get("lat"), place.get("lon"), place.get("heading"))
     return errors
+
+
+def placement_of(form: dict) -> dict | None:
+    """The placement body the form asks for (None = the form has no Location row)."""
+    place = form.get("placement")
+    if not place:
+        return None
+    return placement_body(place.get("node_id") or 0, place.get("lat"), place.get("lon"), place.get("heading"))
+
+
+def _schedule_id(form: dict) -> int | None:
+    value = int(form.get("recording_schedule_id") or 0)
+    return value if value > 0 else None
+
+
+def recording_fields(form: dict) -> dict:
+    """Recording schedules: the schedule id is sent only with mode "schedule" (central clears it otherwise)."""
+    mode = form.get("recording_mode") or "always"
+    out = {"recording_mode": mode, "recording_schedule_id": _schedule_id(form) if mode == "schedule" else None}
+    if form.get("events"):  # event recording settings (pre / post seconds, event marks)
+        out.update(event_settings.body(form["events"]))
+    return out
 
 
 def _stream_body(s: dict) -> dict:
@@ -74,6 +107,7 @@ def create_body(form: dict) -> dict:
         "enabled": bool(form.get("enabled", True)),
         "has_ptz": bool(form.get("has_ptz", False)),
         "group_id": _group_id(form),
+        **recording_fields(form),
         "streams": [_stream_body(s) for s in used_streams(form)],
     }
 
@@ -89,6 +123,8 @@ def update_body(form: dict) -> dict:
     }
     if form.get("password"):  # empty = keep the current password
         body["password"] = form["password"]
+    if "recording_mode" in form:  # an older form without the Recording section leaves it unchanged
+        body.update(recording_fields(form))
     if "group_id" in form:  # sent only when the form shows the field (0 = take it out of its group)
         body["group_id"] = _group_id(form)
     return body

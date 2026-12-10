@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liveness for health checks (no data, no login) */
+        get: operations["ping_api_v1_ping_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/status": {
         parameters: {
             query?: never;
@@ -98,6 +115,26 @@ export interface paths {
         };
         /** Media Part */
         get: operations["media_part_api_v1_media__segment_id__part__index__m4s_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{segment_id}/keyframes/{index}.m4s": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keyframes only of parts index..index+count-1 (fast playback / scrubbing; pair with init.mp4?video_only)
+         * @description Each keyframe lasts until the next one, so the segment plays as long as the parts it replaces.
+         */
+        get: operations["media_keyframes_api_v1_media__segment_id__keyframes__index__m4s_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -209,6 +246,23 @@ export interface paths {
         put?: never;
         /** Identity, clock and stream profiles of one device */
         post: operations["onvif_probe_api_v1_onvif_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onvif/events/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Camera events the device offers */
+        post: operations["events_probe_api_v1_onvif_events_probe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -470,6 +524,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/extvideo/{item_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Extvideo File */
+        get: operations["extvideo_file_api_v1_extvideo__item_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bytes received so far (resume) */
+        get: operations["upload_status_api_v1_field_uploads__upload_id__get"];
+        /** Append one chunk (Content-Range / ?offset=) */
+        put: operations["put_chunk_api_v1_field_uploads__upload_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** All bytes sent: check the size and store the clip */
+        post: operations["complete_api_v1_field_uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fetch assignments and apply MediaMTX paths now (a new broadcast) */
+        post: operations["sync_api_v1_field_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent event windows on this node (debug) */
+        get: operations["list_windows_api_v1_events_get"];
+        put?: never;
+        /** An event of one of this node's cameras (central pushes each change) */
+        post: operations["push_event_api_v1_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -491,6 +632,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnalyticsKindOut
+         * @description One analytics kind the camera offers (docs/ONVIF_ANALYTICS_EVENTS_PLAN.md A7); rules = the configured ones that
+         *     report it (read-only: set up in the camera's web page).
+         */
+        AnalyticsKindOut: {
+            /** Kind */
+            kind: string;
+            /** Topics */
+            topics: string[];
+            /**
+             * Rules
+             * @default []
+             */
+            rules: components["schemas"]["AnalyticsRuleOut"][];
+        };
+        /** AnalyticsRuleOut */
+        AnalyticsRuleOut: {
+            /** Name */
+            name: string;
+            /** Type */
+            type?: string | null;
+        };
         /** ClockOut */
         ClockOut: {
             /** Offset Seconds */
@@ -756,6 +920,68 @@ export interface components {
             rate_control?: ("CBR" | "VBR") | null;
             /** Codec Profile */
             codec_profile?: string | null;
+        };
+        /**
+         * EventProbeOut
+         * @description What camera events a device offers (docs/ONVIF_EVENTS_PLAN.md §5.5).
+         */
+        EventProbeOut: {
+            /** Offered */
+            offered: string[];
+            /** Topics */
+            topics: {
+                [key: string]: string;
+            };
+            /** All Topics */
+            all_topics: string[];
+            /**
+             * Analytics
+             * @default []
+             */
+            analytics: components["schemas"]["AnalyticsKindOut"][];
+        };
+        /** EventWindowIn */
+        EventWindowIn: {
+            /** Id */
+            id: number;
+            /** Camera Id */
+            camera_id: number;
+            /**
+             * Type
+             * @default event
+             */
+            type: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** End Time */
+            end_time?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** EventWindowOut */
+        EventWindowOut: {
+            /** Key */
+            key: string;
+            /** Camera Id */
+            camera_id: number;
+            /** Type */
+            type: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** End Time */
+            end_time: string | null;
+            /** Central Id */
+            central_id: number | null;
+            /** Node Made */
+            node_made: boolean;
+            /** Uploaded */
+            uploaded: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1236,6 +1462,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ping_api_v1_ping_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     node_status_api_v1_status_get: {
         parameters: {
             query?: never;
@@ -1365,6 +1611,40 @@ export interface operations {
         parameters: {
             query?: {
                 video_only?: boolean;
+            };
+            header?: never;
+            path: {
+                segment_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_keyframes_api_v1_media__segment_id__keyframes__index__m4s_get: {
+        parameters: {
+            query?: {
+                count?: number;
             };
             header?: never;
             path: {
@@ -1580,6 +1860,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_probe_api_v1_onvif_events_probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventProbeOut"];
                 };
             };
             /** @description Validation Error */
@@ -2052,6 +2365,217 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extvideo_file_api_v1_extvideo__item_id__file_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_status_api_v1_field_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_chunk_api_v1_field_uploads__upload_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_api_v1_field_uploads__upload_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_api_v1_field_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_windows_api_v1_events_get: {
+        parameters: {
+            query?: {
+                camera_id?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventWindowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    push_event_api_v1_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventWindowIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

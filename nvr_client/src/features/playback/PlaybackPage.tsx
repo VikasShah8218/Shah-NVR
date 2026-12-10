@@ -1,12 +1,12 @@
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
-import { BookmarkPlus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Crosshair, Download, FileVideo, Film, X } from "lucide-react"
+import { BookmarkPlus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Crosshair, Download, FileVideo, Film, Plus, Star, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { exportDownloadUrl, mediaFileUrl, playbackAudioUrl, playbackUrl } from "@/api/client"
-import { useBookmarks, useCamera, useCameraOptions, useCancelExport, useExports, useNodes, useTimeline } from "@/api/queries"
-import type { Bookmark, Segment } from "@/api/types"
+import { useBookmarks, useCamera, useCameraOptions, useCamerasById, useCancelExport, useEvents, useExports, useMediaToken, useNodes, useTimeline, useTimelines } from "@/api/queries"
+import type { Bookmark, NvrEvent, Segment } from "@/api/types"
 import { CameraPicker } from "@/components/CameraPicker"
 import { EmptyState, ErrorState, PageHeader } from "@/components/common"
 import { Pager } from "@/components/Pager"
@@ -25,15 +25,23 @@ import { readStored, useSettings, writeStored } from "@/lib/settings"
 import { nodeApiUrl, playbackAccess, selectedNodeAccess, useNodeAccessMap } from "@/lib/nodeAccess"
 import { DAY, HOUR, fmtDay, fmtTime, startOfLocalDay } from "@/lib/time"
 import { BookmarkDialog, BookmarksPanel } from "./BookmarksPanel"
-import { bookmarkMarker } from "./markers"
+import { EventsPanel, MarkEventButton } from "../events/EventsPanel"
+import { bookmarkMarker, eventMarker } from "./markers"
 import { thumbnailUrl, thumbTarget } from "./thumbs"
-import { Timeline } from "./Timeline"
+import { mergeRanges, Timeline } from "./Timeline"
+import { SyncGrid, type SyncCamera } from "./SyncGrid"
+import { isHevc, type LayoutId, MAX_SYNC_CAMERAS } from "./syncClock"
+import { readPlaybackUrl, writePlaybackUrl } from "./syncUrl"
+import { useSyncPlayback } from "./useSyncPlayback"
 import { VodPlayer } from "./VodPlayer"
 import { ExportDialog } from "./ExportDialog"
 
 const CHUNKS_PER_PAGE = 50
 const EXPORTS_PER_PAGE = 5
 const CHUNKS_OPEN_KEY = "shah-nvr.playback.chunksOpen"
+
+/** Lane colours of synchronized playback (camera order). */
+const LANE_COLORS = ["#38bdf8", "#a78bfa", "#f472b6", "#fb923c", "#4ade80", "#facc15"]
 
 const ZOOMS = [
   { label: "24h", ms: DAY },
@@ -51,9 +59,14 @@ export function PlaybackPage() {
   const nodes = useNodes(30_000)
   const detected = useNodeAccessMap(nodes.data ?? [])
 
-  const initialT = params.get("t") ? new Date(params.get("t")!) : null
-  const [cameraId, setCameraId] = useState<number | null>(params.get("camera") ? Number(params.get("camera")) : null)
-  const [profile, setProfile] = useState(params.get("profile") ?? "main")
+  const [fromUrl] = useState(() => readPlaybackUrl(params))
+  const initialT = fromUrl.t
+  // `cameraId` = the focused camera (★). `order` = every camera of synchronized playback (2–6), else [] (single).
+  const [cameraId, setCameraId] = useState<number | null>(fromUrl.focus)
+  const [order, setOrder] = useState<number[]>(fromUrl.cameras.length > 1 ? fromUrl.cameras : [])
+  const [layout, setLayout] = useState<LayoutId>(fromUrl.layout)
+  const syncMode = order.length > 1
+  const [profile, setProfile] = useState(fromUrl.profile ?? "main")
   const [day, setDay] = useState(() => startOfLocalDay(initialT ?? new Date()))
   const [zoom, setZoom] = useState(DAY)
   const [viewStart, setViewStart] = useState(day.getTime())
@@ -94,12 +107,22 @@ export function PlaybackPage() {
   const exports = useExports(cameraId, { limit: EXPORTS_PER_PAGE, offset: (exportPage - 1) * EXPORTS_PER_PAGE })
   const cancelExport = useCancelExport()
   const segments: Segment[] = useMemo(() => timeline.data?.segments ?? [], [timeline.data])
+  // MEDIA_AUTH on: thumbnails and MP4 downloads come straight from the node and need a signed token (null when off)
+  const mediaToken = useMediaToken(cameraId != null ? [cameraId] : null)
   // This camera's bookmarks for the day (incl. camera-wide ones) -> timeline markers.
   const dayBookmarks = useBookmarks(
     { cameraId, profile, start: new Date(dayStart), end: new Date(dayEnd), limit: 1000 },
     cameraId != null,
   )
-  const markers = useMemo(() => (dayBookmarks.data?.items ?? []).map(bookmarkMarker), [dayBookmarks.data])
+  // ... and its events (docs/EVENT_RECORDING_PLAN.md): coloured by type; a click plays from the pre-event seconds.
+  const dayEvents = useEvents(
+    { cameraId, start: new Date(dayStart), end: new Date(dayEnd), order: "asc", limit: 1000, refetch: isToday ? 20_000 : 0 },
+    cameraId != null,
+  )
+  const markers = useMemo(
+    () => [...(dayBookmarks.data?.items ?? []).map(bookmarkMarker), ...(dayEvents.data?.items ?? []).map((e) => eventMarker(e))],
+    [dayBookmarks.data, dayEvents.data],
+  )
   const access = playbackAccess(
     nodes.data ?? [], [...new Set(segments.map((segment) => segment.node_id))], settings.nodeAccess, detected.data,
   )
@@ -112,8 +135,8 @@ export function PlaybackPage() {
   const thumbAt = useCallback((t: number) => {
     const target = thumbTarget(segments, t)
     const apiUrl = target && nodeUrl.get(target.nodeId)
-    return target && apiUrl ? { url: thumbnailUrl(apiUrl, target.segmentId, target.atMs), at: target.slotStart } : null
-  }, [segments, nodeUrl])
+    return target && apiUrl ? { url: thumbnailUrl(apiUrl, target.segmentId, target.atMs, 240, mediaToken), at: target.slotStart } : null
+  }, [segments, nodeUrl, mediaToken])
 
   const viewEnd = viewStart + zoom
   // The browser plays the video track alone (audio: audioSrc); the VLC link keeps every track.
@@ -121,6 +144,12 @@ export function PlaybackPage() {
     () => (cameraId != null && playFrom ? playbackUrl(settings.centralUrl, cameraId, profile, playFrom, playTo, access, true) : null),
     [settings.centralUrl, cameraId, profile, playFrom, playTo, access],
   )
+  // keyframes only, the whole day (so the playhead can be dragged back before playFrom): above 4x and while dragging
+  const trickSrc = useMemo(
+    () => (cameraId != null && playFrom ? playbackUrl(settings.centralUrl, cameraId, profile, new Date(dayStart), playTo, access, true, true) : null),
+    [settings.centralUrl, cameraId, profile, playFrom, dayStart, playTo, access],
+  )
+  const [scrubAt, setScrubAt] = useState<number | null>(null)
   const hasRecordedAudio = segments.some((segment) =>
     !!segment.audio_codec || /(^|\+)(aac|opus|g711|g711a|g711u|g722|lpcm|g726)(\+|$)/i.test(segment.codec ?? ""),
   )
@@ -129,14 +158,79 @@ export function PlaybackPage() {
     [settings.centralUrl, cameraId, profile, playFrom, playTo, hasRecordedAudio, access],
   )
 
+  // ---------------------------------------------------------------- synchronized playback (docs/SYNC_PLAYBACK_PLAN.md)
+  const syncTimelines = useTimelines(order, profile, new Date(dayStart), new Date(dayEnd), isToday ? 20_000 : 0)
+  const syncCameraRows = useCamerasById(order)
+  // the query arrays are new every render: recompute only when some camera's data changed
+  const syncDataKey = [...syncTimelines, ...syncCameraRows].map((q) => q.dataUpdatedAt).join(",")
+  const syncCameras: SyncCamera[] = useMemo(() => order.map((id, i) => {
+    const segs = syncTimelines[i]?.data?.segments ?? []
+    const cam = syncCameraRows[i]?.data
+    const camProfile = !cam || cam.streams.some((st) => st.profile === profile)
+      ? profile : cam.streams.find((st) => st.record)?.profile ?? profile
+    const camAccess = playbackAccess(nodes.data ?? [], [...new Set(segs.map((sg) => sg.node_id))], settings.nodeAccess, detected.data)
+    const until = () => new Date(Math.min(dayEnd, Date.now()))
+    const audio = segs.some((sg) => !!sg.audio_codec)
+    return {
+      id,
+      name: cam?.name ?? `Camera #${id}`,
+      ranges: syncTimelines[i]?.data ? mergeRanges(segs) : null,
+      hevc: segs.some((sg) => isHevc(sg.codec)),
+      srcFor: (from: Date) => playbackUrl(settings.centralUrl, id, camProfile, from, until(), camAccess, true),
+      trickSrcFor: () => playbackUrl(settings.centralUrl, id, camProfile, new Date(dayStart), until(), camAccess, true, true),
+      audioSrcFor: audio ? (from: Date) => playbackAudioUrl(settings.centralUrl, id, camProfile, from, until(), camAccess) : null,
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [order, profile, dayStart, dayEnd, settings.centralUrl, settings.nodeAccess, nodes.data, detected.data, syncDataKey])
+  const syncNames = useMemo(() => new Map(syncCameras.map((c) => [c.id, c.name])), [syncCameras])
+  const syncRanges = useMemo(() => new Map(syncCameras.map((c) => [c.id, c.ranges])), [syncCameras])
+  const sync = useSyncPlayback({
+    startAt: syncMode ? playFrom : null,
+    endAt: () => Math.min(dayEnd, Date.now()),
+    rangesOf: (id) => syncRanges.get(id) ?? null,
+    visibleIds: syncMode && playFrom ? order : [],
+    names: syncNames,
+  })
+  const syncStarted = syncMode && playFrom != null
+  /** The playhead: the master clock with several cameras, else the single player's wall clock. */
+  const head = syncMode ? (syncStarted && sync.displayT != null ? new Date(sync.displayT) : null) : playhead
+  const headMs = head?.getTime() ?? null
+  const lanes = syncMode
+    ? syncCameras.map((c, i) => ({ key: c.id, label: c.name, color: LANE_COLORS[i % LANE_COLORS.length], ranges: c.ranges ?? [] }))
+    : []
+
+  /** "+ Add camera": the first one turns the page into synchronized playback at the current moment. */
+  const addCamera = (id: number) => {
+    const base = syncMode ? order : cameraId != null ? [cameraId] : []
+    if (base.includes(id) || base.length >= MAX_SYNC_CAMERAS) return
+    const now = head ?? playFrom
+    setOrder([...base, id])
+    if (cameraId == null) setCameraId(id)
+    if (now) {
+      setPlayFrom(new Date(now.getTime()))
+      setPlayTo(new Date(Math.min(dayEnd, Date.now())))
+    }
+  }
+  const removeCamera = (id: number) => {
+    const rest = order.filter((x) => x !== id)
+    const t = syncStarted ? sync.getT() : null
+    if (rest.length <= 1) { // back to the single player, at the same moment
+      setOrder([])
+      setCameraId(rest[0] ?? null)
+      if (t != null) { setPlayFrom(new Date(t)); setPlayhead(new Date(t)) }
+    } else {
+      setOrder(rest)
+      if (cameraId === id) setCameraId(rest[0])
+    }
+  }
+  const swapCameras = (a: number, b: number) =>
+    setOrder((cur) => cur.map((x) => (x === a ? b : x === b ? a : x)))
+
   // Keep the URL shareable / reload-safe.
   useEffect(() => {
-    const p: Record<string, string> = {}
-    if (cameraId != null) p.camera = String(cameraId)
-    if (profile) p.profile = profile
-    if (playFrom) p.t = playFrom.toISOString()
-    setParams(p, { replace: true })
-  }, [cameraId, profile, playFrom, setParams])
+    setParams(writePlaybackUrl({ cameras: syncMode ? order : cameraId != null ? [cameraId] : [], focus: cameraId, layout,
+      profile, t: playFrom }), { replace: true })
+  }, [cameraId, order, syncMode, layout, profile, playFrom, setParams])
 
   const changeDay = (d: Date) => {
     const s = startOfLocalDay(d)
@@ -148,7 +242,7 @@ export function PlaybackPage() {
   }
 
   const setZoomAround = (ms: number) => {
-    const center = playhead?.getTime() ?? viewStart + zoom / 2
+    const center = headMs ?? viewStart + zoom / 2
     setZoom(ms)
     setViewStart(Math.max(dayStart, Math.min(dayEnd - ms, center - ms / 2)))
   }
@@ -162,6 +256,7 @@ export function PlaybackPage() {
   /** Open a bookmark from the search panel: switch camera/profile/day if needed and play from its start. */
   const openBookmark = (b: Bookmark) => {
     const t = new Date(b.start_time)
+    if (syncMode && !order.includes(b.camera_id)) setOrder([]) // another camera: back to single playback
     if (b.camera_id !== cameraId) setCameraId(b.camera_id)
     // An unknown profile is corrected by the effect above once the camera has loaded.
     if (b.profile) setProfile(b.profile)
@@ -173,12 +268,24 @@ export function PlaybackPage() {
     setPlayhead(t)
   }
 
+  /** Open an event: like a bookmark, but play from its pre-event seconds. */
+  const openEvent = (e: NvrEvent) => {
+    const t = new Date(Date.parse(e.start_time) - e.pre_seconds * 1000)
+    if (syncMode && !order.includes(e.camera_id)) setOrder([])
+    if (e.camera_id !== cameraId) setCameraId(e.camera_id)
+    const d = startOfLocalDay(t)
+    if (d.getTime() !== dayStart) changeDay(d)
+    setPlayFrom(t)
+    setPlayTo(new Date(Math.min(d.getTime() + DAY, Date.now())))
+    setPlayhead(t)
+  }
+
   // Keep the playhead visible while zoomed in.
   useEffect(() => {
-    if (!playhead || zoom === DAY) return
-    const t = playhead.getTime()
+    if (headMs == null || zoom === DAY) return
+    const t = headMs
     if (t > viewStart + zoom * 0.9) setViewStart(Math.min(dayEnd - zoom, t - zoom * 0.1))
-  }, [playhead, zoom, viewStart, dayEnd])
+  }, [headMs, zoom, viewStart, dayEnd])
 
   const goToTime = () => {
     const m = goto.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/)
@@ -212,8 +319,33 @@ export function PlaybackPage() {
       <PageHeader title="Playback" description="Browse and play recordings. Click the timeline to play from that moment." />
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <CameraPicker className="col-span-2 w-full sm:w-56" value={cameraId} label={camera?.name}
-          onChange={(c) => { setCameraId(c.id); setPlayFrom(null); setPlayhead(null) }} />
+        {syncMode ? (
+          <div className="col-span-2 flex flex-wrap items-center gap-1.5 sm:col-span-1" data-testid="sync-cameras">
+            {syncCameras.map((c, i) => (
+              <span key={c.id} className={`inline-flex h-9 items-center gap-1 rounded-md border pl-2 text-sm ${c.id === cameraId ? "border-primary bg-primary/10" : ""}`}>
+                <span className="size-2.5 rounded-sm" style={{ background: LANE_COLORS[i % LANE_COLORS.length] }} />
+                <button type="button" className="flex max-w-36 items-center gap-1 truncate" onClick={() => setCameraId(c.id)}
+                  title="Focus: audio, events, bookmarks and export of this camera">
+                  {c.id === cameraId && <Star className="size-3.5 shrink-0 fill-current text-warning" />}
+                  <span className="truncate">{c.name}</span>
+                </button>
+                <button type="button" className="grid size-7 place-items-center rounded hover:bg-accent" aria-label={`Remove ${c.name}`}
+                  onClick={() => removeCamera(c.id)}><X className="size-3.5" /></button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <CameraPicker className="col-span-2 w-full sm:w-56" value={cameraId} label={camera?.name}
+            onChange={(c) => { setCameraId(c.id); setPlayFrom(null); setPlayhead(null) }} />
+        )}
+        <CameraPicker value={null} selected={(id) => (syncMode ? order.includes(id) : id === cameraId)}
+          onChange={(c) => addCamera(c.id)}
+          trigger={
+            <Button variant="outline" className="w-full sm:w-auto" disabled={cameraId == null || order.length >= MAX_SYNC_CAMERAS}
+              title={order.length >= MAX_SYNC_CAMERAS ? "Max 6 cameras (H.265 / 4K decoding load)" : "Play another camera at the same moment, in sync"}>
+              <Plus className="size-4" /> Add camera
+            </Button>
+          } />
         <Select value={profile} onValueChange={(v) => { setProfile(v); setPlayFrom(null) }}>
           <SelectTrigger className="w-full sm:w-28">
             <SelectValue />
@@ -257,6 +389,7 @@ export function PlaybackPage() {
               <BookmarkPlus className="size-4" /> Bookmark
             </Button>
           )}
+          <MarkEventButton className="w-full sm:w-auto" cameraId={cameraId} at={head} />
           {can(Perm.EXPORT) && (
             <Button className="w-full sm:w-auto" onClick={() => setExportOpen(true)} disabled={cameraId == null || segments.length === 0}>
               <FileVideo className="size-4" /> Export
@@ -268,7 +401,13 @@ export function PlaybackPage() {
         </div>
       </div>
 
-      <VodPlayer src={src} audioSrc={audioSrc} onTime={setPlayhead} viewKey={`${cameraId}/${profile}/${day.getTime()}`} />
+      {syncMode ? (
+        <SyncGrid cameras={syncCameras} order={order} focus={cameraId} layout={layout} sync={sync} started={syncStarted}
+          onFocus={setCameraId} onSwap={swapCameras} onLayout={setLayout} />
+      ) : (
+        <VodPlayer src={src} trickSrc={trickSrc} from={playFrom} scrubAt={scrubAt} audioSrc={audioSrc} onTime={setPlayhead}
+          viewKey={`${cameraId}/${profile}/${day.getTime()}`} />
+      )}
 
       <Card className="gap-3 py-4">
         <CardContent className="space-y-3 px-4">
@@ -307,18 +446,27 @@ export function PlaybackPage() {
               viewStart={viewStart}
               viewEnd={viewEnd}
               bounds={[dayStart, dayEnd]}
-              playhead={playhead?.getTime() ?? null}
+              playhead={headMs}
               onSeek={seek}
               onPan={zoom < DAY ? setViewStart : undefined}
               markers={markers}
               thumbAt={thumbAt}
               height={64}
+              lanes={lanes}
+              onScrubStart={headMs != null ? () => (syncMode ? sync.scrubStart() : setScrubAt(headMs)) : undefined}
+              onScrub={(t) => (syncMode ? sync.scrubTo(t) : setScrubAt(t))}
+              onScrubEnd={(t) => {
+                if (syncMode) sync.scrubEnd(t)
+                else { setScrubAt(null); seek(t) }
+              }}
             />
           )}
         </CardContent>
       </Card>
 
       <BookmarksPanel cameraId={cameraId} onOpen={openBookmark} />
+
+      <EventsPanel cameraId={cameraId} onOpen={openEvent} />
 
       <Card className="gap-2">
         <CardHeader>
@@ -345,7 +493,7 @@ export function PlaybackPage() {
                       <span>{formatDuration(s.duration_ms)}</span><span>{formatBytes(s.size_bytes)}</span><span>{s.audio_codec ? s.audio_codec.toUpperCase() : "No audio"}</span><span>node {s.node_id}</span>
                     </div>
                   </div>
-                  {apiUrl && <a href={mediaFileUrl(apiUrl, s.id)} download title="Download MP4" aria-label="Download recording" onClick={(e) => e.stopPropagation()} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent"><Download className="size-4" /></a>}
+                  {apiUrl && <a href={mediaFileUrl(apiUrl, s.id, mediaToken)} download title="Download MP4" aria-label="Download recording" onClick={(e) => e.stopPropagation()} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent"><Download className="size-4" /></a>}
                 </button>
               })}
             </div>
@@ -376,7 +524,7 @@ export function PlaybackPage() {
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         {apiUrl && (
                           <Button variant="ghost" size="icon" className="size-8" asChild>
-                            <a href={mediaFileUrl(apiUrl, s.id)} download title="Download MP4">
+                            <a href={mediaFileUrl(apiUrl, s.id, mediaToken)} download title="Download MP4">
                               <Download className="size-4" />
                             </a>
                           </Button>
@@ -417,7 +565,7 @@ export function PlaybackPage() {
 
       {cameraId != null && bookmarkOpen && (
         <BookmarkDialog open onOpenChange={setBookmarkOpen} cameraId={cameraId} profile={profile}
-          at={playhead ?? playFrom ?? undefined} />
+          at={head ?? playFrom ?? undefined} />
       )}
       {cameraId != null && exportOpen && <ExportDialog open={exportOpen} onOpenChange={setExportOpen} cameraId={cameraId} profile={profile}
         initialStart={exportStart} initialEnd={exportEnd} />}

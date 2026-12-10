@@ -26,7 +26,7 @@ from app.core.store import BaseStore
 app = QCoreApplication.instance() or QCoreApplication([])
 BASE = "http://central.test"
 ROOT = Path(__file__).resolve().parents[2]
-ME = {"id": 7, "username": "op", "display_name": "Operator", "roles": ["Operator"], "permissions": [1, 2],
+ME = {"id": "7", "username": "op", "display_name": "Operator", "roles": ["Operator"], "permissions": [1, 2],
       "is_admin": False, "local": False, "scope": {"all_cameras": False, "groups": 1, "cameras": 0}}
 
 
@@ -119,6 +119,7 @@ def test_permission_numbers_match_the_server_and_the_web_client():
 def test_pages_and_start_page():
     assert allows(False, [1], PAGE_PERMS["live"]) and not allows(False, [1], PAGE_PERMS["nodes"])
     assert allows(True, [], PAGE_PERMS["access"])  # admins pass everything
+    assert allows(False, [2], PAGE_PERMS["events"]) and not allows(False, [1], PAGE_PERMS["events"])  # events = playback
     assert start_page(False, [1, 2]) == "live"  # no dashboard permission: first allowed page
     assert start_page(False, [40, 1]) == "dashboard"
     assert start_page(False, []) == "settings"  # everyone may open Settings
@@ -176,7 +177,8 @@ def test_stored_session_signs_in_silently_and_rotates_the_stored_token(store):
     auth.start()
     assert auth.state == "signed_in" and auth.user["username"] == "op"
     assert ("/api/v1/auth/refresh", {"refresh_token": "refresh-old"}) in server.calls
-    assert store.load(BASE) == "refresh-2"  # the rotated token replaced the used one
+    entry = store.load_entry(BASE)  # an old bare token still loaded; it is saved back as a v2 entry
+    assert (entry["mode"], entry["refresh"]) == ("legacy", "refresh-2")  # the rotated token replaced the used one
 
 
 def test_sign_in_and_permissions(store):
@@ -326,7 +328,7 @@ def test_api_retries_while_central_loads_the_users(monkeypatch):
     route = respx.get(f"{BASE}/api/v1/auth/me").mock(side_effect=[
         httpx.Response(503, json={"detail": "syncing"}, headers={"X-Auth-Error": "auth_syncing"}),
         httpx.Response(200, json=ME)])
-    assert CentralApi(BASE, Tokens()).me()["id"] == 7 and route.call_count == 2
+    assert CentralApi(BASE, Tokens()).me()["id"] == "7" and route.call_count == 2
 
 
 @respx.mock

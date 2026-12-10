@@ -29,7 +29,18 @@ LAYOUTS = (1, 4, 9, 16)
 
 
 def _scope_params(scope: dict | None) -> dict:
-    return {"group_id": scope["groupId"], "recursive": True} if scope else {}
+    """A played group (with sub-groups) or location (with everything below it); an older saved scope has groupId."""
+    if not scope:
+        return {}
+    if scope.get("locationId"):
+        return {"location_node_id": scope["locationId"]}
+    return {"group_id": scope["groupId"], "recursive": True}
+
+
+def _scope_key(scope: dict | None) -> str:
+    if not scope:
+        return "all"
+    return f"loc{scope['locationId']}" if scope.get("locationId") else f"grp{scope['groupId']}"
 
 
 class LiveStore(BaseStore):
@@ -98,7 +109,7 @@ class LiveStore(BaseStore):
 
     def _grid_total_failed(self, exc: Exception, scope: dict | None) -> None:
         if scope and scope == self._scope and isinstance(exc, ApiError) and exc.status == 404:
-            self.ctx.toasts.info(f'Group "{scope["name"]}" no longer exists: showing all cameras')
+            self.ctx.toasts.info(f'"{scope["name"]}" no longer exists: showing all cameras')
             self.clearScope()
 
     @Slot(int)
@@ -198,6 +209,12 @@ class LiveStore(BaseStore):
         if group_id > 0 and not self._paging:
             self._show_page(1, {"groupId": group_id, "name": name})
 
+    @Slot(int, str)
+    def playLocation(self, node_id: int, name: str) -> None:
+        """Fill the grid with the first page of a location's enabled cameras (everything below it included)."""
+        if node_id > 0 and not self._paging:
+            self._show_page(1, {"locationId": node_id, "name": name})
+
     @Slot()
     def clearScope(self) -> None:
         if self._scope is not None:
@@ -244,8 +261,7 @@ class LiveStore(BaseStore):
                                                   **_scope_params(scope))
             return [r.to_qml() for r in rows], total
 
-        group = scope["groupId"] if scope else 0
-        self.fetch(f"grid-page-{group}-{target}-{layout}", load, ok, track_error=False, on_err=err)
+        self.fetch(f"grid-page-{_scope_key(scope)}-{target}-{layout}", load, ok, track_error=False, on_err=err)
 
     @Slot()
     def nextGridPage(self) -> None:
@@ -259,7 +275,10 @@ class LiveStore(BaseStore):
     gridPage = Property(int, lambda self: self._grid_page, notify=pagesChanged)
     gridPages = Property(int, lambda self: self._grid_pages(), notify=pagesChanged)
     gridPaging = Property(bool, lambda self: self._paging, notify=pagesChanged)
-    scopeId = Property(int, lambda self: self._scope["groupId"] if self._scope else 0, notify=pagesChanged)
+    scopeId = Property(int, lambda self: (self._scope.get("groupId") or self._scope.get("locationId") or 0)
+                       if self._scope else 0, notify=pagesChanged)
+    scopeKind = Property(str, lambda self: ("location" if self._scope.get("locationId") else "group")
+                         if self._scope else "", notify=pagesChanged)
     scopeName = Property(str, lambda self: self._scope["name"] if self._scope else "", notify=pagesChanged)
 
     layout = Property(int, lambda self: self._layout, notify=gridChanged)

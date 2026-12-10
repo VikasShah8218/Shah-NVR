@@ -4,6 +4,8 @@ from urllib.parse import quote, urlsplit, urlunsplit
 from app.cameras.models import Camera, CameraStream, StreamStatus
 from app.cameras.schemas import AssignmentInfo, CameraOption, CameraOut, StreamOut
 from app.groups.services import group_labels
+from app.hierarchy.services import placements_out
+from app.schedules.services import camera_state, schedules_by_id
 
 
 DEVICE_FIELDS = ("onvif_host", "onvif_port", "manufacturer", "model", "firmware", "serial", "mac", "onvif_services",
@@ -40,7 +42,10 @@ async def cameras_to_out(cameras: Sequence[Camera]) -> list[CameraOut]:
         streams[s.camera_id].append(s)
     assignments = {a.camera_id: a for a in await CameraAssignment.filter(camera_id__in=ids).prefetch_related("node")}
     labels = await group_labels(c.group_id for c in cameras)
-    return [_camera_out(c, streams[c.id], assignments.get(c.id), labels) for c in cameras]
+    schedules = await schedules_by_id(c.recording_schedule_id for c in cameras)
+    places = await placements_out(ids)
+    return [_camera_out(c, streams[c.id], assignments.get(c.id), labels, schedules, places.get(c.id))
+            for c in cameras]
 
 
 async def camera_options_out(cameras: Sequence[Camera]) -> list[CameraOption]:
@@ -62,13 +67,20 @@ async def camera_options_out(cameras: Sequence[Camera]) -> list[CameraOption]:
             recording.add(camera_id)
     nodes = dict(await CameraAssignment.filter(camera_id__in=ids).values_list("camera_id", "node_id"))
     labels = await group_labels(c.group_id for c in cameras)
+    places = await placements_out(ids)
     return [CameraOption(id=c.id, name=c.name, enabled=c.enabled, has_ptz=c.has_ptz, profiles=profiles[c.id],
+                         kind=c.kind, field_state=c.field_state,
                          status=status.get(c.id, StreamStatus.UNKNOWN) if c.enabled else StreamStatus.DISABLED,
-                         node_id=nodes.get(c.id), group_id=c.group_id, group_path=labels.get(c.group_id))
+                         node_id=nodes.get(c.id), group_id=c.group_id, group_path=labels.get(c.group_id),
+                         location_node_id=places[c.id].node_id if c.id in places else None,
+                         location_path=places[c.id].path_label if c.id in places else None)
             for c in cameras]
 
 
-def _camera_out(camera: Camera, streams: list[CameraStream], a, labels: dict[int, str]) -> CameraOut:
+def _camera_out(camera: Camera, streams: list[CameraStream], a, labels: dict[int, str], schedules: dict,
+                location=None) -> CameraOut:
+    schedule = schedules.get(camera.recording_schedule_id)
+    state, next_change = camera_state(camera, schedule)
     assignment = None
     if a is not None:
         node = a.node
@@ -88,9 +100,25 @@ def _camera_out(camera: Camera, streams: list[CameraStream], a, labels: dict[int
         expose_via_onvif=camera.expose_via_onvif,
         has_ptz=camera.has_ptz,
         retention_days=camera.retention_days,
+        recording_mode=camera.recording_mode,
+        recording_schedule_id=camera.recording_schedule_id,
+        recording_schedule_name=schedule.name if schedule else None,
+        recording_now=state == "continuous",
+        recording_state=state,
+        recording_next_change=next_change,
+        event_pre_seconds=camera.event_pre_seconds,
+        event_post_seconds=camera.event_post_seconds,
+        event_marking=camera.event_marking,
+        onvif_events_enabled=camera.onvif_events_enabled,
+        onvif_event_kinds=camera.onvif_event_kinds,
+        onvif_events_store_other=camera.onvif_events_store_other,
+        onvif_events_status=camera.onvif_events_status,
         **{f: getattr(camera, f) for f in DEVICE_FIELDS},
         group_id=camera.group_id,
         group_path=labels.get(camera.group_id),
+        location=location,
+        kind=camera.kind,
+        field_state=camera.field_state,
         created_at=camera.created_at,
         updated_at=camera.updated_at,
         streams=[

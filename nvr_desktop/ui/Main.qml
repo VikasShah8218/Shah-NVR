@@ -16,14 +16,18 @@ ApplicationWindow {
         dashboard: "pages/dashboard/DashboardPage.qml",
         live: "pages/live/LivePage.qml",
         playback: "pages/playback/PlaybackPage.qml",
+        events: "pages/events/EventsPage.qml",
         cameras: "pages/cameras/CamerasPage.qml",
         camera: "pages/cameras/CameraDetailPage.qml",
         groups: "pages/groups/GroupsPage.qml",
+        locations: "pages/locations/LocationsPage.qml",
+        schedules: "pages/schedules/SchedulesPage.qml",
         discover: "pages/onvif/DiscoverPage.qml",
         nodes: "pages/nodes/NodesPage.qml",
         node: "pages/nodes/NodeDetailPage.qml",
         assignments: "pages/assignments/AssignmentsPage.qml",
         access: "pages/access/AccessPage.qml",
+        extvideo: "pages/extvideo/ExternalVideosPage.qml",
         audit: "pages/audit/AuditPage.qml",
         settings: "pages/settings/SettingsPage.qml"
     })

@@ -6,14 +6,29 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { fmtDateTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
-import { frameStepTarget, RATES, REVERSE_TICK_MS, type ReverseAnchor, reverseDone, reverseTarget } from "./transport"
+import { KeyframesBadge } from "./KeyframesBadge"
+import { type Frag, mediaTimeFor } from "./syncClock"
+import { frameStepTarget, RATES, REVERSE_TICK_MS, type ReverseAnchor, reverseDone, reverseTarget, usesTrick } from "./transport"
+
+const fragsOf = (hls: Hls | null): Frag[] => {
+  const level = hls ? hls.levels[Math.max(0, hls.currentLevel)] : undefined
+  return (level?.details?.fragments ?? []).map((f) => ({ start: f.start, duration: f.duration, programDateTime: f.programDateTime }))
+}
 
 /**
  * Plays a recorded HLS VOD playlist. Reports the real recorded wall-clock time of the playhead
  * (from EXT-X-PROGRAM-DATE-TIME via hls.js `playingDate`).
+ * Above 4x and while the playhead is dragged (`scrubAt`) it plays `trickSrc`, the keyframes-only playlist of the day,
+ * at the same wall time (docs/IFRAME_SCRUBBING_PLAN.md): one reload on each switch, no audio meanwhile.
  */
-export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
+export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, audioSrc, onTime, onEnded, viewKey }: {
   src: string | null
+  /** keyframes only, the whole day to the same end */
+  trickSrc?: string | null
+  /** wall time `src` starts at (where a fresh keyframes-only playlist starts too) */
+  from?: Date | null
+  /** the playhead is being dragged to this wall time (ms) */
+  scrubAt?: number | null
   audioSrc: string | null
   onTime: (t: Date | null) => void
   onEnded?: () => void
@@ -35,21 +50,36 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
   const [volume, setVolume] = useState(() => Number(localStorage.getItem("shah-nvr.playback-volume") ?? 0.8))
   const [reversing, setReversing] = useState(false)
   const reverseAnchor = useRef<ReverseAnchor | null>(null)
+  // the user's pause (not the video's: a playlist switch pauses the element for a moment)
+  const [userPaused, setUserPaused] = useState(false)
+  const trick = !!trickSrc && (scrubAt != null || (usesTrick(rate) && !userPaused))
+  const activeSrc = trick ? trickSrc : src
+  const wallRef = useRef<number | null>(null)       // wall time on screen (ms)
+  const pair = useRef({ src, trickSrc })             // same pair + other playlist = a trick switch: resume there
+  const live = useRef({ scrubAt, userPaused, reversing, from, trick })
+  live.current = { scrubAt, userPaused, reversing, from, trick }
   // A new playlist stops reverse play (adjusting state during render, as React recommends over an effect).
   const [reverseSrc, setReverseSrc] = useState(src)
   if (reverseSrc !== src) {
     setReverseSrc(src)
     setReversing(false)
+    setUserPaused(false)
   }
 
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !src) return
+    if (!video || !activeSrc) return
     setError(null)
     setLoading(true)
+    const switching = pair.current.src === src && pair.current.trickSrc === trickSrc && wallRef.current != null
+    pair.current = { src, trickSrc }
+    const { scrubAt: dragAt, from: start } = live.current
+    const resume = dragAt ?? (switching ? wallRef.current : null) ?? (live.current.trick ? start?.getTime() ?? null : null)
+    const shouldPlay = () => !live.current.userPaused && !live.current.reversing && live.current.scrubAt == null
     let hls: Hls | null = null
     if (Hls.isSupported()) {
-      hls = new Hls({ maxBufferLength: 30, enableWorker: true })
+      // a resume position needs the playlist first: start loading there instead of at its start
+      hls = new Hls({ maxBufferLength: 30, enableWorker: true, autoStartLoad: resume == null })
       hlsRef.current = hls
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return
@@ -57,14 +87,26 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
         else setError(`Playback error: ${data.details}`)
         setLoading(false)
       })
-      hls.loadSource(src)
+      if (resume != null) {
+        const h = hls
+        h.once(Hls.Events.LEVEL_LOADED, () => {
+          const at = live.current.scrubAt ?? resume
+          const target = mediaTimeFor(fragsOf(h), at)
+          const time = "time" in target ? target.time : 0
+          h.startLoad(time)
+          video.currentTime = time
+          if (reverseAnchor.current) reverseAnchor.current = { ...reverseAnchor.current, media: time, clock: performance.now() }
+          if (shouldPlay()) video.play().catch(() => {})
+        })
+      }
+      hls.loadSource(activeSrc)
       hls.attachMedia(video)
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = src
+      video.src = activeSrc
     } else {
       setError("HLS is not supported by this browser")
     }
-    video.play().catch(() => {})
+    if (resume == null && shouldPlay()) video.play().catch(() => {})
     return () => {
       hls?.destroy()
       hlsRef.current = null
@@ -72,12 +114,30 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
       video.load()
     }
     // rate is applied separately; only a new playlist reloads the player
-  }, [src])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSrc])
+
+  // dragging the playhead: show the keyframe at that wall time (the keyframes-only playlist is loaded meanwhile)
+  const wasScrubbing = useRef(false)
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (scrubAt == null) {
+      // released while the same keyframes playlist stays (8x / 16x and an unchanged playlist): go on from here
+      if (wasScrubbing.current && live.current.trick && !live.current.userPaused) video.play().catch(() => {})
+      wasScrubbing.current = false
+      return
+    }
+    wasScrubbing.current = true
+    video.pause()
+    const target = mediaTimeFor(fragsOf(hlsRef.current), scrubAt)
+    if ("time" in target) video.currentTime = target.time
+  }, [scrubAt])
 
   useEffect(() => {
     const audio = audioRef.current
     const video = videoRef.current
-    if (!audio || !video || !audioSrc || muted) return
+    if (!audio || !video || !audioSrc || muted || trick) return // keyframes only: no audio
     setAudioError(null)
     let hls: Hls | null = null
     if (Hls.isSupported()) {
@@ -106,7 +166,7 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
       audio.removeAttribute("src")
       audio.load()
     }
-  }, [audioSrc, muted])
+  }, [audioSrc, muted, trick])
 
   // Reverse play: MSE can't decode backwards, so pause and keep seeking back. Speed is anchored to wall
   // time (see transport.ts); a tick is skipped while the previous seek is still decoding.
@@ -135,7 +195,7 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
   }, [volume])
 
   const syncAudio = () => {
-    if (muted) return
+    if (muted || trick) return
     const audio = audioRef.current
     const videoDate = hlsRef.current?.playingDate
     const audioDate = audioHlsRef.current?.playingDate
@@ -148,6 +208,7 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
 
   const onTimeUpdate = () => {
     const d = hlsRef.current?.playingDate ?? null
+    if (d) wallRef.current = d.getTime()
     setWall(d)
     onTime(d)
     syncAudio()
@@ -160,23 +221,24 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
   const toggle = () => {
     const v = videoRef.current
     if (!v) return
-    if (reversing) { setReversing(false); return }
-    if (v.paused) v.play().catch(() => {})
-    else v.pause()
+    if (reversing) { setReversing(false); setUserPaused(true); return }
+    if (v.paused) { setUserPaused(false); v.play().catch(() => {}) }
+    else { setUserPaused(true); v.pause() }
   }
   /** Pause and move one frame (negative = back). */
   const stepFrame = (frames: number) => {
     const v = videoRef.current
     if (!v) return
     setReversing(false)
+    setUserPaused(true)
     v.pause()
     v.currentTime = frameStepTarget(v.currentTime, frames, v.duration)
   }
   const toggleReverse = () => {
     const v = videoRef.current
     if (!v) return
-    if (reversing) { setReversing(false); return }
-    if (v.currentTime > 0) setReversing(true)
+    if (reversing) { setReversing(false); setUserPaused(true); return }
+    if (v.currentTime > 0) { setUserPaused(false); setReversing(true) }
   }
   // , / . step a frame (like most players); k / space play-pause. Arrow keys stay with the digital zoom.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -200,9 +262,11 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
           style={videoStyle}
           playsInline
           muted
-          onPlay={() => { setPlaying(true); if (!muted) audioRef.current?.play().catch(() => {}) }}
+          onPlay={() => { setPlaying(true); if (!muted && !trick) audioRef.current?.play().catch(() => {}) }}
           onPause={() => { setPlaying(false); audioRef.current?.pause() }}
-          onPlaying={() => { setLoading(false); syncAudio(); if (!muted) audioRef.current?.play().catch(() => {}) }}
+          onPlaying={() => { setLoading(false); syncAudio(); if (!muted && !trick) audioRef.current?.play().catch(() => {}) }}
+          onSeeked={() => { if (videoRef.current?.paused) setLoading(false) }}
+          onCanPlay={() => { if (videoRef.current?.paused) setLoading(false) }}
           onWaiting={() => { setLoading(true); audioRef.current?.pause() }}
           onTimeUpdate={onTimeUpdate}
           onEnded={onEnded}
@@ -280,6 +344,7 @@ export function VodPlayer({ src, audioSrc, onTime, onEnded, viewKey }: {
               }}
             />
           )}
+          {trick && <KeyframesBadge />}
           <Select value={String(rate)} onValueChange={(v) => setRate(Number(v))}>
             <SelectTrigger size="sm" className="w-20">
               <SelectValue />

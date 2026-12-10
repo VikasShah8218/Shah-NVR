@@ -5,6 +5,25 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/ping": {
+      "get": {
+        "tags": [
+          "Node"
+        ],
+        "summary": "Liveness for health checks (no data, no login)",
+        "operationId": "ping_api_v1_ping_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/status": {
       "get": {
         "tags": [
@@ -207,6 +226,69 @@
               "type": "boolean",
               "default": false,
               "title": "Video Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media/{segment_id}/keyframes/{index}.m4s": {
+      "get": {
+        "tags": [
+          "Recorded media"
+        ],
+        "summary": "Keyframes only of parts index..index+count-1 (fast playback / scrubbing; pair with init.mp4?video_only)",
+        "description": "Each keyframe lasts until the next one, so the segment plays as long as the parts it replaces.",
+        "operationId": "media_keyframes_api_v1_media__segment_id__keyframes__index__m4s_get",
+        "parameters": [
+          {
+            "name": "segment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Segment Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 8,
+              "minimum": 1,
+              "default": 1,
+              "title": "Count"
             }
           }
         ],
@@ -557,6 +639,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProbeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onvif/events/probe": {
+      "post": {
+        "tags": [
+          "ONVIF"
+        ],
+        "summary": "Camera events the device offers",
+        "operationId": "events_probe_api_v1_onvif_events_probe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventProbeOut"
                 }
               }
             }
@@ -1161,6 +1284,295 @@
         }
       }
     },
+    "/api/v1/extvideo/{item_id}/file": {
+      "get": {
+        "tags": [
+          "External videos"
+        ],
+        "summary": "Extvideo File",
+        "operationId": "extvideo_file_api_v1_extvideo__item_id__file_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Download"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/field/uploads/{upload_id}": {
+      "put": {
+        "tags": [
+          "Field Streams"
+        ],
+        "summary": "Append one chunk (Content-Range / ?offset=)",
+        "operationId": "put_chunk_api_v1_field_uploads__upload_id__put",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Field Streams"
+        ],
+        "summary": "Bytes received so far (resume)",
+        "operationId": "upload_status_api_v1_field_uploads__upload_id__get",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/field/uploads/{upload_id}/complete": {
+      "post": {
+        "tags": [
+          "Field Streams"
+        ],
+        "summary": "All bytes sent: check the size and store the clip",
+        "operationId": "complete_api_v1_field_uploads__upload_id__complete_post",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/field/sync": {
+      "post": {
+        "tags": [
+          "Field Streams"
+        ],
+        "summary": "Fetch assignments and apply MediaMTX paths now (a new broadcast)",
+        "operationId": "sync_api_v1_field_sync_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "An event of one of this node's cameras (central pushes each change)",
+        "operationId": "push_event_api_v1_events_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventWindowIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Recent event windows on this node (debug)",
+        "operationId": "list_windows_api_v1_events_get",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Camera Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventWindowOut"
+                  },
+                  "title": "Response List Windows Api V1 Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -1183,6 +1595,60 @@
   },
   "components": {
     "schemas": {
+      "AnalyticsKindOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsRuleOut"
+            },
+            "type": "array",
+            "title": "Rules",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "topics"
+        ],
+        "title": "AnalyticsKindOut",
+        "description": "One analytics kind the camera offers (docs/ONVIF_ANALYTICS_EVENTS_PLAN.md A7); rules = the configured ones that\nreport it (read-only: set up in the camera's web page)."
+      },
+      "AnalyticsRuleOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "AnalyticsRuleOut"
+      },
       "ClockOut": {
         "properties": {
           "offset_seconds": {
@@ -1982,6 +2448,164 @@
         "additionalProperties": false,
         "type": "object",
         "title": "EncoderValues"
+      },
+      "EventProbeOut": {
+        "properties": {
+          "offered": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Offered"
+          },
+          "topics": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Topics"
+          },
+          "all_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "All Topics"
+          },
+          "analytics": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsKindOut"
+            },
+            "type": "array",
+            "title": "Analytics",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "offered",
+          "topics",
+          "all_topics"
+        ],
+        "title": "EventProbeOut",
+        "description": "What camera events a device offers (docs/ONVIF_EVENTS_PLAN.md \u00a75.5)."
+      },
+      "EventWindowIn": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "default": "event"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "camera_id",
+          "start_time"
+        ],
+        "title": "EventWindowIn"
+      },
+      "EventWindowOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "central_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central Id"
+          },
+          "node_made": {
+            "type": "boolean",
+            "title": "Node Made"
+          },
+          "uploaded": {
+            "type": "boolean",
+            "title": "Uploaded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "camera_id",
+          "type",
+          "start_time",
+          "end_time",
+          "central_id",
+          "node_made",
+          "uploaded"
+        ],
+        "title": "EventWindowOut"
       },
       "HTTPValidationError": {
         "properties": {

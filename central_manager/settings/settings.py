@@ -2,6 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -48,6 +49,13 @@ class Settings(BaseSettings):
 
     # Recording / playback
     DEFAULT_RETENTION_DAYS: int = 7
+    # Recording schedules run on this wall clock (docs/RECORDING_SCHEDULES_PLAN.md D2). An IANA name such as
+    # "Asia/Kolkata" (handles DST); empty = this PC's current UTC offset (fine where there is no DST).
+    SITE_TIMEZONE: str = ""
+    # Events (docs/EVENT_RECORDING_PLAN.md): marks are kept this long (their video follows retention_days);
+    # an event nobody ends is closed after EVENT_MAX_SECONDS.
+    EVENT_RETENTION_DAYS: int = 90
+    EVENT_MAX_SECONDS: int = 300
     PLAYBACK_GAP_TOLERANCE_SECONDS: float = 2.0
     PLAYBACK_MAX_HOURS: int = 24
     EXPORT_MAX_HOURS: int = 4
@@ -67,7 +75,135 @@ class Settings(BaseSettings):
     AUTH_USERS_REFRESH_SECONDS: int = 600
     AUTH_LEEWAY_SECONDS: int = 30
     AUTH_HTTP_TIMEOUT_SECONDS: float = 10.0
+    # Which Auth Server (docs/AUTH_V2_PLAN.md). Switch with this line and a restart; both stay supported until
+    # every site runs on oidc.
+    #   legacy: the old Authentication-Server (AUTH_SERVER, AUTH_KEY HS256, login proxied by central)
+    #   oidc:   the new Auth Server through auth_sdk (ES256 + JWKS, events; clients sign in on its login page)
+    AUTH_PROVIDER: str = "legacy"
+    AUTH_ISSUER: str = "http://localhost:5181"  # exactly the new Auth Server's ISSUER
+    AUTH_API_URL: str = ""  # where central reaches it when that differs from the issuer (empty = issuer)
+    AUTH_OIDC_CLIENT_ID: str = "snvr-a"  # confidential server client: events.read permissions.read users.read
+    AUTH_OIDC_CLIENT_SECRET: str = ""  # never commit it
+    AUTH_WEB_CLIENT_ID: str = "snvr-web"  # public clients, handed to the apps by GET /auth/config
+    AUTH_DESKTOP_CLIENT_ID: str = "snvr-desktop"
+    AUTH_CLIENT_SCOPES: str = "openid profile email"
+    # Web sign-in on plain http (not https / localhost): the browser hides crypto.subtle there, so the web app
+    # uses its own SHA-256 for PKCE. Test LANs only: password and tokens cross the network unencrypted.
+    # docs/AUTH_HTTP_LAN_PLAN.md
+    AUTH_ALLOW_HTTP: bool = False
+    AUTH_STATE_PATH: str = "./data/auth-state.json"  # SDK keys + revocations, so a restart works during an outage
+    AUTH_INSTANCE_ID: str = ""  # name on the Auth Server's Downstream Sync page (empty = saved / random)
+    AUTH_MAX_STALENESS_SECONDS: int = 0  # 0 = keep serving through an outage (token lifetime is the limit)
     AUDIT_RETENTION_DAYS: int = 365
+
+    # ---------------- External stream API + signed media links (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md)
+    # MEDIA_AUTH on: our own users' live / recorded / export links are signed too, and the media nodes (their own
+    # MEDIA_AUTH=on) refuse unsigned ones. Outside API clients always get signed links.
+    MEDIA_AUTH: bool = False
+    # Shared with every media node's .env (never commit it). Empty = a random one per run (fine while MEDIA_AUTH
+    # is off; recorded links then stop working after a central restart). At least 32 characters when on.
+    MEDIA_TOKEN_SECRET: str = ""
+    MEDIA_TOKEN_SECRET_OLD: str = ""  # accepted while the secret is being changed
+    MEDIA_TOKEN_TTL_SECONDS: int = 7200  # our own users' links
+
+    # ---------------- Node authentication (docs/NODE_AUTH_PLAN.md): signed central <-> node calls
+    # off = as before (no checks); log = check and count unsigned / bad calls but let them through; enforce = refuse.
+    NODE_AUTH: str = "off"
+    NODE_AUTH_SECRET: str = ""  # central only; every node key is derived from it (>= 32 chars, never commit it)
+    NODE_ENROLL_SECRET: str = ""  # the same in every node's .env; only used to register and receive the node key
+    NODE_AUTH_SKEW_SECONDS: int = 300  # allowed clock difference for a signed call
+    NODE_ENROLL_APPROVAL: bool = False  # a brand-new node name waits (OFFLINE) until an admin activates it
+    NODE_TOKEN_TTL_SECONDS: int = 600  # node-page token for web / desktop (status, logs, segments)
+    EXT_LINK_TTL_DEFAULT: int = 7200
+    EXT_VOD_TTL_MAX: int = 43200  # recorded links: range length + 1 h, capped here
+    EXT_RATE_PER_SEC: float = 20.0
+    EXT_RATE_BURST: int = 60
+    EXT_CLIP_MAX_SECONDS: int = 1800
+    # Central's address in the recorded-video links it returns (e.g. "http://192.168.1.3:8000"). Empty = the address
+    # the outside server used to call the API (right unless central sits behind a proxy / NAT).
+    EXT_PUBLIC_URL: str = ""
+
+    # ---------------- External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
+    # Files that did not come from our cameras (first source: ENS meeting recordings). Off = the ENS route answers 404.
+    EXTVIDEO_ENABLED: bool = False
+    EXTVIDEO_NODE_ID: int | None = None  # fixed storing node; empty = any healthy node with EXTVIDEO_ENABLED
+
+    @field_validator("EXTVIDEO_NODE_ID", mode="before")
+    @classmethod
+    def _empty_is_none(cls, v):  # "EXTVIDEO_NODE_ID=" in .env means "any node"
+        return None if isinstance(v, str) and not v.strip() else v
+
+    EXTVIDEO_TTL_DAYS: int = 30  # delete files N days after they completed (0 = keep)
+    EXTVIDEO_LINK_TTL_SECONDS: int = 21600  # signed play / download links (MEDIA_AUTH on)
+    EXTVIDEO_LEASE_SECONDS: int = 300  # a node's claim on a download; renewed by its progress reports
+    # ENS handoff: the contract of docs/essi-service-integration/ENS_VMS_INTEGRATION.md, never change it
+    ENS_HMAC_SECRET: str = ""  # shared with ENS (VMS_API_HMAC_SECRET there); never commit it
+    ENS_HMAC_SECRET_OLD: str = ""  # accepted while the key is being changed
+    ENS_HMAC_SKEW_SECONDS: int = 300
+    ENS_HANDOFF_PATH_PREFIX: str = "/api"  # ENS signs the path it calls, /api/v1/...
+    ENS_DOWNLOAD_ORIGINS: str = ""  # comma list of exact origins, e.g. https://sentinel-bridge.samsara-smartworld.com
+    ENS_MAX_ATTEMPTS: int = 5
+    ENS_MAX_RECEIPTS: int = 4096
+
+    # ---------------- Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md)
+    # Phones / outside apps push live video to a node (WHIP, RTMP, SRT, RTSP) and upload their own clip; GIS + VA hooks.
+    FIELD_ENABLED: bool = False
+    FIELD_JOIN_SECONDS: int = 120  # a new session of the same device within this joins the open broadcast
+    FIELD_FIRST_MEDIA_SECONDS: int = 90  # no video this long after the first session -> ended
+    FIELD_RECONNECT_GRACE_SECONDS: int = 120  # video gone this long -> ended
+    # Live stop (docs/ESSI-Service-doc/55_FIELD_LIVE_STOP_PLAN.md)
+    FIELD_STOP_ON_REPORT: bool = True  # the report (sent when the officer presses Stop) ends the live at once
+    # video gone and no heartbeat / new session this long -> ended: only the fallback when the officer's form (which
+    # ends the live) never comes; Satark sends the form ~1 min after Stop (shah-ho-1 test 2026-12-10)
+    FIELD_HEARTBEAT_LOST_SECONDS: int = 180
+    FIELD_REUSE_CAMERAS: bool = True  # plan 56: one camera per phone, enabled again for each live
+    FIELD_RELEASE_REJOIN_SECONDS: int = 30  # every session deleted and no new one this long -> ended
+    FIELD_CLOSE_AFTER_HOURS: int = 24  # ended -> closed when no report / upload arrives
+    FIELD_RETENTION_DAYS: int = 30  # default for a client without field_options.retention_days
+    FIELD_PUBLISH_TOKEN_TTL: int = 600  # starting to publish; a running publisher is never cut
+    FIELD_UPLOAD_LINK_TTL: int = 21600
+    FIELD_MAX_UPLOAD_BYTES: int = 4 * 1024 ** 3
+    FIELD_MAX_CHUNK_BYTES: int = 8 * 1024 ** 2
+    FIELD_MAX_RELAY_UPLOADS: int = 8  # chunks passing through central at once (Satark relay)
+    FIELD_UPLOAD_IDLE_HOURS: int = 6
+    FIELD_HOOK_MAX_ATTEMPTS: int = 10
+    FIELD_VA_LINK_TTL: int = 86400  # the signed clip link VA fetches
+    FIELD_GIS_SOURCE: str = "satark"  # GIS upsert key part (10_GIS_STUDY.md §2)
+    # GIS server (POST /api/v1/cameras). Plain http is allowed (Frigate's client insists on https).
+    GIS_ENABLED: bool = False
+    GIS_BASE_URL: str = ""
+    GIS_API_KEY: str = ""  # never commit it
+    GIS_TIMEOUT_SECONDS: float = 10.0
+    # Video Analytics (POST /api/anpr/external-backfill; service-account login like the reference VMS)
+    VA_ENABLED: bool = False
+    VA_BASE_URL: str = ""
+    VA_AUTH_URL: str = ""  # empty = no login (VA open on the LAN)
+    VA_USERNAME: str = ""
+    VA_PASSWORD: str = ""  # never commit it
+    VA_PASSWORD_FILE: str = ""  # or read it from this file
+    VA_APP_KEY: str = "VA"  # app_key sent with the VA service-account login
+    VA_TIMEOUT_SECONDS: float = 10.0
+    VA_POLL_SECONDS: int = 60
+    VA_BACKFILL_TYPE: str = "satark"
+    VA_LINK_ACCESS: str = "public"  # node address VA fetches clips from: public | lan
+    # Satark adapter: the reference VMS's mobile_streams API, so the Satark app / relay changes nothing
+    SATARK_COMPAT_ENABLED: bool = False
+    SATARK_CLIENT_NAME: str = "satark"  # the API client (capability publish) Satark calls run as
+    SATARK_AUTH_MODE: str = "login"  # login: Frigate-style login for one account | lan: no login, SATARK_ALLOWED_IPS
+    SATARK_USERNAME: str = "satark"
+    SATARK_PASSWORD_HASH: str = ""  # py tools/field_password.py  (never the plain password)
+    SATARK_ALLOWED_IPS: str = ""  # lan mode: comma list of IPs / CIDRs of the Satark backend
+    SATARK_SESSION_HOURS: int = 12  # frigate_token cookie lifetime
+
+    # ---------------- Runtime settings (docs/ESSI-Service-doc/60_RUNTIME_SETTINGS_PLAN.md)
+    # Settings → Integrations adds allow-lists, certificates, service addresses and feature pauses ON TOP of this
+    # file, with no restart. false = that page is read-only for everyone (production: open it only for a change).
+    RUNTIME_SETTINGS_EDIT: bool = True
+    RUNTIME_ALLOW_LOOPBACK: bool = False  # tests only: allow 127.x / localhost entries from the UI
+
+    @property
+    def ens_download_origins(self) -> list[str]:
+        return [o.strip() for o in self.ENS_DOWNLOAD_ORIGINS.split(",") if o.strip()]
 
     @property
     def cors_origins(self) -> list[str]:

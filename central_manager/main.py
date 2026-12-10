@@ -9,7 +9,11 @@ import logging
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from tortoise.contrib.fastapi import RegisterTortoise
 
@@ -20,15 +24,37 @@ from app.backfill.router import internal_router as backfill_internal_router
 from app.backfill.router import router as backfill_router
 from app.backfill.services import backfill_scheduler_tick
 from app.bookmarks.router import router as bookmarks_router
+from app.events.router import internal_router as events_internal_router
+from app.events.router import router as events_router
+from app.events.services import event_upkeep_tick
 from app.cameras.router import router as cameras_router
 from app.cluster.router import router as cluster_router
 from app.audit.router import router as audit_router
 from app.audit.services import prune_audit
 from app.auth.deps import AuditMiddleware, guard
-from app.auth.integration import create_runtime, set_runtime
+from app.auth.provider import check_provider_setting, create_provider, set_provider
 from app.auth.router import router as auth_router
-from app.auth.verify import check_signing_key
 from app.groups.router import router as groups_router
+from app.hierarchy.router import router as hierarchy_router
+from app.extapi import media as media_links
+from app.nodeauth import service as node_auth
+from app.extapi.admin_router import media_router as media_token_router
+from app.extapi.admin_router import names_router as camera_names_router
+from app.extapi.admin_router import router as api_clients_router
+from app.extapi.router import router as ext_router
+from app.extvideo.ens_router import router as ens_router
+from app.extvideo.router import internal_router as extvideo_internal_router
+from app.extvideo.router import router as extvideo_router
+from app.extvideo.services import retention_tick as extvideo_retention_tick
+from app.field.hooks import hook_tick as field_hook_tick
+from app.field.router import client_router as field_client_router
+from app.field.router import internal_router as field_internal_router
+from app.field.router import router as field_router
+from app.field.services import sweep_tick as field_sweep_tick
+from app.runtime import service as runtime_settings
+from app.runtime.router import router as runtime_router
+from app.satark.router import router as satark_router
+from app.schedules.router import router as schedules_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
 from app.nodes.services import node_health_tick
@@ -62,15 +88,24 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("backfill", settings.BACKFILL_SCHEDULER_INTERVAL_SECONDS,
                                              backfill_scheduler_tick)),
             asyncio.create_task(run_periodic("audit-retention", 86400, prune_audit)),
+            asyncio.create_task(run_periodic("event-upkeep", 60, event_upkeep_tick)),
+            asyncio.create_task(run_periodic("extvideo-retention", 600, extvideo_retention_tick)),
+            asyncio.create_task(run_periodic("field-sweep", 5, field_sweep_tick)),
+            asyncio.create_task(run_periodic("field-hooks", 5, field_hook_tick)),
+            asyncio.create_task(run_periodic("runtime-settings", 30, runtime_settings.refresh_tick)),
         ]
-        auth_runtime = None
-        if settings.AUTH_ENABLED:  # docs/AUTH_INTEGRATION_PLAN.md: service token, users snapshot, revocations
-            check_signing_key()
-            auth_runtime = create_runtime()
-            set_runtime(auth_runtime)
-            auth_runtime.start()
+        await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
+        check_provider_setting()
+        media_links.check_settings()
+        node_auth.check_settings()
+        logger.info("Node authentication: NODE_AUTH=%s", node_auth.mode())
+        auth_provider = None
+        if settings.AUTH_ENABLED:  # docs/AUTH_V2_PLAN.md: legacy (old server) or oidc (new server, auth_sdk)
+            auth_provider = create_provider()
+            await auth_provider.start()
+            set_provider(auth_provider)
         logger.info("%s started (auth %s)", settings.APP_NAME,
-                    f"ON, app {settings.AUTH_APP_KEY}, {settings.AUTH_STATE_BACKEND} state" if settings.AUTH_ENABLED
+                    f"ON, {settings.AUTH_PROVIDER} provider, app {settings.AUTH_APP_KEY}" if settings.AUTH_ENABLED
                     else "OFF: open API")
         try:
             yield
@@ -78,17 +113,27 @@ async def lifespan(app: FastAPI):
             for t in tasks:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-            if auth_runtime is not None:
-                await auth_runtime.stop()
-                set_runtime(None)
+            if auth_provider is not None:
+                set_provider(None)
+                await auth_provider.stop()
 
 
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
 app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, dependencies=[Depends(guard)])
 app.add_middleware(AuditMiddleware)
+
+
+class RuntimeCORSMiddleware(CORSMiddleware):
+    """CORS_ORIGINS from .env plus the origins added on Settings → Integrations, read per request (no restart).
+    Built without "*" so Starlette always asks is_allowed_origin; .env "*" still allows every origin (echoed)."""
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        return runtime_settings.cors_allows(origin)
+
+
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    RuntimeCORSMiddleware,
+    allow_origins=["runtime"],
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["X-Auth-Error"],
@@ -100,9 +145,23 @@ for r in (
     audit_router,
     cameras_router,
     groups_router,
+    hierarchy_router,
+    api_clients_router,
+    camera_names_router,
+    media_token_router,
+    ext_router,
+    extvideo_router,
+    ens_router,
+    field_router,
+    field_client_router,
+    field_internal_router,
+    satark_router,
+    runtime_router,
+    schedules_router,
     recordings_router,
     playback_router,
     bookmarks_router,
+    events_router,
     nodes_router,
     assignments_router,
     cluster_router,
@@ -115,8 +174,35 @@ for r in (
     recordings_internal_router,
     backfill_internal_router,
     exports_internal_router,
+    extvideo_internal_router,
+    events_internal_router,
 ):
     app.include_router(r)
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException):
+    """External API errors use {"error": {code, message, details}} (40_EXTERNAL_STREAM_API_PLAN.md §4.0);
+    everything else keeps FastAPI's {"detail": ...}."""
+    if request.url.path.startswith("/api/ext/"):
+        detail = exc.detail
+        if not (isinstance(detail, dict) and "code" in detail):
+            code = {401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "bad_request",
+                    429: "rate_limited"}.get(exc.status_code, "error")
+            if isinstance(detail, dict):
+                detail = {"code": detail.get("code", code), "message": str(detail.get("message", "")), "details": {}}
+            else:
+                detail = {"code": code, "message": str(detail), "details": {}}
+        return JSONResponse({"error": detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/ext/"):
+        return JSONResponse({"error": {"code": "bad_request", "message": "Invalid request",
+                                       "details": {"errors": jsonable_encoder(exc.errors())}}}, status_code=400)
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.get("/", tags=["System"])

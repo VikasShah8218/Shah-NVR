@@ -134,8 +134,11 @@ def test_eof_reached_is_ignored_in_playback():
     assert not p._retry_timer.isActive()
 
 
-def test_suspend_is_live_only():
+def test_playback_suspend_is_a_plain_pause():
+    """Playback mode (sync playback, tests/test_playback_suspend.py): pause only, no live watchdog / quiet resume."""
     p, fake = playing()
     p._mode = "playback"
     p.suspended = True
-    assert fake["pause"] is False and not p.suspended
+    assert fake["pause"] is True and p.suspended
+    p.suspended = False
+    assert not p._quiet and fake.loads == []

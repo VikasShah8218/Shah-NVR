@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Is sign-in required? (no token needed) */
+        /** Is sign-in required, and how? (no token needed) */
         get: operations["auth_config_api_v1_auth_config_get"];
         put?: never;
         post?: never;
@@ -81,6 +81,23 @@ export interface paths {
         };
         /** The signed-in user, permissions and camera scope */
         get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which Auth Server, and its sync health */
+        get: operations["auth_status_api_v1_auth_status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -324,6 +341,1523 @@ export interface paths {
         patch: operations["update_group_api_v1_groups__group_id__patch"];
         trace?: never;
     };
+    "/api/v1/hierarchy/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The levels of the location hierarchy */
+        get: operations["get_schema_api_v1_hierarchy_schema_get"];
+        /** Upload / replace the levels (dry_run=true: only report the changes) */
+        put: operations["put_schema_api_v1_hierarchy_schema_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shipped schema templates */
+        get: operations["list_templates_api_v1_hierarchy_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Children of a location, or the top level (paged) */
+        get: operations["list_nodes_api_v1_hierarchy_nodes_get"];
+        put?: never;
+        /** Create Node */
+        post: operations["create_node_api_v1_hierarchy_nodes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Locations whose name contains `q` (or whose code is `q`), on one level or all */
+        get: operations["search_nodes_api_v1_hierarchy_nodes_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every location as CSV (one column pair per level) */
+        get: operations["export_nodes_api_v1_hierarchy_nodes_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create / update locations from CSV (dry_run defaults to true) */
+        post: operations["import_nodes_api_v1_hierarchy_nodes_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Node */
+        get: operations["get_node_api_v1_hierarchy_nodes__node_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a location (409 when it has locations below, unless subtree=true). Its cameras move up to the parent location; cameras are never deleted. */
+        delete: operations["delete_node_api_v1_hierarchy_nodes__node_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename / code / geo / fields, or move (parent_id: another location of the parent's level) */
+        patch: operations["update_node_api_v1_hierarchy_nodes__node_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/hierarchy/placements/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put cameras on a location (node_id null = take them off the tree) */
+        post: operations["assign_api_v1_hierarchy_placements_assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/placements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every camera with its location as CSV */
+        get: operations["export_placements_api_v1_hierarchy_placements_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/placements/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Place cameras from CSV: camera (id or name) + level columns (dry_run defaults to true) */
+        post: operations["import_placements_api_v1_hierarchy_placements_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hierarchy/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuild the camera location index (repair tool) */
+        post: operations["reindex_api_v1_hierarchy_reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/{camera_id}/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a camera is (null = not placed) */
+        get: operations["get_placement_api_v1_cameras__camera_id__placement_get"];
+        /** Place a camera: node + optional own lat/lon/heading (all empty = remove) */
+        put: operations["put_placement_api_v1_cameras__camera_id__placement_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** API clients of the external stream API */
+        get: operations["list_clients_api_v1_api_clients_get"];
+        put?: never;
+        /** Create an API client (the response holds its key: shown only this once) */
+        post: operations["create_client_api_v1_api_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Client */
+        get: operations["get_client_api_v1_api_clients__client_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete: the key stops at once, issued links are refused by the nodes */
+        delete: operations["delete_client_api_v1_api_clients__client_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Client */
+        patch: operations["update_client_api_v1_api_clients__client_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New key (shown once); the old key stops at once. Issued links keep working until they expire */
+        post: operations["rotate_key_api_v1_api_clients__client_id__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}/revoke-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Every link issued to this client so far stops working for new viewers (nodes: within ~5 s) */
+        post: operations["revoke_links_api_v1_api_clients__client_id__revoke_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-clients/{client_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent requests of this client */
+        get: operations["client_usage_api_v1_api_clients__client_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/camera-names/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Camera names used by more than one camera (the external API answers 409 for them) */
+        get: operations["duplicate_names_api_v1_camera_names_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/camera-names/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ids of other cameras with this name (case-insensitive) */
+        get: operations["check_name_api_v1_camera_names_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token for node media URLs the app builds itself (thumbnails, keyframes); null when MEDIA_AUTH is off */
+        get: operations["media_token_api_v1_media_token_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This API client: name, camera scope, protocols, link lifetime */
+        get: operations["me_api_ext_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find cameras (by ESSI name, text, location, group) */
+        get: operations["list_cameras_api_ext_v1_cameras_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fleet health: active / down per camera */
+        get: operations["cameras_status_api_ext_v1_cameras_status_get"];
+        put?: never;
+        /** Fleet health for a long list of names */
+        post: operations["cameras_status_post_api_ext_v1_cameras_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One camera, by id or ESSI name */
+        get: operations["get_camera_api_ext_v1_cameras__ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live links: RTSP, LL-HLS, WebRTC (signed) */
+        get: operations["live_api_ext_v1_cameras__ref__live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is recorded in a time range */
+        get: operations["recordings_api_ext_v1_cameras__ref__recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/cameras/{ref}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded video as a signed HLS link */
+        get: operations["playback_api_ext_v1_cameras__ref__playback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/vod/index.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed HLS VOD playlist (no API key) */
+        get: operations["vod_playlist_api_ext_v1_vod_index_m3u8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/vod/audio.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed AAC audio playlist (no API key) */
+        get: operations["vod_audio_api_ext_v1_vod_audio_m3u8_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an MP4 clip (idempotent per external_ref) */
+        post: operations["create_clip_api_ext_v1_clips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/clips/by-ref/{external_ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clip by your own reference */
+        get: operations["get_clip_by_ref_api_ext_v1_clips_by_ref__external_ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/clips/{clip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clip's state and download link */
+        get: operations["get_clip_api_ext_v1_clips__clip_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Module switch, ENS key, storing nodes, counts */
+        get: operations["status_api_v1_extvideo_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetings (collections), newest first */
+        get: operations["list_collections_api_v1_extvideo_collections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One meeting with its files */
+        get: operations["get_collection_api_v1_extvideo_collections__collection_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete every file of a meeting */
+        delete: operations["delete_collection_api_v1_extvideo_collections__collection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed play / download address on the node */
+        get: operations["item_link_api_v1_extvideo_items__item_id__link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try a failed download again */
+        post: operations["retry_item_api_v1_extvideo_items__item_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one file */
+        delete: operations["delete_item_api_v1_extvideo_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/ens/satark-alert-meetings/{room_name}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ENS hands off a finished meeting's recordings (HMAC) */
+        post: operations["ingest_meeting_recordings_api_v1_integrations_ens_satark_alert_meetings__room_name__recordings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/ens/satark-alert-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ENS meetings with their recordings, newest first */
+        get: operations["list_meetings_api_v1_integrations_ens_satark_alert_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/ens/satark-alert-meetings/{room_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One ENS meeting */
+        get: operations["get_meeting_api_v1_integrations_ens_satark_alert_meetings__room_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Switches, live counts, hook health */
+        get: operations["status_api_v1_field_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/broadcasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Broadcasts, newest first */
+        get: operations["list_broadcasts_api_v1_field_broadcasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/broadcasts/{broadcast_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Broadcast */
+        get: operations["get_broadcast_api_v1_field_broadcasts__broadcast_id__get"];
+        put?: never;
+        post?: never;
+        /** End it, delete its clips and its mobile camera (with its recordings) */
+        delete: operations["delete_broadcast_api_v1_field_broadcasts__broadcast_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/broadcasts/{broadcast_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop treating it as live (the phone's report / upload are still accepted) */
+        post: operations["end_broadcast_api_v1_field_broadcasts__broadcast_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/clips/{item_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Video Analytics on a clip */
+        post: operations["operator_analytics_api_v1_field_clips__item_id__analytics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/jobs/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Job */
+        post: operations["retry_job_api_v1_field_jobs__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field/jobs/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Job */
+        post: operations["stop_job_api_v1_field_jobs__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start (or, after a drop, continue) a broadcast; publish to one of publish_urls */
+        post: operations["client_create_session_api_field_v1_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/sessions/{session_id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Client Heartbeat */
+        post: operations["client_heartbeat_api_field_v1_sessions__session_id__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Before a report: a reconnect (the broadcast stays open). After: the broadcast ends */
+        delete: operations["client_release_api_field_v1_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/sessions/{session_id}/whip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** WHIP offer relayed to the node (application/sdp) */
+        post: operations["client_whip_api_field_v1_sessions__session_id__whip_post"];
+        /** Hang up the relayed WHIP session */
+        delete: operations["client_whip_delete_api_field_v1_sessions__session_id__whip_delete"];
+        options?: never;
+        head?: never;
+        /** Trickle ICE for the relayed WHIP session */
+        patch: operations["client_whip_patch_api_field_v1_sessions__session_id__whip_patch"];
+        trace?: never;
+    };
+    "/api/field/v1/sessions/{session_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Get Report */
+        get: operations["client_get_report_api_field_v1_sessions__session_id__report_get"];
+        put?: never;
+        /** The report after the broadcast (GPS, purpose, ...) */
+        post: operations["client_report_api_field_v1_sessions__session_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/sessions/{session_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a clip upload: PUT the bytes to upload_url (straight to the storing node) */
+        post: operations["client_upload_api_field_v1_sessions__session_id__uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Upload Status */
+        get: operations["client_upload_status_api_field_v1_uploads__upload_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/clips/{video_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for Video Analytics on an uploaded clip */
+        post: operations["client_analytics_api_field_v1_clips__video_id__analytics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/field/v1/analytics/{process_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of an analytics job */
+        get: operations["client_analytics_status_api_field_v1_analytics__process_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/field/uploads/{upload_id}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Node Received */
+        post: operations["node_received_internal_v1_field_uploads__upload_id__received_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/field/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Node Complete */
+        post: operations["node_complete_internal_v1_field_uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/field/uploads/{upload_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Node Failed */
+        post: operations["node_failed_internal_v1_field_uploads__upload_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Relay health probe */
+        get: operations["version_api_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/login/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RSA key + one-time nonce for the sealed login */
+        get: operations["login_key_api_login_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in the Satark relay's account; sets the frigate_token cookie */
+        post: operations["login_api_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open sessions of the Satark client (also the 'VMS up' probe) */
+        get: operations["list_sessions_api_mobile_streams_sessions_get"];
+        put?: never;
+        /** Create Session */
+        post: operations["create_session_api_mobile_streams_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_mobile_streams_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_api_mobile_streams_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions/{session_id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Heartbeat */
+        post: operations["heartbeat_api_mobile_streams_sessions__session_id__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/go2rtc/webrtc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** WHIP offer (application/sdp) for ?dst=<stream_name> */
+        post: operations["whip_api_go2rtc_webrtc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions/{session_id}/webrtc/whip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Session WHIP path (not relayed) */
+        post: operations["session_whip_api_mobile_streams_sessions__session_id__webrtc_whip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions/{session_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_mobile_streams_sessions__session_id__report_get"];
+        put?: never;
+        /** Create Report */
+        post: operations["create_report_api_mobile_streams_sessions__session_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions/{session_id}/upload/init": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Init Upload */
+        post: operations["init_upload_api_mobile_streams_sessions__session_id__upload_init_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upload Status */
+        get: operations["upload_status_api_mobile_streams_uploads__upload_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/uploads/{upload_id}/chunk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Chunk */
+        put: operations["upload_chunk_api_mobile_streams_uploads__upload_id__chunk_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Upload */
+        post: operations["complete_upload_api_mobile_streams_uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/sessions/{session_id}/finalize_submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize */
+        post: operations["finalize_api_mobile_streams_sessions__session_id__finalize_submission_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mobile_streams/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Legacy one-shot upload of an offline-only recording (multipart) */
+        post: operations["legacy_upload_api_mobile_streams_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external_videos/{video_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** External Video */
+        get: operations["external_video_api_external_videos__video_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external_videos/{video_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** External Video Analytics */
+        post: operations["external_video_analytics_api_external_videos__video_id__analytics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external_video_analytics/{process_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analytics Status */
+        get: operations["analytics_status_api_external_video_analytics__process_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external_video_analytics/{process_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analytics Stop */
+        post: operations["analytics_stop_api_external_video_analytics__process_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Integration settings: .env part, UI part, effective value */
+        get: operations["get_runtime_api_v1_settings_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the UI part of one setting (added on top of .env) */
+        put: operations["put_runtime_api_v1_settings_runtime__key__put"];
+        post?: never;
+        /** Remove the UI part (the .env part stays) */
+        delete: operations["delete_runtime_api_v1_settings_runtime__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/certificates/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a PEM certificate without saving it */
+        post: operations["parse_certificate_api_v1_settings_runtime_certificates_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/test/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connection test: gis | va (effective addresses) */
+        post: operations["test_service_api_v1_settings_runtime_test__service__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All recording schedules (a site has a handful) */
+        get: operations["list_schedules_api_v1_schedules_get"];
+        put?: never;
+        /** Create Schedule */
+        post: operations["create_schedule_api_v1_schedules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/site-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The site clock schedules run on */
+        get: operations["site_time_api_v1_schedules_site_time_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the recording mode of cameras and/or a group (with sub-groups); only visible cameras */
+        post: operations["apply_schedule_api_v1_schedules_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Schedule */
+        get: operations["get_schedule_api_v1_schedules__schedule_id__get"];
+        /** Update Schedule */
+        put: operations["update_schedule_api_v1_schedules__schedule_id__put"];
+        post?: never;
+        /** Delete a schedule (409 while cameras use it) */
+        delete: operations["delete_schedule_api_v1_schedules__schedule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On/off spans, site wall clock */
+        get: operations["preview_schedule_api_v1_schedules__schedule_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{camera_id}/recordings": {
         parameters: {
             query?: never;
@@ -410,6 +1944,75 @@ export interface paths {
         head?: never;
         /** Update Bookmark */
         patch: operations["update_bookmark_api_v1_bookmarks__bookmark_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/cameras/{camera_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an event (operator button or another system); extends a recent one of the same type */
+        post: operations["create_event_api_v1_cameras__camera_id__events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List events (paged; timeline marks and the Events page) */
+        get: operations["list_events_api_v1_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Event */
+        get: operations["get_event_api_v1_events__event_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete an event mark (video already kept for it stays) */
+        delete: operations["delete_event_api_v1_events__event_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{event_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End an ongoing event (now) */
+        post: operations["end_event_api_v1_events__event_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/nodes": {
@@ -578,6 +2181,40 @@ export interface paths {
         put?: never;
         /** Return node to normal scheduling */
         post: operations["activate_node_api_v1_nodes__node_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nodes/{node_id}/rotate-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New key for this node (the old one stops at once; the node fetches the new one by itself) */
+        post: operations["rotate_key_api_v1_nodes__node_id__rotate_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nodes/{node_id}/revoke-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shut this node out (its calls are refused, cameras fail over) until activated again */
+        post: operations["revoke_key_api_v1_nodes__node_id__revoke_key_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -820,6 +2457,40 @@ export interface paths {
         put?: never;
         /** Reboot the camera */
         post: operations["camera_reboot_api_v1_onvif_cameras__camera_id__reboot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onvif/cameras/{camera_id}/events/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Detect which camera events (motion, tamper, inputs) the camera offers */
+        post: operations["camera_events_probe_api_v1_onvif_cameras__camera_id__events_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onvif/events/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch camera events on/off for cameras and/or a group (with sub-groups); only visible cameras */
+        post: operations["camera_events_apply_api_v1_onvif_events_apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1374,6 +3045,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/extvideo/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim */
+        post: operations["claim_internal_v1_extvideo_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Progress */
+        post: operations["progress_internal_v1_extvideo__item_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete */
+        post: operations["complete_internal_v1_extvideo__item_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fail */
+        post: operations["fail_internal_v1_extvideo__item_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deletions */
+        get: operations["deletions_internal_v1_extvideo_deletions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/extvideo/{item_id}/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deleted */
+        post: operations["deleted_internal_v1_extvideo__item_id__deleted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/nodes/{node_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event changes for this node's cameras since a time (the node's catch-up) */
+        get: operations["node_event_windows_internal_v1_nodes__node_id__events_get"];
+        put?: never;
+        /** Events the node detected */
+        post: operations["upload_node_events_internal_v1_nodes__node_id__events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -1413,7 +3204,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "unassigned" | "stream" | "onvif" | "clock";
+            kind: "unassigned" | "stream" | "onvif" | "clock" | "camera_events";
             /** Title */
             title: string;
             /** Detail */
@@ -1438,6 +3229,261 @@ export interface components {
             /** Offset */
             offset: number;
             counts: components["schemas"]["AlertCounts"];
+        };
+        /**
+         * AnalyticsKindOut
+         * @description docs/ONVIF_ANALYTICS_EVENTS_PLAN.md A7: an analytics kind the camera offers and its configured rules.
+         */
+        AnalyticsKindOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * Topics
+             * @default []
+             */
+            topics: string[];
+            /**
+             * Rules
+             * @default []
+             */
+            rules: components["schemas"]["AnalyticsRuleOut"][];
+        };
+        /** AnalyticsRuleOut */
+        AnalyticsRuleOut: {
+            /** Name */
+            name: string;
+            /** Type */
+            type?: string | null;
+        };
+        /**
+         * ApiClientFieldOptions
+         * @description Field Streams settings of one API client (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md §3.1).
+         */
+        ApiClientFieldOptions: {
+            /**
+             * Gis
+             * @default false
+             */
+            gis: boolean;
+            /**
+             * Va
+             * @default false
+             */
+            va: boolean;
+            /** Va Modes */
+            va_modes?: string[];
+            /**
+             * Generated By
+             * @default SATARK
+             */
+            generated_by: string;
+            /**
+             * Source Label
+             * @default
+             */
+            source_label: string;
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Retention Days
+             * @default 30
+             */
+            retention_days: number;
+        };
+        /** ApiClientIn */
+        ApiClientIn: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * All Cameras
+             * @default false
+             */
+            all_cameras: boolean;
+            /** Scopes */
+            scopes?: components["schemas"]["ApiClientScopeItem"][];
+            /** Protocols */
+            protocols?: string[];
+            /** Allowed Ips */
+            allowed_ips?: string[];
+            /**
+             * Link Ttl Seconds
+             * @default 7200
+             */
+            link_ttl_seconds: number;
+            /**
+             * Access
+             * @default lan
+             * @enum {string}
+             */
+            access: "lan" | "public";
+            /** Max Streams */
+            max_streams?: number | null;
+            /** Capabilities */
+            capabilities?: string[];
+            field_options?: components["schemas"]["ApiClientFieldOptions"];
+        };
+        /**
+         * ApiClientKeyOut
+         * @description Create / rotate: the only time the full key is shown.
+         */
+        ApiClientKeyOut: {
+            client: components["schemas"]["ApiClientOut"];
+            /** Api Key */
+            api_key: string;
+        };
+        /** ApiClientOut */
+        ApiClientOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Key Prefix */
+            key_prefix: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** All Cameras */
+            all_cameras: boolean;
+            /** Scopes */
+            scopes: components["schemas"]["ApiClientScopeItem"][];
+            /** Protocols */
+            protocols: string[];
+            /** Allowed Ips */
+            allowed_ips: string[];
+            /** Link Ttl Seconds */
+            link_ttl_seconds: number;
+            /** Access */
+            access: string;
+            /** Max Streams */
+            max_streams: number | null;
+            /** Capabilities */
+            capabilities?: string[];
+            field_options?: components["schemas"]["ApiClientFieldOptions"];
+            /** Links Not Before */
+            links_not_before: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Last Ip */
+            last_ip: string | null;
+            /** Request Count */
+            request_count: number;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ApiClientScopeItem */
+        ApiClientScopeItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "group" | "location" | "camera";
+            /** Ref Id */
+            ref_id: number;
+            /** Label */
+            label?: string | null;
+        };
+        /** ApiClientUpdate */
+        ApiClientUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** All Cameras */
+            all_cameras?: boolean | null;
+            /** Scopes */
+            scopes?: components["schemas"]["ApiClientScopeItem"][] | null;
+            /** Protocols */
+            protocols?: string[] | null;
+            /** Allowed Ips */
+            allowed_ips?: string[] | null;
+            /** Link Ttl Seconds */
+            link_ttl_seconds?: number | null;
+            /** Access */
+            access?: ("lan" | "public") | null;
+            /** Max Streams */
+            max_streams?: number | null;
+            /** Capabilities */
+            capabilities?: string[] | null;
+            field_options?: components["schemas"]["ApiClientFieldOptions"] | null;
+        };
+        /** ApiClientUsageRow */
+        ApiClientUsageRow: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Action */
+            action: string;
+            /** Camera Id */
+            camera_id: number | null;
+            /** Status */
+            status: string;
+            /** Ip */
+            ip: string | null;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * ApplyIn
+         * @description Set the recording mode of many cameras: listed ones, a group (optionally with its sub-groups), or both.
+         */
+        ApplyIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "always" | "schedule" | "never" | "event";
+            /** Schedule Id */
+            schedule_id?: number | null;
+            /** Camera Ids */
+            camera_ids?: number[];
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Include Subgroups
+             * @default true
+             */
+            include_subgroups: boolean;
+            /** Event Pre Seconds */
+            event_pre_seconds?: number | null;
+            /** Event Post Seconds */
+            event_post_seconds?: number | null;
+            /** Event Marking */
+            event_marking?: boolean | null;
+        };
+        /** ApplyOut */
+        ApplyOut: {
+            /** Updated */
+            updated: number;
         };
         /** AssignIn */
         AssignIn: {
@@ -1509,6 +3555,11 @@ export interface components {
             state: components["schemas"]["NodeState"];
             /** Cameras */
             cameras: components["schemas"]["CameraAssignmentOut"][];
+            /**
+             * Site Timezone
+             * @default UTC
+             */
+            site_timezone: string;
         };
         /** AudioTrackIn */
         AudioTrackIn: {
@@ -1533,7 +3584,9 @@ export interface components {
              */
             at: string;
             /** User Id */
-            user_id: number | null;
+            user_id: string | null;
+            /** Auth Source */
+            auth_source: string | null;
             /** Username */
             username: string;
             /** Action */
@@ -1559,6 +3612,35 @@ export interface components {
             enabled: boolean;
             /** App Key */
             app_key: string;
+            /**
+             * Mode
+             * @default legacy
+             */
+            mode: string;
+            /** Issuer */
+            issuer?: string | null;
+            /** Web Client Id */
+            web_client_id?: string | null;
+            /** Desktop Client Id */
+            desktop_client_id?: string | null;
+            /** Scopes */
+            scopes?: string | null;
+            /**
+             * Allow Http
+             * @default false
+             */
+            allow_http: boolean;
+        };
+        /** AuthStatusOut */
+        AuthStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Mode */
+            mode: string;
+            /** Health */
+            health: {
+                [key: string]: unknown;
+            };
         };
         /** BackfillConfigOut */
         BackfillConfigOut: {
@@ -1700,6 +3782,29 @@ export interface components {
          * @enum {string}
          */
         BackfillState: "QUEUED" | "CLAIMED" | "DOWNLOADING" | "INDEXING" | "COMPLETED" | "PARTIAL" | "FAILED" | "CANCELLED";
+        /** Body_legacy_upload_api_mobile_streams_upload_post */
+        Body_legacy_upload_api_mobile_streams_upload_post: {
+            /** Video */
+            video: string;
+            /** Reason */
+            reason?: string | null;
+            /** Landmark */
+            landmark?: string | null;
+            /** District */
+            district?: string | null;
+            /** Start Timestamp */
+            start_timestamp?: number | null;
+            /** End Timestamp */
+            end_timestamp?: number | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Was Online */
+            was_online?: boolean | null;
+            /** Stream Label */
+            stream_label?: string | null;
+        };
         /** BookmarkCreate */
         BookmarkCreate: {
             /** Camera Id */
@@ -1797,6 +3902,14 @@ export interface components {
              * @default true
              */
             expose_via_onvif: boolean;
+            /** Onvif Events */
+            onvif_events?: {
+                [key: string]: unknown;
+            } | null;
+            /** Recording */
+            recording?: {
+                [key: string]: unknown;
+            };
         };
         /** CameraCreate */
         CameraCreate: {
@@ -1822,6 +3935,41 @@ export interface components {
             has_ptz: boolean;
             /** Group Id */
             group_id?: number | null;
+            /**
+             * Recording Mode
+             * @default always
+             * @enum {string}
+             */
+            recording_mode: "always" | "schedule" | "never" | "event";
+            /** Recording Schedule Id */
+            recording_schedule_id?: number | null;
+            /**
+             * Event Pre Seconds
+             * @default 10
+             */
+            event_pre_seconds: number;
+            /**
+             * Event Post Seconds
+             * @default 30
+             */
+            event_post_seconds: number;
+            /**
+             * Event Marking
+             * @default true
+             */
+            event_marking: boolean;
+            /**
+             * Onvif Events Enabled
+             * @default false
+             */
+            onvif_events_enabled: boolean;
+            /** Onvif Event Kinds */
+            onvif_event_kinds?: ("motion" | "tamper" | "digital_input" | "line_crossing" | "intrusion" | "loitering" | "object_left" | "person" | "face" | "counting" | "audio_alarm")[] | null;
+            /**
+             * Onvif Events Store Other
+             * @default false
+             */
+            onvif_events_store_other: boolean;
             /** Streams */
             streams: components["schemas"]["StreamIn"][];
         };
@@ -1847,6 +3995,17 @@ export interface components {
             group_id?: number | null;
             /** Group Path */
             group_path?: string | null;
+            /** Location Node Id */
+            location_node_id?: number | null;
+            /** Location Path */
+            location_path?: string | null;
+            /**
+             * Kind
+             * @default fixed
+             */
+            kind: string;
+            /** Field State */
+            field_state?: string | null;
         };
         /** CameraOut */
         CameraOut: {
@@ -1868,6 +4027,59 @@ export interface components {
             has_ptz: boolean;
             /** Retention Days */
             retention_days: number | null;
+            /**
+             * Recording Mode
+             * @default always
+             */
+            recording_mode: string;
+            /** Recording Schedule Id */
+            recording_schedule_id?: number | null;
+            /** Recording Schedule Name */
+            recording_schedule_name?: string | null;
+            /**
+             * Recording Now
+             * @default true
+             */
+            recording_now: boolean;
+            /**
+             * Recording State
+             * @default continuous
+             * @enum {string}
+             */
+            recording_state: "continuous" | "event" | "off";
+            /**
+             * Event Pre Seconds
+             * @default 10
+             */
+            event_pre_seconds: number;
+            /**
+             * Event Post Seconds
+             * @default 30
+             */
+            event_post_seconds: number;
+            /**
+             * Event Marking
+             * @default true
+             */
+            event_marking: boolean;
+            /**
+             * Onvif Events Enabled
+             * @default false
+             */
+            onvif_events_enabled: boolean;
+            /** Onvif Event Kinds */
+            onvif_event_kinds?: string[] | null;
+            /**
+             * Onvif Events Store Other
+             * @default false
+             */
+            onvif_events_store_other: boolean;
+            /** Onvif Events Status */
+            onvif_events_status?: {
+                [key: string]: unknown;
+            } | null;
+            /** Recording Next Change */
+            recording_next_change?: string | null;
             /** Onvif Host */
             onvif_host?: string | null;
             /** Onvif Port */
@@ -1894,6 +4106,14 @@ export interface components {
             group_id?: number | null;
             /** Group Path */
             group_path?: string | null;
+            location?: components["schemas"]["PlacementOut"] | null;
+            /**
+             * Kind
+             * @default fixed
+             */
+            kind: string;
+            /** Field State */
+            field_state?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1928,6 +4148,52 @@ export interface components {
             group_id?: number | null;
             /** Retention Days */
             retention_days?: number | null;
+            /** Recording Mode */
+            recording_mode?: ("always" | "schedule" | "never" | "event") | null;
+            /** Recording Schedule Id */
+            recording_schedule_id?: number | null;
+            /** Event Pre Seconds */
+            event_pre_seconds?: number | null;
+            /** Event Post Seconds */
+            event_post_seconds?: number | null;
+            /** Event Marking */
+            event_marking?: boolean | null;
+            /** Onvif Events Enabled */
+            onvif_events_enabled?: boolean | null;
+            /** Onvif Event Kinds */
+            onvif_event_kinds?: ("motion" | "tamper" | "digital_input" | "line_crossing" | "intrusion" | "loitering" | "object_left" | "person" | "face" | "counting" | "audio_alarm")[] | null;
+            /** Onvif Events Store Other */
+            onvif_events_store_other?: boolean | null;
+        };
+        /** CertParseIn */
+        CertParseIn: {
+            /** Pem */
+            pem: string;
+        };
+        /** CertParseOut */
+        CertParseOut: {
+            /** Certs */
+            certs: components["schemas"]["CertView"][];
+        };
+        /** CertView */
+        CertView: {
+            /** Subject */
+            subject: string;
+            /** Issuer */
+            issuer: string;
+            /** Names */
+            names: string[];
+            /**
+             * Not After
+             * Format: date-time
+             */
+            not_after: string;
+            /** Days Left */
+            days_left: number;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Self Signed */
+            self_signed: boolean;
         };
         /** ChangeOut */
         ChangeOut: {
@@ -1956,10 +4222,28 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** ClaimIn */
-        ClaimIn: {
-            /** Node Id */
-            node_id: number;
+        /** ClaimOut */
+        ClaimOut: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Filename */
+            filename: string;
+            /** Size Expected */
+            size_expected: number;
+            /** Content Type */
+            content_type: string;
+            /** Link Expires At */
+            link_expires_at?: number | null;
+            /** Attempt */
+            attempt: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Collection Ref */
+            collection_ref: string;
+            /** Created Date */
+            created_date: string;
         };
         /** ClaimedExportOut */
         ClaimedExportOut: {
@@ -2064,23 +4348,146 @@ export interface components {
             /** Segments Total */
             segments_total: number;
         };
-        /** CompleteIn */
-        CompleteIn: {
-            /** Node Id */
-            node_id: number;
-            /** Size Bytes */
-            size_bytes: number;
-            /** Sha256 */
-            sha256: string;
-            /** Encoder */
-            encoder: string;
-            /** Recorded Seconds */
-            recorded_seconds: number;
+        /** CollectionDetail */
+        CollectionDetail: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Source System */
+            source_system?: string | null;
+            /** External Ref */
+            external_ref: string;
+            /** Title */
+            title?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Participant Count */
+            participant_count: number;
+            /** Items Total */
+            items_total: number;
+            /** Items Ready */
+            items_ready: number;
+            /** Items Failed */
+            items_failed: number;
+            /** Items Active */
+            items_active: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Description */
+            description?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Handoff Type */
+            handoff_type?: string | null;
+            /**
+             * Alert
+             * @default {}
+             */
+            alert: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created By
+             * @default {}
+             */
+            created_by: {
+                [key: string]: unknown;
+            };
+            /**
+             * Participants
+             * @default []
+             */
+            participants: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["ItemOut"][];
         };
-        /** DeletedIn */
-        DeletedIn: {
-            /** Ids */
-            ids: string[];
+        /** CollectionPage */
+        CollectionPage: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["CollectionSummary"][];
+        };
+        /** CollectionSummary */
+        CollectionSummary: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Source System */
+            source_system?: string | null;
+            /** External Ref */
+            external_ref: string;
+            /** Title */
+            title?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Participant Count */
+            participant_count: number;
+            /** Items Total */
+            items_total: number;
+            /** Items Ready */
+            items_ready: number;
+            /** Items Failed */
+            items_failed: number;
+            /** Items Active */
+            items_active: number;
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** CsvImportIn */
+        CsvImportIn: {
+            /** Csv */
+            csv: string;
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+        };
+        /** CsvImportOut */
+        CsvImportOut: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Rows */
+            rows: number;
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Errors */
+            errors: components["schemas"]["CsvImportRowError"][];
+        };
+        /** CsvImportRowError */
+        CsvImportRowError: {
+            /** Row */
+            row: number;
+            /** Message */
+            message: string;
         };
         /** DeletionItem */
         DeletionItem: {
@@ -2093,6 +4500,13 @@ export interface components {
             file_path: string;
             /** Volume Id */
             volume_id?: number | null;
+        };
+        /** DeletionOut */
+        DeletionOut: {
+            /** Id */
+            id: string;
+            /** Relpath */
+            relpath?: string | null;
         };
         /** DeviceIn */
         DeviceIn: {
@@ -2222,6 +4636,13 @@ export interface components {
             total_bytes: number;
             /** Free Bytes */
             free_bytes: number;
+        };
+        /** DuplicateNameOut */
+        DuplicateNameOut: {
+            /** Name */
+            name: string;
+            /** Camera Ids */
+            camera_ids: number[];
         };
         /** EdgeRecordingOut */
         EdgeRecordingOut: {
@@ -2353,6 +4774,164 @@ export interface components {
             acknowledge_shared: boolean;
             /** Restore From */
             restore_from?: string | null;
+        };
+        /**
+         * EventCreate
+         * @description Mark an event on a camera. Default: a moment, now. `ongoing` starts an event that is ended later
+         *     (POST /events/{id}/end, or automatically after EVENT_MAX_SECONDS).
+         */
+        EventCreate: {
+            /**
+             * Type
+             * @default manual
+             * @enum {string}
+             */
+            type: "manual" | "api";
+            /** Label */
+            label?: string | null;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Start Time
+             * @description Default: now
+             */
+            start_time?: string | null;
+            /**
+             * Duration Seconds
+             * @description 0 = a moment
+             * @default 0
+             */
+            duration_seconds: number;
+            /**
+             * Ongoing
+             * @default false
+             */
+            ongoing: boolean;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Id */
+            id: number;
+            /** Camera Id */
+            camera_id: number;
+            /** Camera Name */
+            camera_name: string;
+            /** Type */
+            type: string;
+            /** Source */
+            source: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** End Time */
+            end_time: string | null;
+            /** Label */
+            label: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Pre Seconds */
+            pre_seconds: number;
+            /** Post Seconds */
+            post_seconds: number;
+            /**
+             * Merged
+             * @default false
+             */
+            merged: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** EventProbeOut */
+        EventProbeOut: {
+            /** Camera Id */
+            camera_id: number;
+            /** Offered */
+            offered: string[];
+            /** Topics */
+            topics: {
+                [key: string]: string;
+            };
+            /** All Topics */
+            all_topics: string[];
+            /**
+             * Analytics
+             * @default []
+             */
+            analytics: components["schemas"]["AnalyticsKindOut"][];
+        };
+        /**
+         * EventWindow
+         * @description What a node needs to keep video for an event: central -> node push and the node's catch-up.
+         */
+        EventWindow: {
+            /** Id */
+            id: number;
+            /** Camera Id */
+            camera_id: number;
+            /** Type */
+            type: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** End Time */
+            end_time: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** EventWindowsOut */
+        EventWindowsOut: {
+            /** Items */
+            items: components["schemas"]["EventWindow"][];
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+        };
+        /**
+         * EventsApplyIn
+         * @description Switch camera events for many cameras: listed ones, a group (optionally with sub-groups), or both.
+         */
+        EventsApplyIn: {
+            /** Enabled */
+            enabled: boolean;
+            /** Kinds */
+            kinds?: ("motion" | "tamper" | "digital_input" | "line_crossing" | "intrusion" | "loitering" | "object_left" | "person" | "face" | "counting" | "audio_alarm")[] | null;
+            /** Store Other */
+            store_other?: boolean | null;
+            /** Camera Ids */
+            camera_ids?: number[];
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Include Subgroups
+             * @default true
+             */
+            include_subgroups: boolean;
+        };
+        /** EventsApplyOut */
+        EventsApplyOut: {
+            /** Updated */
+            updated: number;
         };
         /** ExportCreate */
         ExportCreate: {
@@ -2492,14 +5071,718 @@ export interface components {
          * @enum {string}
          */
         ExportState: "QUEUED" | "CLAIMED" | "PROCESSING" | "FINALIZING" | "READY" | "FAILED" | "CANCELLED" | "EXPIRED";
-        /** FailIn */
-        FailIn: {
+        /** ExtAudio */
+        ExtAudio: {
+            /** Codec */
+            codec: string | null;
+            /** Sample Rate */
+            sample_rate: number | null;
+            /** Channels */
+            channels: number | null;
+        };
+        /** ExtCamera */
+        ExtCamera: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "down";
+            /** Reason */
+            reason: string;
+            /** Since */
+            since: string | null;
+            /** Recording */
+            recording: boolean;
+            /** Has Ptz */
+            has_ptz: boolean;
+            /** Profiles */
+            profiles: components["schemas"]["ExtCameraProfile"][];
+            location: components["schemas"]["ExtCameraLocation"] | null;
+        };
+        /** ExtCameraLocation */
+        ExtCameraLocation: {
             /** Node Id */
-            node_id: number;
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
+            node_id: number | null;
+            /** Path */
+            path: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Heading */
+            heading: number | null;
+        };
+        /** ExtCameraPage */
+        ExtCameraPage: {
+            /** Items */
+            items: components["schemas"]["ExtCamera"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtCameraProfile */
+        ExtCameraProfile: {
+            /** Profile */
+            profile: string;
+            /** Recorded */
+            recorded: boolean;
+            /** Audio */
+            audio: boolean;
+        };
+        /** ExtCameraRef */
+        ExtCameraRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ExtClip */
+        ExtClip: {
+            /** Id */
+            id: string;
+            /** External Ref */
+            external_ref: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "failed" | "expired";
+            camera: components["schemas"]["ExtCameraRef"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Progress */
+            progress: number;
+            /** Download Url */
+            download_url: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ExtClipIn */
+        ExtClipIn: {
+            /** Camera */
+            camera: string;
+            /**
+             * Profile
+             * @default main
+             */
+            profile: string;
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Timestamp */
+            timestamp?: string | null;
+            /** Pre Seconds */
+            pre_seconds?: number | null;
+            /** Post Seconds */
+            post_seconds?: number | null;
+            /** External Ref */
+            external_ref?: string | null;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ExtLive */
+        ExtLive: {
+            camera: components["schemas"]["ExtCameraRef"];
+            /** Profile */
+            profile: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Rtsp */
+            rtsp?: string | null;
+            /** Hls */
+            hls?: string | null;
+            webrtc?: components["schemas"]["ExtWebrtc"] | null;
+            audio?: components["schemas"]["ExtAudio"] | null;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtMe */
+        ExtMe: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** All Cameras */
+            all_cameras: boolean;
+            /** Scope */
+            scope: {
+                [key: string]: number;
+            };
+            /** Protocols */
+            protocols: string[];
+            /** Link Ttl Seconds */
+            link_ttl_seconds: number;
+            /** Access */
+            access: string;
+            /** Media Auth */
+            media_auth: boolean;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtPlayback */
+        ExtPlayback: {
+            camera: components["schemas"]["ExtCameraRef"];
+            /** Profile */
+            profile: string;
+            /** Url */
+            url: string;
+            /** Audio Url */
+            audio_url: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Has Gaps */
+            has_gaps: boolean;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /** ExtRecordings */
+        ExtRecordings: {
+            camera: components["schemas"]["ExtCameraRef"];
+            /** Profile */
+            profile: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+            /** Spans */
+            spans: components["schemas"]["ExtSpan"][];
+            /** Gaps */
+            gaps: components["schemas"]["ExtSpan"][];
+        };
+        /** ExtSpan */
+        ExtSpan: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /** ExtStatus */
+        ExtStatus: {
+            /** Checked At */
+            checked_at: number;
+            /** Count */
+            count: number;
+            /** Active Count */
+            active_count: number;
+            /** Cameras */
+            cameras: components["schemas"]["ExtStatusRow"][];
+            /** Unknown Cameras */
+            unknown_cameras: string[];
+        };
+        /** ExtStatusIn */
+        ExtStatusIn: {
+            /** Names */
+            names?: string[];
+        };
+        /** ExtStatusRow */
+        ExtStatusRow: {
+            /** Camera */
+            camera: string;
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "down";
+            /** Reason */
+            reason: string;
+            /** Since */
+            since: number | null;
+            /** Recording */
+            recording: boolean;
+        };
+        /** ExtWebrtc */
+        ExtWebrtc: {
+            /** Whep */
+            whep: string;
+            /** Page */
+            page: string;
+        };
+        /** FailOut */
+        FailOut: {
+            /** Status */
+            status: string;
+        };
+        /** FieldAnalyticsIn */
+        FieldAnalyticsIn: {
+            /** Modes */
+            modes?: string[] | null;
+            /** Process Id */
+            process_id?: string | null;
+            /** Start Time */
+            start_time?: number | null;
+            /** District */
+            district?: string | number | null;
+            /** District Name */
+            district_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Landmark */
+            landmark?: string | null;
+            /** Details */
+            details?: string | null;
+            /** Generated By */
+            generated_by?: string | null;
+            /** Backfill Type */
+            backfill_type?: string | null;
+            /**
+             * Rerun
+             * @default false
+             */
+            rerun: boolean;
+        };
+        /** FieldBroadcastDetail */
+        FieldBroadcastDetail: {
+            /** Id */
+            id: string;
+            /** Client Id */
+            client_id: number | null;
+            /** Source */
+            source: string;
+            /** Label */
+            label: string | null;
+            /** Device Id */
+            device_id: string | null;
+            /** Device Name */
+            device_name: string | null;
+            /** State */
+            state: string;
+            /** Camera Id */
+            camera_id: number | null;
+            /** Node Id */
+            node_id: number | null;
+            /** Node Name */
+            node_name: string | null;
+            /** Camera Name */
+            camera_name: string | null;
+            /** Username */
+            username: string | null;
+            /** User Ref */
+            user_ref: string | null;
+            /** Was Online */
+            was_online: boolean;
+            /** Drops */
+            drops: number;
+            /** Live Seconds */
+            live_seconds: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** First Live At */
+            first_live_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** End Reason */
+            end_reason?: string | null;
+            /** Has Report */
+            has_report: boolean;
+            /** Clip Status */
+            clip_status: string | null;
+            /** Gis Status */
+            gis_status: string | null;
+            /** Va Status */
+            va_status: string | null;
+            /** Collection Id */
+            collection_id: number | null;
+            /** Report */
+            report: {
+                [key: string]: unknown;
+            } | null;
+            /** Sessions */
+            sessions: components["schemas"]["FieldSessionRow"][];
+            /** Clips */
+            clips: components["schemas"]["FieldClipOut"][];
+            /** Jobs */
+            jobs: components["schemas"]["FieldJobOut"][];
+        };
+        /** FieldBroadcastPage */
+        FieldBroadcastPage: {
+            /** Items */
+            items: components["schemas"]["FieldBroadcastRow"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** FieldBroadcastRow */
+        FieldBroadcastRow: {
+            /** Id */
+            id: string;
+            /** Client Id */
+            client_id: number | null;
+            /** Source */
+            source: string;
+            /** Label */
+            label: string | null;
+            /** Device Id */
+            device_id: string | null;
+            /** Device Name */
+            device_name: string | null;
+            /** State */
+            state: string;
+            /** Camera Id */
+            camera_id: number | null;
+            /** Node Id */
+            node_id: number | null;
+            /** Node Name */
+            node_name: string | null;
+            /** Camera Name */
+            camera_name: string | null;
+            /** Username */
+            username: string | null;
+            /** User Ref */
+            user_ref: string | null;
+            /** Was Online */
+            was_online: boolean;
+            /** Drops */
+            drops: number;
+            /** Live Seconds */
+            live_seconds: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** First Live At */
+            first_live_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** End Reason */
+            end_reason?: string | null;
+            /** Has Report */
+            has_report: boolean;
+            /** Clip Status */
+            clip_status: string | null;
+            /** Gis Status */
+            gis_status: string | null;
+            /** Va Status */
+            va_status: string | null;
+            /** Collection Id */
+            collection_id: number | null;
+        };
+        /** FieldClipOut */
+        FieldClipOut: {
+            /** Id */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Status */
+            status: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Size Expected */
+            size_expected: number;
+            /** Received Bytes */
+            received_bytes: number;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Last Error */
+            last_error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** FieldJobOut */
+        FieldJobOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Process Id */
+            process_id: string | null;
+            /** Trigger */
+            trigger: string | null;
+            /** Modes */
+            modes: string[];
+            /** Status */
+            status: string;
+            /** Attempts */
+            attempts: number;
+            /** Last Error */
+            last_error: string | null;
+            /** Remote Id */
+            remote_id: string | null;
+            /** Remote Status */
+            remote_status: string | null;
+            /** Detections */
+            detections: number | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Created By */
+            created_by: string | null;
+        };
+        /** FieldOperatorAnalyticsIn */
+        FieldOperatorAnalyticsIn: {
+            /** Modes */
+            modes?: string[] | null;
+            /**
+             * Rerun
+             * @default false
+             */
+            rerun: boolean;
+        };
+        /** FieldReportIn */
+        FieldReportIn: {
+            /** Purpose */
+            purpose?: string | null;
+            /**
+             * Require Analytics
+             * @default false
+             */
+            require_analytics: boolean;
+            /** Location Lat */
+            location_lat?: number | null;
+            /** Location Lon */
+            location_lon?: number | null;
+            /** Location Text */
+            location_text?: string | null;
+            /** District */
+            district?: string | number | null;
+            /** District Name */
+            district_name?: string | null;
+            /** Landmark */
+            landmark?: string | null;
+            /** Analytics Types */
+            analytics_types?: string[];
+            /** Notes */
+            notes?: string | null;
+            /** Camera Name */
+            camera_name?: string | null;
+            /** User Id */
+            user_id?: string | number | null;
+            /** Username */
+            username?: string | null;
+            /** Start Time */
+            start_time?: number | null;
+            /** Blacklisted Vehicle */
+            blacklisted_vehicle?: boolean | null;
+            /** Blacklisted Vehicle Number */
+            blacklisted_vehicle_number?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** FieldSessionIn */
+        FieldSessionIn: {
+            /** Label */
+            label?: string | null;
+            /** Deviceid */
+            deviceId?: string | null;
+            /** Devicename */
+            deviceName?: string | null;
+            /**
+             * Access
+             * @default public
+             */
+            access: string;
+        };
+        /** FieldSessionOut */
+        FieldSessionOut: {
+            /** Session Id */
+            session_id: string;
+            /** Broadcast Id */
+            broadcast_id: string;
+            /** Stream Name */
+            stream_name: string;
+            /** State */
+            state: string;
+            /** Camera Id */
+            camera_id: number | null;
+            /** Joined */
+            joined: boolean;
+            /** Publish Urls */
+            publish_urls: {
+                [key: string]: string;
+            };
+            /** Publish Token */
+            publish_token: string;
+            /** Publish Token Expires In */
+            publish_token_expires_in: number;
+        };
+        /** FieldSessionRow */
+        FieldSessionRow: {
+            /** Id */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Heartbeat At */
+            last_heartbeat_at: string | null;
+            /** Released At */
+            released_at: string | null;
+            /** Release Reason */
+            release_reason: string | null;
+        };
+        /** FieldStatusOut */
+        FieldStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Live */
+            live: number;
+            /** Reconnecting */
+            reconnecting: number;
+            /** Today */
+            today: number;
+            /** Uploads Active */
+            uploads_active: number;
+            /** Analytics Running */
+            analytics_running: number;
+            /** Hook Failures */
+            hook_failures: number;
+            /** Gis Enabled */
+            gis_enabled: boolean;
+            /** Va Enabled */
+            va_enabled: boolean;
+            /** Va Login */
+            va_login: boolean;
+            /** Satark Enabled */
+            satark_enabled: boolean;
+            /** Satark Auth Mode */
+            satark_auth_mode: string;
+            /** Satark Client */
+            satark_client: string | null;
+            /** Publish Clients */
+            publish_clients: number;
+        };
+        /** FieldUploadIn */
+        FieldUploadIn: {
+            /**
+             * Filename
+             * @default clip.mp4
+             */
+            filename: string;
+            /** Total Bytes */
+            total_bytes: number;
+            /**
+             * Access
+             * @default public
+             */
+            access: string;
+        };
+        /** FieldUploadOut */
+        FieldUploadOut: {
+            /** Upload Id */
+            upload_id: string;
+            /** Video Id */
+            video_id: string;
+            /** Status */
+            status: string;
+            /** Upload Url */
+            upload_url?: string | null;
+            /**
+             * Received Bytes
+             * @default 0
+             */
+            received_bytes: number;
+            /**
+             * Total Bytes
+             * @default 0
+             */
+            total_bytes: number;
         };
         /** GapOut */
         GapOut: {
@@ -2543,6 +5826,8 @@ export interface components {
             subject_type: "role" | "user";
             /** Subject */
             subject: string;
+            /** Label */
+            label: string;
             /** All Cameras */
             all_cameras: boolean;
             /** Groups */
@@ -2578,6 +5863,8 @@ export interface components {
             subject_type: "role" | "user";
             /** Subject */
             subject: string;
+            /** Label */
+            label: string;
             /** All Cameras */
             all_cameras: boolean;
             /** Groups */
@@ -2762,8 +6049,25 @@ export interface components {
              * @default []
              */
             onvif: components["schemas"]["OnvifHealthIn"][];
+            /**
+             * Onvif Events
+             * @default []
+             */
+            onvif_events: components["schemas"]["OnvifEventsStatusIn"][];
             /** Onvif Server */
             onvif_server?: {
+                [key: string]: unknown;
+            } | null;
+            /** Media Auth */
+            media_auth?: {
+                [key: string]: unknown;
+            } | null;
+            /** Extvideo */
+            extvideo?: {
+                [key: string]: unknown;
+            } | null;
+            /** Field */
+            field?: {
                 [key: string]: unknown;
             } | null;
             /** Extra */
@@ -2802,12 +6106,68 @@ export interface components {
              * @default []
              */
             webrtc_additional_hosts: string[];
+            /**
+             * Media Auth
+             * @default {}
+             */
+            media_auth: {
+                [key: string]: unknown;
+            };
+            /**
+             * Runtime
+             * @default {}
+             */
+            runtime: {
+                [key: string]: unknown;
+            };
         };
         /** HistoryOut */
         HistoryOut: {
             /** Changes */
             changes: components["schemas"]["ChangeOut"][];
             pending: components["schemas"]["ChangeOut"] | null;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Id */
+            id: string;
+            /** Original Filename */
+            original_filename: string;
+            /** Scope */
+            scope?: string | null;
+            /** Participant Name */
+            participant_name?: string | null;
+            /** Participant Identity */
+            participant_identity?: string | null;
+            /** Status */
+            status: string;
+            /** Content Type */
+            content_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Size Expected */
+            size_expected: number;
+            /** Received Bytes */
+            received_bytes: number;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Attempts */
+            attempts: number;
+            /** Last Error */
+            last_error?: string | null;
+            /** Node Id */
+            node_id?: number | null;
+            /** Node Name */
+            node_name?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
         };
         /** JobCompleteIn */
         JobCompleteIn: {
@@ -2844,6 +6204,70 @@ export interface components {
             /** Progress Percent */
             progress_percent: number;
         };
+        /**
+         * LevelField
+         * @description One extra field of a level's nodes, e.g. a pole's "junction box".
+         */
+        LevelField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @default text
+             * @enum {string}
+             */
+            type: "text" | "number" | "select";
+            /** Options */
+            options?: string[] | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+        };
+        /** LevelIn */
+        LevelIn: {
+            /**
+             * Key
+             * @description Slug, also the CSV column name
+             */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Has Geo
+             * @default false
+             */
+            has_geo: boolean;
+            /** Fields */
+            fields?: components["schemas"]["LevelField"][];
+        };
+        /** LevelOut */
+        LevelOut: {
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Depth */
+            depth: number;
+            /** Has Geo */
+            has_geo: boolean;
+            /** Fields */
+            fields: components["schemas"]["LevelField"][];
+            /** Nodes */
+            nodes: number;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Url */
+            url: string;
+            /** Expires At */
+            expires_at?: string | null;
+        };
         /** LiveOut */
         LiveOut: {
             /** Camera Id */
@@ -2854,6 +6278,8 @@ export interface components {
             node_name: string;
             /** Generation */
             generation: number;
+            /** Expires At */
+            expires_at?: string | null;
             /** Streams */
             streams: components["schemas"]["LiveStreamUrls"][];
         };
@@ -2873,6 +6299,11 @@ export interface components {
             /** Webrtc */
             webrtc: string;
             /**
+             * Whep
+             * @default
+             */
+            whep: string;
+            /**
              * Audio State
              * @default unknown
              */
@@ -2883,6 +6314,174 @@ export interface components {
             audio_sample_rate?: number | null;
             /** Audio Channels */
             audio_channels?: number | null;
+        };
+        /** LocationAssignIn */
+        LocationAssignIn: {
+            /** Camera Ids */
+            camera_ids: number[];
+            /** Node Id */
+            node_id: number | null;
+        };
+        /** LocationAssignOut */
+        LocationAssignOut: {
+            /** Updated */
+            updated: number;
+        };
+        /**
+         * LocationCreate
+         * @description The level follows from the parent: a node under a district is a landmark (one level down).
+         */
+        LocationCreate: {
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Name */
+            name: string;
+            /** Code */
+            code?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Attrs */
+            attrs?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** LocationDeleteOut */
+        LocationDeleteOut: {
+            /** Nodes */
+            nodes: number;
+            /** Cameras Moved */
+            cameras_moved: number;
+        };
+        /** LocationDetail */
+        LocationDetail: {
+            /** Id */
+            id: number;
+            /** Level Id */
+            level_id: number;
+            /** Level Key */
+            level_key: string;
+            /** Level Name */
+            level_name: string;
+            /** Parent Id */
+            parent_id: number | null;
+            /** Depth */
+            depth: number;
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Path Label */
+            path_label: string;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Attrs */
+            attrs: {
+                [key: string]: unknown;
+            } | null;
+            /** Child Nodes */
+            child_nodes: number;
+            /** Cameras Direct */
+            cameras_direct: number;
+            /** Cameras Total */
+            cameras_total: number;
+            /** Is Leaf Level */
+            is_leaf_level: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Breadcrumb */
+            breadcrumb: components["schemas"]["LocationRef"][];
+        };
+        /** LocationOut */
+        LocationOut: {
+            /** Id */
+            id: number;
+            /** Level Id */
+            level_id: number;
+            /** Level Key */
+            level_key: string;
+            /** Level Name */
+            level_name: string;
+            /** Parent Id */
+            parent_id: number | null;
+            /** Depth */
+            depth: number;
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Path Label */
+            path_label: string;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Attrs */
+            attrs: {
+                [key: string]: unknown;
+            } | null;
+            /** Child Nodes */
+            child_nodes: number;
+            /** Cameras Direct */
+            cameras_direct: number;
+            /** Cameras Total */
+            cameras_total: number;
+            /** Is Leaf Level */
+            is_leaf_level: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LocationRef */
+        LocationRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Level Key */
+            level_key: string;
+        };
+        /**
+         * LocationUpdate
+         * @description Rename / re-code / geo / attrs, or move with `parent_id` (under another node of the parent's level).
+         */
+        LocationUpdate: {
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Attrs */
+            attrs?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** LoginIn */
         LoginIn: {
@@ -2921,7 +6520,7 @@ export interface components {
         /** MeOut */
         MeOut: {
             /** Id */
-            id: number;
+            id: string;
             /** Username */
             username: string;
             /** Display Name */
@@ -2942,6 +6541,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** MediaTokenOut */
+        MediaTokenOut: {
+            /** Token */
+            token: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
         /** MessageOut */
         MessageOut: {
             /** Message */
@@ -2957,6 +6563,40 @@ export interface components {
             ip: string | null;
             /** Prefix Length */
             prefix_length: number | null;
+        };
+        /** NodeEventIn */
+        NodeEventIn: {
+            /** Key */
+            key: string;
+            /** Camera Id */
+            camera_id: number;
+            /** Type */
+            type: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** End Time */
+            end_time?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** NodeEventsIn */
+        NodeEventsIn: {
+            /** Items */
+            items: components["schemas"]["NodeEventIn"][];
+        };
+        /** NodeEventsOut */
+        NodeEventsOut: {
+            /** Ids */
+            ids: {
+                [key: string]: number;
+            };
         };
         /** NodeOut */
         NodeOut: {
@@ -3013,6 +6653,16 @@ export interface components {
              * @default 0
              */
             assigned_cameras: number;
+            /** Media Auth */
+            media_auth?: {
+                [key: string]: unknown;
+            } | null;
+            /** Auth */
+            auth?: {
+                [key: string]: unknown;
+            } | null;
+            /** Node Token */
+            node_token?: string | null;
         };
         /** NodeRegisterIn */
         NodeRegisterIn: {
@@ -3054,6 +6704,10 @@ export interface components {
             state: components["schemas"]["NodeState"];
             /** Heartbeat Interval Seconds */
             heartbeat_interval_seconds: number;
+            /** Node Key */
+            node_key?: string | null;
+            /** Key Version */
+            key_version?: number | null;
         };
         /**
          * NodeState
@@ -3144,6 +6798,25 @@ export interface components {
              * @default false
              */
             allow_duplicate: boolean;
+        };
+        /** OnvifEventsStatusIn */
+        OnvifEventsStatusIn: {
+            /** Camera Id */
+            camera_id: number;
+            /** State */
+            state: string;
+            /** Topics */
+            topics?: {
+                [key: string]: string;
+            } | null;
+            /** Offered */
+            offered?: string[] | null;
+            /** Detail */
+            detail?: string | null;
+            /** Last Event At */
+            last_event_at?: string | null;
+            /** Since */
+            since?: string | null;
         };
         /** OnvifHealthIn */
         OnvifHealthIn: {
@@ -3276,6 +6949,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[EventOut] */
+        Page_EventOut_: {
+            /** Items */
+            items: components["schemas"]["EventOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[ExportOut] */
         Page_ExportOut_: {
             /** Items */
@@ -3297,6 +6981,72 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /** Page[LocationOut] */
+        Page_LocationOut_: {
+            /** Items */
+            items: components["schemas"]["LocationOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** PlacementIn */
+        PlacementIn: {
+            /** Node Id */
+            node_id?: number | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Heading */
+            heading?: number | null;
+        };
+        /** PlacementOut */
+        PlacementOut: {
+            /** Camera Id */
+            camera_id: number;
+            /** Node Id */
+            node_id: number | null;
+            /** Path Label */
+            path_label: string | null;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Heading */
+            heading: number | null;
+            /** Effective Lat */
+            effective_lat: number | null;
+            /** Effective Lon */
+            effective_lon: number | null;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Timezone */
+            timezone: string;
+            /** Spans */
+            spans: components["schemas"]["PreviewSpan"][];
+        };
+        /** PreviewSpan */
+        PreviewSpan: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "continuous" | "event" | "off";
         };
         /** ProbeOut */
         ProbeOut: {
@@ -3356,18 +7106,6 @@ export interface components {
             rtsp: string | null;
             /** Snapshot */
             snapshot: string | null;
-        };
-        /** ProgressIn */
-        ProgressIn: {
-            /** Node Id */
-            node_id: number;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "PROCESSING" | "FINALIZING";
-            /** Progress Percent */
-            progress_percent: number;
         };
         /** ProgressOut */
         ProgressOut: {
@@ -3546,6 +7284,217 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /** RuntimeEntry */
+        RuntimeEntry: {
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /**
+             * Help
+             * @default
+             */
+            help: string;
+            /**
+             * Item
+             * @default
+             */
+            item: string;
+            /** Lo */
+            lo?: number | null;
+            /** Hi */
+            hi?: number | null;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
+            /** Env */
+            env?: unknown;
+            /** Ui */
+            ui?: unknown;
+            /** Effective */
+            effective?: unknown;
+            /**
+             * Source
+             * @default default
+             */
+            source: string;
+            /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Certs
+             * @default []
+             */
+            certs: components["schemas"]["CertView"][];
+            /**
+             * Ui Pems
+             * @default []
+             */
+            ui_pems: string[];
+            /** Updated By */
+            updated_by?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** RuntimeOut */
+        RuntimeOut: {
+            /** Edit Enabled */
+            edit_enabled: boolean;
+            /** Lock Reason */
+            lock_reason?: string | null;
+            /** Version */
+            version: number;
+            status: components["schemas"]["RuntimeStatus"];
+            /** Entries */
+            entries: components["schemas"]["RuntimeEntry"][];
+        };
+        /** RuntimeStatus */
+        RuntimeStatus: {
+            /** Ens Key Set */
+            ens_key_set: boolean;
+            /** Ens Key Fingerprint */
+            ens_key_fingerprint: string;
+            /** Satark Auth Mode */
+            satark_auth_mode: string;
+            /** Satark Login Set */
+            satark_login_set: boolean;
+            /** Gis Key Set */
+            gis_key_set: boolean;
+            /** Va Account Set */
+            va_account_set: boolean;
+            /** Last Change Key */
+            last_change_key?: string | null;
+            /** Last Change By */
+            last_change_by?: string | null;
+            /** Last Change At */
+            last_change_at?: string | null;
+        };
+        /** RuntimeUpdate */
+        RuntimeUpdate: {
+            /** Value */
+            value: unknown;
+        };
+        /**
+         * ScheduleBlock
+         * @description One weekly block. `end <= start` runs past midnight; "24:00" = end of the day; start == end = 24 h.
+         */
+        ScheduleBlock: {
+            /**
+             * Days
+             * @description 0 = Monday ... 6 = Sunday
+             */
+            days: number[];
+            /**
+             * Start
+             * @example 08:00
+             */
+            start: string;
+            /**
+             * End
+             * @example 18:00
+             */
+            end: string;
+            /**
+             * Mode
+             * @default continuous
+             * @enum {string}
+             */
+            mode: "continuous" | "event" | "off";
+        };
+        /** ScheduleIn */
+        ScheduleIn: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Blocks */
+            blocks?: components["schemas"]["ScheduleBlock"][];
+        };
+        /** ScheduleOut */
+        ScheduleOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Blocks */
+            blocks: components["schemas"]["ScheduleBlock"][];
+            /** Camera Count */
+            camera_count: number;
+            /** Recording Now */
+            recording_now: boolean;
+            /**
+             * State Now
+             * @default continuous
+             * @enum {string}
+             */
+            state_now: "continuous" | "event" | "off";
+            /** Next Change */
+            next_change: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ScheduleUpdate */
+        ScheduleUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Blocks */
+            blocks?: components["schemas"]["ScheduleBlock"][] | null;
+        };
+        /**
+         * SchemaIn
+         * @description Either `levels`, or `text`: the uploaded YAML / JSON file as it is (`{name?, levels: [...]}`).
+         */
+        SchemaIn: {
+            /** Levels */
+            levels?: components["schemas"]["LevelIn"][] | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** SchemaOut */
+        SchemaOut: {
+            /** Levels */
+            levels: components["schemas"]["LevelOut"][];
+            /** Nodes */
+            nodes: number;
+            /** Placed Cameras */
+            placed_cameras: number;
+        };
+        /**
+         * SchemaPlan
+         * @description PUT /hierarchy/schema: what changes (or would, on a dry run) and why a change is refused.
+         */
+        SchemaPlan: {
+            /** Applied */
+            applied: boolean;
+            /** Changes */
+            changes: string[];
+            /** Errors */
+            errors: string[];
+            /** Levels */
+            levels: components["schemas"]["LevelIn"][];
+        };
         /** SegmentBatchIn */
         SegmentBatchIn: {
             /** Node Id */
@@ -3664,6 +7613,16 @@ export interface components {
          * @enum {string}
          */
         SegmentStatus: "AVAILABLE" | "DELETING";
+        /** SiteTimeOut */
+        SiteTimeOut: {
+            /** Timezone */
+            timezone: string;
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+        };
         /** SnapshotIn */
         SnapshotIn: {
             /** Node Id */
@@ -3689,6 +7648,54 @@ export interface components {
             password: string;
             /** Uri */
             uri: string;
+        };
+        /** StatusOut */
+        StatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Ens Key Set */
+            ens_key_set: boolean;
+            /** Ens Key Fingerprint */
+            ens_key_fingerprint: string;
+            /** Ens Origins */
+            ens_origins: string[];
+            /** Ttl Days */
+            ttl_days: number;
+            /** Fixed Node Id */
+            fixed_node_id?: number | null;
+            /** Nodes */
+            nodes: components["schemas"]["StorageNode"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Stored Bytes */
+            stored_bytes: number;
+        };
+        /** StorageNode */
+        StorageNode: {
+            /** Node Id */
+            node_id: number;
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Free Bytes */
+            free_bytes?: number | null;
+            /** Used Bytes */
+            used_bytes?: number | null;
+            /**
+             * Busy
+             * @default false
+             */
+            busy: boolean;
+            /**
+             * Chosen
+             * @default true
+             */
+            chosen: boolean;
         };
         /** StreamAssignment */
         StreamAssignment: {
@@ -3791,7 +7798,7 @@ export interface components {
          * StreamStatus
          * @enum {string}
          */
-        StreamStatus: "UNKNOWN" | "UNASSIGNED" | "ASSIGNED" | "CONNECTING" | "IDLE" | "STREAMING" | "RECORDING" | "NOT_RECORDING" | "DISABLED";
+        StreamStatus: "UNKNOWN" | "UNASSIGNED" | "ASSIGNED" | "CONNECTING" | "IDLE" | "STREAMING" | "RECORDING" | "NOT_RECORDING" | "DISABLED" | "SCHEDULED_OFF" | "EVENT_STANDBY";
         /** StreamStatusBatchIn */
         StreamStatusBatchIn: {
             /** Items */
@@ -3822,10 +7829,24 @@ export interface components {
             /** Rtsp Transport */
             rtsp_transport?: string | null;
         };
+        /** SubjectRole */
+        SubjectRole: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Removed
+             * @default false
+             */
+            removed: boolean;
+        };
         /** SubjectUser */
         SubjectUser: {
-            /** Id */
-            id: number;
+            /** Key */
+            key: string;
             /** Username */
             username: string;
             /** Display Name */
@@ -3838,7 +7859,7 @@ export interface components {
         /** SubjectsOut */
         SubjectsOut: {
             /** Roles */
-            roles: string[];
+            roles: components["schemas"]["SubjectRole"][];
             /** Users */
             users: components["schemas"]["SubjectUser"][];
         };
@@ -3848,6 +7869,26 @@ export interface components {
             main: string | null;
             /** Sub */
             sub: string | null;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Levels */
+            levels: components["schemas"]["LevelIn"][];
+            /** Text */
+            text: string;
+        };
+        /** TestOut */
+        TestOut: {
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
         };
         /** TimelineOut */
         TimelineOut: {
@@ -3893,7 +7934,7 @@ export interface components {
         /** UserOut */
         UserOut: {
             /** Id */
-            id: number;
+            id: string;
             /** Username */
             username: string;
             /** Display Name */
@@ -4034,6 +8075,107 @@ export interface components {
             /** Accepting */
             accepting?: boolean | null;
         };
+        /** ClaimIn */
+        app__backfill__schemas__ClaimIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** ClaimIn */
+        app__exports__schemas__ClaimIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** CompleteIn */
+        app__exports__schemas__CompleteIn: {
+            /** Node Id */
+            node_id: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+            /** Encoder */
+            encoder: string;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+        };
+        /** FailIn */
+        app__exports__schemas__FailIn: {
+            /** Node Id */
+            node_id: number;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** ProgressIn */
+        app__exports__schemas__ProgressIn: {
+            /** Node Id */
+            node_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PROCESSING" | "FINALIZING";
+            /** Progress Percent */
+            progress_percent: number;
+        };
+        /** ClaimIn */
+        app__extvideo__schemas__ClaimIn: {
+            /** Node Id */
+            node_id: number;
+            /** Free Bytes */
+            free_bytes?: number | null;
+        };
+        /** CompleteIn */
+        app__extvideo__schemas__CompleteIn: {
+            /** Node Id */
+            node_id: number;
+            /** Relpath */
+            relpath: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Content Type */
+            content_type?: string | null;
+        };
+        /** DeletedIn */
+        app__extvideo__schemas__DeletedIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** FailIn */
+        app__extvideo__schemas__FailIn: {
+            /** Node Id */
+            node_id: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Retryable
+             * @default true
+             */
+            retryable: boolean;
+        };
+        /** ProgressIn */
+        app__extvideo__schemas__ProgressIn: {
+            /** Node Id */
+            node_id: number;
+            /**
+             * Received Bytes
+             * @default 0
+             */
+            received_bytes: number;
+        };
+        /** DeletedIn */
+        app__recordings__schemas__DeletedIn: {
+            /** Ids */
+            ids: string[];
+        };
     };
     responses: never;
     parameters: never;
@@ -4163,6 +8305,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    auth_status_api_v1_auth_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthStatusOut"];
                 };
             };
         };
@@ -4312,6 +8474,12 @@ export interface operations {
                 ungrouped?: boolean;
                 /** @description With group_id: also every sub-group's cameras */
                 recursive?: boolean;
+                /** @description Cameras at this location or anywhere below it */
+                location_node_id?: number | null;
+                /** @description Only cameras on no location */
+                unplaced?: boolean;
+                /** @description With location_node_id: only cameras on that location itself */
+                location_direct?: boolean;
                 /** @description Rows per page */
                 limit?: number;
                 /** @description Rows to skip */
@@ -4389,6 +8557,12 @@ export interface operations {
                 ungrouped?: boolean;
                 /** @description With group_id: also every sub-group's cameras */
                 recursive?: boolean;
+                /** @description Cameras at this location or anywhere below it */
+                location_node_id?: number | null;
+                /** @description Only cameras on no location */
+                unplaced?: boolean;
+                /** @description With location_node_id: only cameras on that location itself */
+                location_direct?: boolean;
                 /** @description Rows per page */
                 limit?: number;
                 /** @description Rows to skip */
@@ -4884,6 +9058,3321 @@ export interface operations {
             };
         };
     };
+    get_schema_api_v1_hierarchy_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaOut"];
+                };
+            };
+        };
+    };
+    put_schema_api_v1_hierarchy_schema_put: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_hierarchy_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    list_nodes_api_v1_hierarchy_nodes_get: {
+        parameters: {
+            query?: {
+                /** @description Omit for the top level */
+                parent_id?: number | null;
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LocationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_node_api_v1_hierarchy_nodes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_nodes_api_v1_hierarchy_nodes_search_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                /** @description Level key, e.g. district */
+                level?: string | null;
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LocationOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_nodes_api_v1_hierarchy_nodes_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_nodes_api_v1_hierarchy_nodes_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CsvImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_node_api_v1_hierarchy_nodes__node_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_node_api_v1_hierarchy_nodes__node_id__delete: {
+        parameters: {
+            query?: {
+                subtree?: boolean;
+            };
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDeleteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_node_api_v1_hierarchy_nodes__node_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_api_v1_hierarchy_placements_assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationAssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationAssignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_placements_api_v1_hierarchy_placements_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_placements_api_v1_hierarchy_placements_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CsvImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reindex_api_v1_hierarchy_reindex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_placement_api_v1_cameras__camera_id__placement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_placement_api_v1_cameras__camera_id__placement_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_clients_api_v1_api_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"][];
+                };
+            };
+        };
+    };
+    create_client_api_v1_api_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiClientIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_client_api_v1_api_clients__client_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_client_api_v1_api_clients__client_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_client_api_v1_api_clients__client_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiClientUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_key_api_v1_api_clients__client_id__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_links_api_v1_api_clients__client_id__revoke_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_usage_api_v1_api_clients__client_id__usage_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiClientUsageRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_names_api_v1_camera_names_duplicates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateNameOut"][];
+                };
+            };
+        };
+    };
+    check_name_api_v1_camera_names_check_get: {
+        parameters: {
+            query: {
+                name: string;
+                exclude_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_token_api_v1_media_token_get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated camera ids (max 200), or * */
+                camera_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_ext_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtMe"];
+                };
+            };
+        };
+    };
+    list_cameras_api_ext_v1_cameras_get: {
+        parameters: {
+            query?: {
+                /** @description Exact name(s), case-insensitive; repeat or comma-separate */
+                name?: string[] | null;
+                /** @description Name contains */
+                q?: string | null;
+                /** @description Location id or code: cameras there and below */
+                location?: string | null;
+                /** @description Group id (with its sub-groups) */
+                group?: number | null;
+                status?: string | null;
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtCameraPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cameras_status_api_ext_v1_cameras_status_get: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated names; default all */
+                names?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cameras_status_post_api_ext_v1_cameras_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_camera_api_ext_v1_cameras__ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtCamera"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_api_ext_v1_cameras__ref__live_get: {
+        parameters: {
+            query?: {
+                profile?: string;
+                /** @description rtsp,hls,webrtc (default: all this client may use) */
+                protocols?: string | null;
+                access?: string | null;
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtLive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recordings_api_ext_v1_cameras__ref__recordings_get: {
+        parameters: {
+            query?: {
+                profile?: string;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtRecordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    playback_api_ext_v1_cameras__ref__playback_get: {
+        parameters: {
+            query?: {
+                profile?: string;
+                start?: string | null;
+                end?: string | null;
+                /** @description With pre_seconds / post_seconds instead of start / end */
+                timestamp?: string | null;
+                pre_seconds?: number | null;
+                post_seconds?: number | null;
+                /** @description Video track alone (browsers); audio_url gives the sound */
+                video_only?: boolean;
+                access?: string | null;
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtPlayback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vod_playlist_api_ext_v1_vod_index_m3u8_get: {
+        parameters: {
+            query: {
+                /** @description The signed token from /playback */
+                t: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vod_audio_api_ext_v1_vod_audio_m3u8_get: {
+        parameters: {
+            query: {
+                /** @description The signed token from /playback */
+                t: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_clip_api_ext_v1_clips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtClipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtClip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clip_by_ref_api_ext_v1_clips_by_ref__external_ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtClip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clip_api_ext_v1_clips__clip_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtClip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_extvideo_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+        };
+    };
+    list_collections_api_v1_extvideo_collections_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                source_system?: string | null;
+                state?: string | null;
+                start?: string | null;
+                end?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_api_v1_extvideo_collections__collection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_collection_api_v1_extvideo_collections__collection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_link_api_v1_extvideo_items__item_id__link_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+                access?: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_item_api_v1_extvideo_items__item_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_extvideo_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_meeting_recordings_api_v1_integrations_ens_satark_alert_meetings__room_name__recordings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_meetings_api_v1_integrations_ens_satark_alert_meetings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meeting_api_v1_integrations_ens_satark_alert_meetings__room_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_field_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldStatusOut"];
+                };
+            };
+        };
+    };
+    list_broadcasts_api_v1_field_broadcasts_get: {
+        parameters: {
+            query?: {
+                /** @description waiting|live|reconnecting|ended|closed|open */
+                state?: string | null;
+                client_id?: number | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldBroadcastPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_broadcast_api_v1_field_broadcasts__broadcast_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                broadcast_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldBroadcastDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_broadcast_api_v1_field_broadcasts__broadcast_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                broadcast_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_broadcast_api_v1_field_broadcasts__broadcast_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                broadcast_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldBroadcastDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_analytics_api_v1_field_clips__item_id__analytics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldOperatorAnalyticsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_job_api_v1_field_jobs__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_job_api_v1_field_jobs__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_create_session_api_field_v1_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_heartbeat_api_field_v1_sessions__session_id__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_release_api_field_v1_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_whip_api_field_v1_sessions__session_id__whip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_whip_delete_api_field_v1_sessions__session_id__whip_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_whip_patch_api_field_v1_sessions__session_id__whip_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_get_report_api_field_v1_sessions__session_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_report_api_field_v1_sessions__session_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_upload_api_field_v1_sessions__session_id__uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldUploadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldUploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_upload_status_api_field_v1_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldUploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_analytics_api_field_v1_clips__video_id__analytics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldAnalyticsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_analytics_status_api_field_v1_analytics__process_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    node_received_internal_v1_field_uploads__upload_id__received_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    node_complete_internal_v1_field_uploads__upload_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    node_failed_internal_v1_field_uploads__upload_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    version_api_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    login_key_api_login_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    login_api_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_sessions_api_mobile_streams_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_session_api_mobile_streams_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_session_api_mobile_streams_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_api_mobile_streams_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeat_api_mobile_streams_sessions__session_id__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    whip_api_go2rtc_webrtc_post: {
+        parameters: {
+            query: {
+                dst: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_whip_api_mobile_streams_sessions__session_id__webrtc_whip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_mobile_streams_sessions__session_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_report_api_mobile_streams_sessions__session_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    init_upload_api_mobile_streams_sessions__session_id__upload_init_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_status_api_mobile_streams_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_chunk_api_mobile_streams_uploads__upload_id__chunk_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_upload_api_mobile_streams_uploads__upload_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finalize_api_mobile_streams_sessions__session_id__finalize_submission_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legacy_upload_api_mobile_streams_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_legacy_upload_api_mobile_streams_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    external_video_api_external_videos__video_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    external_video_analytics_api_external_videos__video_id__analytics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_status_api_external_video_analytics__process_id__get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_stop_api_external_video_analytics__process_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_runtime_api_v1_settings_runtime_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOut"];
+                };
+            };
+        };
+    };
+    put_runtime_api_v1_settings_runtime__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_runtime_api_v1_settings_runtime__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_certificate_api_v1_settings_runtime_certificates_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertParseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_service_api_v1_settings_runtime_test__service__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_schedules_api_v1_schedules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"][];
+                };
+            };
+        };
+    };
+    create_schedule_api_v1_schedules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    site_time_api_v1_schedules_site_time_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteTimeOut"];
+                };
+            };
+        };
+    };
+    apply_schedule_api_v1_schedules_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schedule_api_v1_schedules__schedule_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_schedule_api_v1_schedules__schedule_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_schedule_api_v1_schedules__schedule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_schedule_api_v1_schedules__schedule_id__preview_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     timeline_api_v1_cameras__camera_id__recordings_get: {
         parameters: {
             query?: {
@@ -4933,6 +12422,10 @@ export interface operations {
                 access?: "lan" | "public";
                 /** @description Video track alone, for browsers (audio: audio.m3u8) */
                 video_only?: boolean;
+                /** @description Keyframes only (fast playback above 4x / scrubbing); video only */
+                trick?: boolean;
+                /** @description EXTINF covers recording gaps (playlist time = real time): seeks in FFmpeg-based players (libmpv) land right after a gap */
+                fill_gaps?: boolean;
             };
             header?: never;
             path: {
@@ -5158,6 +12651,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_event_api_v1_cameras__camera_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_api_v1_events_get: {
+        parameters: {
+            query?: {
+                camera_id?: number | null;
+                /** @description One type or several, comma separated */
+                type?: string | null;
+                /** @description Only events overlapping [start, end) */
+                start?: string | null;
+                end?: string | null;
+                /** @description A type group */
+                group?: ("camera" | "analytics" | "operator") | null;
+                /** @description Label contains (case-insensitive): rule, object */
+                q?: string | null;
+                /** @description By start time; desc = newest first */
+                order?: "asc" | "desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_event_api_v1_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_event_api_v1_events__event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_event_api_v1_events__event_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
                 };
             };
             /** @description Validation Error */
@@ -5586,6 +13249,68 @@ export interface operations {
         };
     };
     activate_node_api_v1_nodes__node_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_key_api_v1_nodes__node_id__rotate_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_key_api_v1_nodes__node_id__revoke_key_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -6045,6 +13770,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    camera_events_probe_api_v1_onvif_cameras__camera_id__events_probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    camera_events_apply_api_v1_onvif_events_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventsApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsApplyOut"];
                 };
             };
             /** @description Validation Error */
@@ -6936,7 +14725,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeletedIn"];
+                "application/json": components["schemas"]["app__recordings__schemas__DeletedIn"];
             };
         };
         responses: {
@@ -6967,7 +14756,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClaimIn"];
+                "application/json": components["schemas"]["app__backfill__schemas__ClaimIn"];
             };
         };
         responses: {
@@ -7099,7 +14888,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClaimIn"];
+                "application/json": components["schemas"]["app__exports__schemas__ClaimIn"];
             };
         };
         responses: {
@@ -7134,7 +14923,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressIn"];
+                "application/json": components["schemas"]["app__exports__schemas__ProgressIn"];
             };
         };
         responses: {
@@ -7169,7 +14958,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CompleteIn"];
+                "application/json": components["schemas"]["app__exports__schemas__CompleteIn"];
             };
         };
         responses: {
@@ -7202,7 +14991,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FailIn"];
+                "application/json": components["schemas"]["app__exports__schemas__FailIn"];
             };
         };
         responses: {
@@ -7212,6 +15001,272 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_internal_v1_extvideo_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__ClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_internal_v1_extvideo__item_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__ProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_internal_v1_extvideo__item_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__CompleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fail_internal_v1_extvideo__item_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__FailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletions_internal_v1_extvideo_deletions_get: {
+        parameters: {
+            query: {
+                node_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleted_internal_v1_extvideo__item_id__deleted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__extvideo__schemas__DeletedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    node_event_windows_internal_v1_nodes__node_id__events_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventWindowsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_node_events_internal_v1_nodes__node_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NodeEventsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeEventsOut"];
+                };
             };
             /** @description Validation Error */
             422: {

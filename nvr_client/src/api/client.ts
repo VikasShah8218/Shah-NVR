@@ -80,23 +80,44 @@ function withToken(centralUrl: string, query: URLSearchParams): URLSearchParams 
   return query
 }
 
+/** Node tokens (docs/NODE_AUTH_PLAN.md): central gives one with the node detail; node-page reads send it. */
+const nodeTokens = new Map<string, string>()
+
+export function setNodeToken(apiUrl: string, token: string | null | undefined) {
+  const baseUrl = apiUrl.replace(/\/+$/, "")
+  if (token) nodeTokens.set(baseUrl, token)
+  else nodeTokens.delete(baseUrl)
+}
+
+function nodeHeaders(baseUrl: string): Record<string, string> {
+  const token = nodeTokens.get(baseUrl)
+  return token ? { "X-Node-Token": token } : {}
+}
+
 /** Direct, read-only access to a media node's own API (status, paths, chunks, logs). */
 export function nodeClient(apiUrl: string) {
   const baseUrl = apiUrl.replace(/\/+$/, "")
   let c = nodeClients.get(baseUrl)
   if (!c) {
     c = createClient<NodePaths>({ baseUrl })
+    c.use({
+      onRequest({ request }) {
+        Object.entries(nodeHeaders(baseUrl)).forEach(([k, v]) => request.headers.set(k, v))
+        return request
+      },
+    })
     nodeClients.set(baseUrl, c)
   }
   return c
 }
 
 export async function nodeGet<T>(apiUrl: string, path: string, query?: Record<string, string | number>): Promise<T> {
-  const url = new URL(apiUrl.replace(/\/+$/, "") + path)
+  const baseUrl = apiUrl.replace(/\/+$/, "")
+  const url = new URL(baseUrl + path)
   Object.entries(query ?? {}).forEach(([k, v]) => url.searchParams.set(k, String(v)))
   let res: Response
   try {
-    res = await fetch(url)
+    res = await fetch(url, { headers: nodeHeaders(baseUrl) })
   } catch {
     throw new ApiError(0, `Node unreachable at ${apiUrl}`)
   }
@@ -104,13 +125,35 @@ export async function nodeGet<T>(apiUrl: string, path: string, query?: Record<st
   return (await res.json()) as T
 }
 
-export const mediaFileUrl = (apiUrl: string, segmentId: string) =>
-  `${apiUrl.replace(/\/+$/, "")}/api/v1/media/${segmentId}/file.mp4`
+export const mediaFileUrl = (apiUrl: string, segmentId: string, mediaToken?: string | null) =>
+  withMediaToken(`${apiUrl.replace(/\/+$/, "")}/api/v1/media/${segmentId}/file.mp4`, mediaToken)
 
-/** `videoOnly`: for the browser player. G.711 recordings hold a PCM track MSE refuses; audio comes from audio.m3u8. */
-export function playbackUrl(centralUrl: string, cameraId: number, profile: string, start: Date, end: Date, access: "lan" | "public", videoOnly = false) {
+/** Adds the signed media token (?t=) to a node URL the app builds itself; unchanged while MEDIA_AUTH is off (null). */
+export function withMediaToken(url: string, token?: string | null): string {
+  if (!token) return url
+  return `${url}${url.includes("?") ? "&" : "?"}t=${encodeURIComponent(token)}`
+}
+
+/** The URL without its signed media token, so a token refresh alone does not restart a live player. */
+export function withoutToken(url: string | undefined | null): string | undefined {
+  if (!url) return undefined
+  try {
+    const u = new URL(url)
+    u.searchParams.delete("t")
+    return u.toString()
+  } catch {
+    return url
+  }
+}
+
+/**
+ * `videoOnly`: for the browser player. G.711 recordings hold a PCM track MSE refuses; audio comes from audio.m3u8.
+ * `trick`: keyframes only (fast playback above 4x, playhead dragging); always video only.
+ */
+export function playbackUrl(centralUrl: string, cameraId: number, profile: string, start: Date, end: Date, access: "lan" | "public", videoOnly = false, trick = false) {
   const q = new URLSearchParams({ profile, start: start.toISOString(), end: end.toISOString(), access })
   if (videoOnly) q.set("video_only", "true")
+  if (trick) q.set("trick", "true")
   return `${centralUrl}/api/v1/playback/${cameraId}/index.m3u8?${withToken(centralUrl, q)}`
 }
 

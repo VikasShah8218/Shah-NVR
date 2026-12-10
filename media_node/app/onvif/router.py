@@ -9,10 +9,15 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
+
+from app.nodeauth import service as nodeauth
 
 from app.onvif.discovery import discover
-from app.onvif.schemas import (ClockOut, DeviceIn, DeviceStateOut, DiscoveredDevice, DiscoverIn, NtpIn, ProbeOut,
+from app.onvif.event_analytics import analytics_topics, rule_kind
+from app.onvif.event_topics import kind_topics, offered_kinds, topics_text
+from app.onvif.events import EventClient
+from app.onvif.schemas import (ClockOut, DeviceIn, DeviceStateOut, DiscoveredDevice, DiscoverIn, EventProbeOut, NtpIn, ProbeOut,
                                ProfileGProbeOut, RebootOut, SnapshotIn)
 from app.onvif.profile_g import ProfileGClient
 from app.onvif.services import OnvifDevice
@@ -21,7 +26,7 @@ from app.onvif import encoder
 from app.onvif.encoder_schemas import EncoderValues, EncoderState, EncoderResult
 from pydantic import Field
 
-router = APIRouter(prefix="/api/v1/onvif", tags=["ONVIF"])
+router = APIRouter(prefix="/api/v1/onvif", tags=["ONVIF"], dependencies=[Depends(nodeauth.require_central)])
 logger = logging.getLogger("node.onvif")
 _STATUS = {"not_authorized": 401, "unreachable": 504, "not_supported": 501, "fault": 502}
 
@@ -46,6 +51,21 @@ async def onvif_discover(body: DiscoverIn | None = None):
 async def onvif_probe(body: DeviceIn):
     async with device(body) as dev:
         return await dev.probe()
+
+
+@router.post("/events/probe", response_model=EventProbeOut, summary="Camera events the device offers")
+async def events_probe(body: DeviceIn):
+    async with device(body) as dev:
+        await dev.clock()
+        offered = await EventClient(dev).properties()
+        analytics = analytics_topics([t.path for t in offered])
+        rules = await dev.analytics_rules() if analytics else []
+        return EventProbeOut(
+            offered=offered_kinds(offered),
+            topics=topics_text({**kind_topics(offered), **analytics}),
+            all_topics=sorted(t.path for t in offered),
+            analytics=[{"kind": k, "topics": paths, "rules": [r for r in rules if rule_kind(r["type"] or r["name"]) == k]}
+                       for k, paths in analytics.items()])
 
 
 @router.post("/profile-g/probe", response_model=ProfileGProbeOut,

@@ -1,0 +1,258 @@
+"""Signed calls between this node and central (docs/NODE_AUTH_PLAN.md).
+
+* Outgoing (node -> central): every call carries X-Node-Id / X-Node-Ts / X-Node-Sig, signed with this node's key
+  ("n2c"). Register carries the enroll signature instead (NODE_ENROLL_SECRET) and receives the key.
+* Incoming (central -> node): control routes (ONVIF, PTZ, event push, field sync) need central's "c2n" signature.
+* Node pages (status, logs, segments, ...): central's signature or a node token (web / desktop), or a local caller.
+* NODE_AUTH: off = nothing checked; log = checked and logged, let through; enforce = refused (401).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import ipaddress
+import logging
+import secrets
+import time
+
+import httpx
+from fastapi import HTTPException, Request
+
+from settings.settings import settings
+
+logger = logging.getLogger("node.nodeauth")
+
+MODES = ("off", "log", "enforce")
+H_ID, H_TS, H_SIG, H_ENROLL, H_TOKEN = "X-Node-Id", "X-Node-Ts", "X-Node-Sig", "X-Node-Enroll", "X-Node-Token"
+H_NONCE = "X-Node-Nonce"
+H_ERROR = "X-Node-Auth-Error"
+KV_KEY = "node_key"
+REGISTER_PATH = "/internal/v1/nodes/register"
+REENROLL_CODES = {"unsigned", "bad_signature", "unknown_node"}  # central wants a (new) key: register again
+
+
+class _State:
+    def __init__(self) -> None:
+        self.key: str | None = None
+        self.key_version: int | None = None
+        self.need_register = False
+        self.refused = 0  # incoming calls refused (or let through in log mode)
+        self.last_error: str | None = None
+        self.central_error: str | None = None  # what central said about our calls
+        self.seen: dict[str, float] = {}
+        self.last_warn: dict[str, float] = {}
+
+
+state = _State()
+
+
+def mode() -> str:
+    m = (settings.NODE_AUTH or "off").strip().lower()
+    return m if m in MODES else "enforce"
+
+
+def active() -> bool:
+    return mode() != "off"
+
+
+def check_settings() -> None:
+    raw = (settings.NODE_AUTH or "off").strip().lower()
+    if raw not in MODES:
+        raise RuntimeError(f"NODE_AUTH must be one of {', '.join(MODES)} (got {settings.NODE_AUTH!r})")
+    if raw != "off" and len(settings.NODE_ENROLL_SECRET) < 32:
+        raise RuntimeError("NODE_AUTH=log/enforce needs NODE_ENROLL_SECRET (at least 32 characters, the same as "
+                           "central's). Make it with: py tools/node_secrets.py")
+
+
+def report() -> dict:
+    """For the heartbeat / status page."""
+    return {"mode": mode(), "has_key": bool(state.key), "key_version": state.key_version,
+            "refused": state.refused, "last_error": state.last_error, "central_error": state.central_error}
+
+
+# ---------------------------------------------------------------- key storage (local SQLite)
+
+
+async def load_key() -> None:
+    from app.node.models import KeyValue
+
+    saved = await KeyValue.get_value(KV_KEY)
+    if isinstance(saved, dict) and saved.get("key"):
+        state.key, state.key_version = str(saved["key"]), saved.get("version")
+
+
+async def save_key(key: str | None, version: int | None) -> None:
+    from app.node.models import KeyValue
+
+    if not key:
+        return
+    state.key, state.key_version, state.need_register, state.central_error = key, version, False, None
+    await KeyValue.set_value(KV_KEY, {"key": key, "version": version})
+    logger.info("Node key received from central (version %s)", version)
+
+
+# ---------------------------------------------------------------- signatures (same as central's)
+
+
+def body_hash(body: bytes | None) -> str:
+    return hashlib.sha256(body or b"").hexdigest()
+
+
+def sign(key: str, direction: str, ts: int | str, method: str, path: str, body: bytes | None, nonce: str = "") -> str:
+    text = f"{direction}\n{ts}\n{nonce}\n{method.upper()}\n{path}\n{body_hash(body)}"
+    return hmac.new(key.encode(), text.encode(), hashlib.sha256).hexdigest()
+
+
+def enroll_sig(ts: int | str, body: bytes | None, nonce: str = "") -> str:
+    return hmac.new(settings.NODE_ENROLL_SECRET.encode(), f"enroll\n{ts}\n{nonce}\n{body_hash(body)}".encode(),
+                    hashlib.sha256).hexdigest()
+
+
+# ---------------------------------------------------------------- outgoing: node -> central
+
+
+def sign_request(request: httpx.Request, node_id: int | None) -> None:
+    """httpx request hook of the central client."""
+    if not active():
+        return
+    ts, nonce = int(time.time()), secrets.token_hex(8)
+    path = request.url.raw_path.decode("latin-1")
+    body = request.content
+    if path.split("?", 1)[0].endswith(REGISTER_PATH):
+        if settings.NODE_ENROLL_SECRET:
+            request.headers.update({H_TS: str(ts), H_NONCE: nonce, H_ENROLL: enroll_sig(ts, body, nonce)})
+        return
+    if state.key and node_id is not None:
+        request.headers.update({H_ID: str(node_id), H_TS: str(ts), H_NONCE: nonce,
+                                H_SIG: sign(state.key, "n2c", ts, request.method, path, body, nonce)})
+
+
+def on_central_refused(code: str | None, detail: str) -> None:
+    """Central refused one of our calls (401 / 403 with X-Node-Auth-Error)."""
+    if not code:
+        return
+    state.central_error = code
+    if code in REENROLL_CODES:
+        state.need_register = True
+    if time.monotonic() - state.last_warn.get(f"c:{code}", 0) > 60:
+        state.last_warn[f"c:{code}"] = time.monotonic()
+        hint = {"clock_skew": "fix this PC's clock (NTP)", "key_revoked": "an admin revoked this node's key",
+                "not_approved": "an admin must activate this node on the Nodes page",
+                "bad_enroll": "NODE_ENROLL_SECRET differs from central's"}.get(code, "registering again for a new key")
+        logger.error("Central refused this node's call (%s): %s. %s", code, detail[:200], hint)
+
+
+# ---------------------------------------------------------------- incoming
+
+
+def _is_loopback(ip: str | None) -> bool:
+    try:
+        return ip is not None and ipaddress.ip_address(ip).is_loopback
+    except ValueError:
+        return False
+
+
+def _path(request: Request) -> str:
+    raw = request.scope.get("raw_path") or request.url.path.encode()
+    path = raw.decode("latin-1") if isinstance(raw, bytes) else str(raw)
+    qs = request.scope.get("query_string") or b""
+    return f"{path}?{qs.decode('latin-1')}" if qs else path
+
+
+def _fail(request: Request, code: str, message: str) -> None:
+    state.refused += 1
+    state.last_error = code
+    if time.monotonic() - state.last_warn.get(code, 0) > 60:
+        state.last_warn[code] = time.monotonic()
+        logger.warning("Call %s %s from %s: %s%s", request.method, request.url.path,
+                       request.client.host if request.client else "?", message,
+                       "" if mode() == "enforce" else " (NODE_AUTH=log: let through)")
+    if mode() == "enforce":
+        raise HTTPException(401, message, headers={H_ERROR: code})
+
+
+def _replayed(sig: str) -> bool:
+    now = time.monotonic()
+    if len(state.seen) > 20000:
+        state.seen = {k: v for k, v in state.seen.items() if v > now}
+    if state.seen.get(sig, 0) > now:
+        return True
+    state.seen[sig] = now + 2 * settings.NODE_AUTH_SKEW_SECONDS
+    return False
+
+
+async def _central_signed(request: Request) -> bool:
+    """True when central's signature is good; otherwise _fail (raises in enforce)."""
+    from app.node.utils import runtime
+
+    raw_id, ts, sig = request.headers.get(H_ID), request.headers.get(H_TS), request.headers.get(H_SIG)
+    if not (raw_id and ts and sig):
+        _fail(request, "unsigned", "this call needs central's signature")
+        return False
+    if not state.key or runtime.node_id is None:
+        _fail(request, "no_key", "this node has no key yet (not registered with node auth)")
+        return False
+    if raw_id != str(runtime.node_id):
+        _fail(request, "other_node", "the call is for another node")
+        return False
+    try:
+        fresh = abs(time.time() - int(ts)) <= settings.NODE_AUTH_SKEW_SECONDS
+    except ValueError:
+        fresh = False
+    if not fresh:
+        _fail(request, "clock_skew", f"central's clock differs by more than {settings.NODE_AUTH_SKEW_SECONDS} s")
+        return False
+    body = await request.body()
+    nonce = request.headers.get(H_NONCE, "")
+    if not hmac.compare_digest(sign(state.key, "c2n", ts, request.method, _path(request), body, nonce), sig):
+        _fail(request, "bad_signature", "bad central signature (key rotated? the node re-registers)")
+        state.need_register = True
+        return False
+    if _replayed(sig):
+        _fail(request, "replayed", "the same signed call was sent twice")
+        return False
+    return True
+
+
+async def require_central(request: Request) -> None:
+    """Router / route dependency for control calls (ONVIF, PTZ, event push, field sync)."""
+    if active():
+        await _central_signed(request)
+
+
+def _token_ok(token: str) -> str | None:
+    """None when the node token is good, else the reason."""
+    from app.node.utils import runtime
+
+    parts = token.split(".")
+    if len(parts) != 5 or parts[0] != "nt1":
+        return "bad node token"
+    _, node, exp, sub, sig = parts
+    if not state.key or node != str(runtime.node_id):
+        return "node token is for another node"
+    try:
+        if int(exp) < time.time():
+            return "node token expired"
+    except ValueError:
+        return "bad node token"
+    expected = hmac.new(state.key.encode(), f"node-token\n{node}\n{exp}\n{sub}".encode(), hashlib.sha256).hexdigest()
+    return None if hmac.compare_digest(expected, sig) else "bad node token signature"
+
+
+async def require_reader(request: Request) -> None:
+    """Node pages: central's signature, a node token (header X-Node-Token or ?nt=), or a caller on this PC."""
+    if not active():
+        return
+    if request.headers.get(H_SIG):
+        await _central_signed(request)
+        return
+    if _is_loopback(request.client.host if request.client else None):
+        return
+    token = request.headers.get(H_TOKEN) or request.query_params.get("nt")
+    if not token:
+        _fail(request, "no_token", "a node token is required (open the node from the NVR app)")
+        return
+    reason = _token_ok(token)
+    if reason:
+        _fail(request, "bad_token", reason)

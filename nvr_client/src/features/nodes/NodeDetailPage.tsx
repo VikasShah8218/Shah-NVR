@@ -1,9 +1,9 @@
 import { ArrowLeft, Download } from "lucide-react"
 import { useState } from "react"
 import { Link, useParams } from "react-router"
-import { mediaFileUrl } from "@/api/client"
-import { useNode, useNodeAssignments, useNodePaths, useNodeSegments, useNodeStatus } from "@/api/queries"
-import { type MediaNode, nodeMetrics } from "@/api/types"
+import { mediaFileUrl, setNodeToken } from "@/api/client"
+import { useMediaToken, useNode, useNodeAssignments, useNodePaths, useNodeSegments, useNodeStatus } from "@/api/queries"
+import { type MediaNode, type NodeAuth, nodeMetrics } from "@/api/types"
 import { EmptyState, ErrorState, Field, Loading, PageHeader } from "@/components/common"
 import { StatusBadge } from "@/components/StatusBadge"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +37,7 @@ export function NodeDetailPage() {
   const n = node.data
   const access = selectedNodeAccess(n, settings.nodeAccess, detected.data)
   const apiUrl = nodeApiUrl(n, access)
+  setNodeToken(apiUrl, n.node_token) // node-page reads (status, logs, chunks) carry it; refreshed with every poll
 
   return (
     <div className="space-y-4">
@@ -54,6 +55,7 @@ export function NodeDetailPage() {
         }
       />
       <ClientAddress node={n} access={access} />
+      <NodeAuthLine auth={n.auth as NodeAuth | null | undefined} />
       <ResourceSummary node={n} apiUrl={apiUrl} />
       <ResourceCharts points={points} />
       <Tabs defaultValue="cameras">
@@ -277,12 +279,13 @@ const CHUNKS_PER_PAGE = 50
 function NodeChunks({ apiUrl }: { apiUrl: string }) {
   const [page, setPage] = useState(1)
   const q = useNodeSegments(apiUrl, CHUNKS_PER_PAGE, (page - 1) * CHUNKS_PER_PAGE)
+  const mediaToken = useMediaToken(q.data ? [...new Set(q.data.items.map((s) => s.camera_id))] : null)
   if (q.error) return <ErrorState error={q.error} />
   if (!q.data) return <Loading />
   if (!q.data.total) return <EmptyState title="No recorded chunks yet" />
   return (
     <Card className="py-0">
-      <div className="space-y-2 p-3 md:hidden">{q.data.items.map((s) => <div key={s.id} className="flex items-center gap-3 rounded-lg border p-3"><div className="min-w-0 flex-1"><div className="text-sm tabular-nums">{fmtDateTime(new Date(s.start_time))}</div><Link to={`/cameras/${s.camera_id}`} className="text-xs text-primary">cam-{s.camera_id}/{s.profile}</Link><div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"><span>{formatDuration(s.duration_ms)}</span><span>{formatBytes(s.size_bytes)}</span><span>{s.codec ?? "—"}</span><span>{s.uploaded ? "In catalog" : "Pending"}</span></div></div><Button variant="ghost" size="icon" className="size-11 shrink-0" asChild><a href={mediaFileUrl(apiUrl, s.id)} download title="Download MP4"><Download className="size-4" /></a></Button></div>)}</div>
+      <div className="space-y-2 p-3 md:hidden">{q.data.items.map((s) => <div key={s.id} className="flex items-center gap-3 rounded-lg border p-3"><div className="min-w-0 flex-1"><div className="text-sm tabular-nums">{fmtDateTime(new Date(s.start_time))}</div><Link to={`/cameras/${s.camera_id}`} className="text-xs text-primary">cam-{s.camera_id}/{s.profile}</Link><div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"><span>{formatDuration(s.duration_ms)}</span><span>{formatBytes(s.size_bytes)}</span><span>{s.codec ?? "—"}</span><span>{s.uploaded ? "In catalog" : "Pending"}</span></div></div><Button variant="ghost" size="icon" className="size-11 shrink-0" asChild><a href={mediaFileUrl(apiUrl, s.id, mediaToken)} download title="Download MP4"><Download className="size-4" /></a></Button></div>)}</div>
       <div className="hidden md:block"><Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -318,7 +321,7 @@ function NodeChunks({ apiUrl }: { apiUrl: string }) {
               </TableCell>
               <TableCell>
                 <Button variant="ghost" size="icon" className="size-8" asChild>
-                  <a href={mediaFileUrl(apiUrl, s.id)} download title="Download MP4">
+                  <a href={mediaFileUrl(apiUrl, s.id, mediaToken)} download title="Download MP4">
                     <Download className="size-4" />
                   </a>
                 </Button>
@@ -346,6 +349,33 @@ function ClientAddress({ node, access }: { node: MediaNode; access: NodeAccess }
         <span className="text-xs text-muted-foreground">
           Other LAN addresses of this PC: {others.map((a) => `${a.ip} (${a.interface})`).join(", ")}
         </span>
+      )}
+    </div>
+  )
+}
+
+/** Node authentication state (docs/NODE_AUTH_PLAN.md); hidden while NODE_AUTH is off. */
+function NodeAuthLine({ auth }: { auth: NodeAuth | null | undefined }) {
+  if (!auth || auth.mode === "off") return null
+  const since = (t: number | null) => (t ? timeAgo(new Date(t * 1000).toISOString()) : "never")
+  let tone: "success" | "warning" | "danger" = "success"
+  let text = `Signed calls · key v${auth.key_version} · last ${since(auth.last_signed_at)}`
+  if (auth.key_revoked) {
+    tone = "danger"
+    text = "Key revoked: central refuses this node until you activate it"
+  } else if (!auth.approved) {
+    tone = "warning"
+    text = "New node waiting for approval: use Actions → Approve and activate"
+  } else if (auth.refused_calls > 0 && (auth.last_refused_at ?? 0) > (auth.last_signed_at ?? 0)) {
+    tone = auth.mode === "enforce" ? "danger" : "warning"
+    text = `${auth.mode === "enforce" ? "Refused" : "Unsigned / bad"} calls: ${auth.refused_calls} (last ${since(auth.last_refused_at)}, ${auth.last_error ?? "?"})`
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+      <Badge variant="secondary">Node auth: {auth.mode}</Badge>
+      <span className={tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-danger"}>{text}</span>
+      {auth.refused_calls > 0 && tone === "success" && (
+        <span className="text-xs text-muted-foreground">({auth.refused_calls} refused earlier)</span>
       )}
     </div>
   )

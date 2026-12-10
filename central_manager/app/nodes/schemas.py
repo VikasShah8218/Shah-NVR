@@ -26,6 +26,9 @@ class NodeRegisterOut(BaseModel):
     node_id: int
     state: NodeState
     heartbeat_interval_seconds: int
+    # docs/NODE_AUTH_PLAN.md: only after a good enroll signature (NODE_AUTH log / enforce)
+    node_key: str | None = None
+    key_version: int | None = None
 
 
 class DiskInfo(BaseModel):
@@ -71,6 +74,16 @@ class OnvifHealthIn(BaseModel):
     checked_at: datetime
 
 
+class OnvifEventsStatusIn(BaseModel):
+    camera_id: int
+    state: str = Field(max_length=32)  # ok | auth_failed | no_topics | unsupported | unreachable | error
+    topics: dict[str, str] | None = None
+    offered: list[str] | None = None
+    detail: str | None = Field(default=None, max_length=300)
+    last_event_at: datetime | None = None
+    since: datetime | None = None
+
+
 class HeartbeatIn(BaseModel):
     cpu_percent: float | None = None
     cpu_count: int | None = None
@@ -93,7 +106,13 @@ class HeartbeatIn(BaseModel):
     drives: list[DriveInfo] = []
     volumes: list[VolumeReport] = []
     onvif: list[OnvifHealthIn] = []  # fresh ONVIF checks of this node's cameras
+    onvif_events: list[OnvifEventsStatusIn] = []  # camera event subscriptions that changed state
     onvif_server: dict[str, Any] | None = None
+    # signed media links (40_EXTERNAL_STREAM_API_PLAN.md §6.3): {"enabled": bool, "secret_fp": "ab12cd34"}
+    media_auth: dict[str, Any] | None = None
+    # External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md §6): {"enabled", "free_bytes", "used_bytes", "busy"}
+    extvideo: dict[str, Any] | None = None
+    field: dict[str, Any] | None = None  # Field Streams: publish ports (rtmp_port / srt_port / webrtc_tcp_port)
     extra: dict[str, Any] | None = None
 
 
@@ -117,6 +136,11 @@ class HeartbeatOut(BaseModel):
     volumes: list[VolumeConfig] = []
     onvif_server: dict[str, Any] = {}
     webrtc_additional_hosts: list[str] = []
+    # {"secret_fp": central's fingerprint, "revoked": {"a:<client id>": not-before epoch}}: links of those clients
+    # issued before that moment are refused (disabled / deleted clients: every link)
+    media_auth: dict[str, Any] = {}
+    # runtime settings from Settings → Integrations (60_RUNTIME_SETTINGS_PLAN.md §4): {version, extvideo_ca_pems}
+    runtime: dict[str, Any] = {}
 
 
 class StreamAssignment(BaseModel):
@@ -135,12 +159,19 @@ class CameraAssignmentOut(BaseModel):
     onvif_host: str | None = None  # the node checks reachability + clock (no login) when set
     onvif_port: int | None = None
     expose_via_onvif: bool = True
+    # Camera events from ONVIF (docs/ONVIF_EVENTS_PLAN.md D3): only for cameras with camera events on and an ONVIF
+    # address. {"kinds", "store_other", "username", "password"}; the node holds the PullPoint subscription.
+    onvif_events: dict | None = None
+    # When recorded streams record (docs/RECORDING_SCHEDULES_PLAN.md §4.4): {"mode": "always" | "never"} or
+    # {"mode": "schedule", "schedule_id", "blocks", "version"}. The node evaluates it every reconcile tick.
+    recording: dict = Field(default_factory=lambda: {"mode": "always"})
 
 
 class AssignmentsOut(BaseModel):
     node_id: int
     state: NodeState
     cameras: list[CameraAssignmentOut]
+    site_timezone: str = "UTC"  # wall clock the schedules use: IANA name or "+05:30"
 
 
 class AudioTrackIn(BaseModel):
@@ -232,6 +263,12 @@ class NodeOut(BaseModel):
     last_heartbeat_at: datetime | None
     metrics: dict[str, Any] | None
     assigned_cameras: int = 0
+    # signed media links as the node reports them: {"enabled", "secret_ok"}; None = node too old to say
+    media_auth: dict[str, Any] | None = None
+    # node authentication (docs/NODE_AUTH_PLAN.md): mode, key version, revoked / approved, signed / refused call counts
+    auth: dict[str, Any] | None = None
+    # short-lived token for this node's own pages (status, logs, segments); None while NODE_AUTH is off
+    node_token: str | None = None
 
 
 class NodeUpdate(BaseModel):

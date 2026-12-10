@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -19,9 +20,14 @@ from app.cameras.schemas import (
 from app.cameras.services import create_camera_with_streams
 from app.cameras.utils import camera_options_out, camera_to_out, cameras_to_out
 from app.auth import scope as access
+from app.auth.principal import current
+from app.extapi import media
 from app.groups.services import camera_scope, check_group_id
+from app.hierarchy.services import location_scope
 from app.recordings.models import RecordingSegment
+from app.schedules.services import check_camera_recording
 from settings.settings import settings
+from utilities.common import utcnow
 from utilities.pagination import MAX_LIMIT, Page, PageParams, paginate
 
 router = APIRouter(prefix="/api/v1/cameras", tags=["Cameras"])
@@ -37,6 +43,7 @@ async def _get_camera(camera_id: int) -> Camera:
 @router.post("", response_model=CameraOut, status_code=status.HTTP_201_CREATED)
 async def create_camera(body: CameraCreate):
     await check_group_id(body.group_id)
+    await check_camera_recording(body.recording_mode, body.recording_schedule_id)
     camera = await create_camera_with_streams(
         {
             "name": body.name,
@@ -46,6 +53,14 @@ async def create_camera(body: CameraCreate):
             "enabled": body.enabled,
             "has_ptz": body.has_ptz,
             "group_id": body.group_id,
+            "recording_mode": body.recording_mode,
+            "recording_schedule_id": body.recording_schedule_id if body.recording_mode == "schedule" else None,
+            "event_pre_seconds": body.event_pre_seconds,
+            "event_post_seconds": body.event_post_seconds,
+            "event_marking": body.event_marking,
+            "onvif_events_enabled": body.onvif_events_enabled,
+            "onvif_event_kinds": body.onvif_event_kinds,
+            "onvif_events_store_other": body.onvif_events_store_other,
             # omitted -> default; explicit null -> keep until storage is full
             "retention_days": body.retention_days if "retention_days" in body.model_fields_set
             else settings.DEFAULT_RETENTION_DAYS,
@@ -65,6 +80,11 @@ def _parse_ids(ids: str | None) -> list[int] | None:
     if len(out) > MAX_LIMIT:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"At most {MAX_LIMIT} ids")
     return out
+
+
+def _and(*qs: Q | None) -> Q | None:
+    parts = [q for q in qs if q is not None]
+    return Q(*parts) if parts else None
 
 
 def _camera_query(q: str | None, enabled: bool | None, node_id: int | None, stream_status: StreamStatus | None,
@@ -97,8 +117,11 @@ async def list_cameras(
     group_id: int | None = Query(default=None, description="Cameras directly in this group"),
     ungrouped: bool = Query(default=False, description="Only cameras in no group"),
     recursive: bool = Query(default=False, description="With group_id: also every sub-group's cameras"),
+    location_node_id: int | None = Query(default=None, description="Cameras at this location or anywhere below it"),
+    unplaced: bool = Query(default=False, description="Only cameras on no location"),
+    location_direct: bool = Query(default=False, description="With location_node_id: only cameras on that location itself"),
 ):
-    scope = await camera_scope(group_id, ungrouped, recursive)
+    scope = _and(await camera_scope(group_id, ungrouped, recursive), await location_scope(location_node_id, unplaced, location_direct))
     qs = _camera_query(q, enabled, node_id, stream_status, _parse_ids(ids), sort, scope)
     if (visible := await access.camera_q()) is not None:
         qs = qs.filter(visible)
@@ -115,9 +138,12 @@ async def camera_options(
     group_id: int | None = Query(default=None, description="Cameras directly in this group"),
     ungrouped: bool = Query(default=False, description="Only cameras in no group"),
     recursive: bool = Query(default=False, description="With group_id: also every sub-group's cameras"),
+    location_node_id: int | None = Query(default=None, description="Cameras at this location or anywhere below it"),
+    unplaced: bool = Query(default=False, description="Only cameras on no location"),
+    location_direct: bool = Query(default=False, description="With location_node_id: only cameras on that location itself"),
 ):
     """`id`, `name` and what a picker or a live tile needs, without the full camera (streams, ONVIF details)."""
-    scope = await camera_scope(group_id, ungrouped, recursive)
+    scope = _and(await camera_scope(group_id, ungrouped, recursive), await location_scope(location_node_id, unplaced, location_direct))
     qs = _camera_query(q, enabled, node_id, None, _parse_ids(ids), "name", scope)
     if (visible := await access.camera_q()) is not None:
         qs = qs.filter(visible)
@@ -135,6 +161,17 @@ async def update_camera(camera_id: int, body: CameraUpdate):
     data = body.model_dump(exclude_unset=True)
     if "group_id" in data:
         await check_group_id(data["group_id"])
+    for key in ("recording_mode", "event_pre_seconds", "event_post_seconds", "event_marking", "onvif_events_enabled",
+                "onvif_events_store_other"):
+        if key in data and data[key] is None:
+            data.pop(key)  # null = unchanged
+    # Switching camera events off keeps the last status: the UI and alerts ignore it while off, and the node reports
+    # only changes, so after a quick off -> on that it never noticed nothing would refill a cleared status.
+    if "recording_mode" in data or "recording_schedule_id" in data:
+        mode = data.get("recording_mode", camera.recording_mode)
+        schedule_id = data.get("recording_schedule_id", camera.recording_schedule_id)
+        await check_camera_recording(mode, schedule_id)
+        data["recording_schedule_id"] = schedule_id if mode == "schedule" else None
     if data:
         await camera.update_from_dict(data).save()
         if data.get("enabled") is False:
@@ -211,24 +248,30 @@ async def get_live(
         if not streams:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Stream profile not found")
 
+    principal = current()
+    expires_at = None
+    out_streams = []
+    for s in streams:
+        token = media.internal_token(principal, "live", camera.id, s.profile)
+        if token:
+            expires_at = utcnow() + timedelta(seconds=settings.MEDIA_TOKEN_TTL_SECONDS)
+        urls = media.live_urls(node, s, access, token)
+        out_streams.append(LiveStreamUrls(
+            profile=s.profile,
+            rtsp=urls["rtsp"],
+            hls=urls["hls"],
+            webrtc=urls["webrtc"],
+            whep=urls["whep"],
+            audio_state=s.audio_state,
+            audio_codec=s.audio_codec,
+            audio_sample_rate=s.audio_sample_rate,
+            audio_channels=s.audio_channels,
+        ))
     return LiveOut(
         camera_id=camera.id,
         node_id=node.id,
         node_name=node.name,
         generation=assignment.generation,
-        streams=[
-            LiveStreamUrls(
-                profile=s.profile,
-                rtsp=f"rtsp://{node.media_host_for(access)}:{node.rtsp_port_for(access)}/{s.path_name()}",
-                hls=(f"{node.media_scheme_for(access)}://{node.media_host_for(access)}:"
-                     f"{node.hls_port_for(access)}/{s.path_name()}/index.m3u8"),
-                webrtc=(f"{node.media_scheme_for(access)}://{node.media_host_for(access)}:"
-                        f"{node.webrtc_port_for(access)}/{s.path_name()}"),
-                audio_state=s.audio_state,
-                audio_codec=s.audio_codec,
-                audio_sample_rate=s.audio_sample_rate,
-                audio_channels=s.audio_channels,
-            )
-            for s in streams
-        ],
+        expires_at=expires_at,
+        streams=out_streams,
     )

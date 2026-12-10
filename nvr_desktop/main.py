@@ -97,6 +97,8 @@ def build_app():
     from app.features.dashboard.store import DashboardStore
     from app.features.groups.store import GroupsStore
     from app.features.groups.tree_store import LiveGroupsStore, ManageGroupsStore, PickerGroupsStore
+    from app.features.hierarchy.store import LocationsStore
+    from app.features.hierarchy.tree_store import LiveLocationsStore, ManageLocationsStore, PickerLocationsStore
     from app.features.live.store import LiveStore
     from app.features.live.ptz_store import PtzStore
     from app.features.live.ptz_ws_store import PtzWsStore
@@ -104,8 +106,12 @@ def build_app():
     from app.features.nodes.store import NodesStore
     from app.features.onvif.store import DiscoverStore
     from app.features.encoder.store import EncoderStore
+    from app.features.events.store import EventsStore
+    from app.features.extvideo.store import ExtVideoDetailStore, ExtVideoStore
     from app.features.playback.bookmarks_store import BookmarksStore
     from app.features.playback.store import PlaybackStore
+    from app.features.playback.sync_store import SyncStore
+    from app.features.schedules.store import SchedulesStore
     from app.features.settings.store import SettingsStore
     from app.video import register_video_types
     from app.video.player import set_source_signer
@@ -126,6 +132,18 @@ def build_app():
     playback_cameras = PlaybackCamerasStore(ctx)
     playback = PlaybackStore(ctx, cameras, nodes, playback_cameras)
     live_groups, manage_groups, picker_groups = LiveGroupsStore(ctx), ManageGroupsStore(ctx), PickerGroupsStore(ctx)
+    groups = GroupsStore(ctx, [live_groups, manage_groups, picker_groups])
+    camera_detail = CameraDetailStore(ctx, nodes)
+    # location hierarchy (docs/ESSI-Service-doc/21_HIERARCHY_DESKTOP_PLAN.md)
+    location_trees = [LiveLocationsStore(ctx), ManageLocationsStore(ctx), PickerLocationsStore(ctx)]
+    locations = LocationsStore(ctx, location_trees, [cameras.refresh, cameras._refresh_tracked, camera_detail.refresh])
+    cameras.saved.connect(lambda _id: [tree.invalidate() for tree in location_trees])
+    # recording schedules: after an apply / a schedule change the camera pages show the new recording mode
+    schedules = SchedulesStore(ctx, [cameras.refresh, cameras._refresh_tracked, camera_detail.refresh, groups.refreshAll])
+    cameras.saved.connect(lambda _id: schedules.notify_camera_changed())
+    bookmarks = BookmarksStore(ctx, playback)
+    sync = SyncStore(ctx, cameras, nodes, playback)  # synchronized multi-camera playback
+    ext_videos = ExtVideoStore(ctx)  # External videos (ENS meeting recordings)
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -142,11 +160,16 @@ def build_app():
         "LiveGroups": live_groups,
         "ManageGroups": manage_groups,
         "PickerGroups": picker_groups,
-        "Groups": GroupsStore(ctx, [live_groups, manage_groups, picker_groups]),
+        "Groups": groups,
+        "LiveLocations": location_trees[0],
+        "ManageLocations": location_trees[1],
+        "PickerLocations": location_trees[2],
+        "Locations": locations,
+        "Schedules": schedules,
         "Nodes": nodes,
         "Discover": DiscoverStore(ctx, cameras, nodes),
         "Dashboard": DashboardStore(ctx, cluster, nodes),
-        "CameraDetail": CameraDetailStore(ctx, nodes),
+        "CameraDetail": camera_detail,
         "Backfill": BackfillStore(ctx),
         "Encoder": EncoderStore(ctx, cameras),
         "NodeDetail": NodeDetailStore(ctx, cameras, nodes),
@@ -155,10 +178,14 @@ def build_app():
         "Ptz": PtzStore(ctx),
         "PtzWs": PtzWsStore(ctx, cameras, nodes),
         "Playback": playback,
-        "Bookmarks": BookmarksStore(ctx, playback),
+        "Sync": sync,
+        "Bookmarks": bookmarks,
+        "Events": EventsStore(ctx, playback, bookmarks),
         "SettingsPage": SettingsStore(ctx),
         "Access": AccessStore(ctx),
         "AuditLog": AuditStore(ctx),
+        "ExtVideos": ext_videos,
+        "ExtVideoDetail": ExtVideoDetailStore(ctx, ext_videos),
     }
     for name, instance in singletons.items():
         qmlRegisterSingletonInstance(type(instance), "App", 1, 0, name, instance)
@@ -206,8 +233,14 @@ def main() -> int:
     instance = SingleInstance(qt_app)
     instance.listen()
     window = engine.rootObjects()[0]
-    instance.activated.connect(lambda: (window.showNormal() if window.visibility() == QWindow.Visibility.Minimized
-                                        else None, window.raise_(), window.requestActivate()))
+    def bring_to_front():
+        if window.visibility() == QWindow.Visibility.Minimized:
+            window.showNormal()
+        window.raise_()
+        window.requestActivate()
+
+    instance.activated.connect(bring_to_front)
+    singletons["Auth"].bringToFront.connect(bring_to_front)  # browser sign-in finished (DESKTOP_AUTH_V2_PLAN)
     from app.core.window_chrome import apply_window_chrome
     apply_window_chrome(window)
     restore_window(window, singletons["Prefs"])

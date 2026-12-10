@@ -1,8 +1,15 @@
 import logging
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
+from app.extapi import media as media_links
+from app.extapi.services import revoked_subjects
+from app.audit.services import record
+from app.auth.deps import client_ip
+from app.auth.permissions import Perm
+from app.auth.principal import current
+from app.nodeauth import service as nodeauth
 from app.assignments.models import CameraAssignment
 from app.cameras.models import CameraStream
 from app.cameras.utils import build_source_url
@@ -27,8 +34,10 @@ from app.nodes.schemas import (
     VolumeUpdate,
 )
 from app.nodes.utils import gb_to_bytes, total_quota
-from app.onvif.services import apply_onvif_health
+from app.onvif.services import apply_onvif_events_status, apply_onvif_health, onvif_events_setting
 from app.recordings.models import RecordingSegment
+from app.schedules.services import recording_setting, schedules_by_id, site_timezone
+from app.runtime import service as rt
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -50,10 +59,23 @@ async def _get_node(node_id: int) -> MediaNode:
 async def _node_out(node: MediaNode) -> NodeOut:
     count = await CameraAssignment.filter(node_id=node.id).count()
     volumes = await vol.node_volumes(node.id)
-    fields = {k: getattr(node, k) for k in NodeOut.model_fields if k not in ("assigned_cameras", "volumes")}
+    fields = {k: getattr(node, k) for k in NodeOut.model_fields
+              if k not in ("assigned_cameras", "volumes", "media_auth", "auth", "node_token")}
     if volumes:  # the cap lives on the volumes now
         fields["storage_quota_bytes"] = total_quota([v.quota_bytes for v in volumes])
-    return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count)
+    reported = (node.metrics or {}).get("media_auth") or None
+    media_auth = None if reported is None else {
+        "enabled": bool(reported.get("enabled")),
+        # the node's MEDIA_TOKEN_SECRET differs from central's: its links (when it checks them) would all fail
+        "secret_ok": reported.get("secret_fp", "") == media_links.fingerprint(),
+    }
+    auth = {**nodeauth.view(node.id), "key_version": node.key_version, "key_revoked": node.key_revoked,
+            "approved": node.approved}
+    who = current()
+    may = who.has(Perm.NODES_MANAGE)  # node pages (logs, segments) are for node admins
+    token = nodeauth.node_token(node, media_links.user_subject(who)) if may and not node.key_revoked else None
+    return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count,
+                   media_auth=media_auth, auth=auth, node_token=token)
 
 
 # ================================================================ public API
@@ -241,20 +263,65 @@ async def cordon_node(node_id: int):
 
 
 @router.post("/{node_id}/activate", response_model=NodeOut, summary="Return node to normal scheduling")
-async def activate_node(node_id: int):
+async def activate_node(node_id: int, request: Request):
+    node = await _get_node(node_id)
+    if not node.approved or node.key_revoked:  # approve a new node / let a revoked one enroll again
+        was = "approve" if not node.approved else "unrevoke"
+        node.approved, node.key_revoked = True, False
+        await node.save(update_fields=["approved", "key_revoked", "updated_at"])
+        nodeauth.forget(node.id)
+        await _audit_key(request, node, f"node.{was}")
     return await _set_state(node_id, NodeState.READY)
+
+
+async def _audit_key(request: Request, node: MediaNode, action: str) -> None:
+    await record(current(), action, method=request.method, path=request.url.path,
+                 detail={"node_id": node.id, "name": node.name, "key_version": node.key_version},
+                 ip=client_ip(request))
+    logger.warning("Node %s (%s): %s by %s", node.id, node.name, action, current().username)
+
+
+@router.post("/{node_id}/rotate-key", response_model=NodeOut,
+             summary="New key for this node (the old one stops at once; the node fetches the new one by itself)")
+async def rotate_key(node_id: int, request: Request):
+    node = await _get_node(node_id)
+    node.key_version += 1
+    await node.save(update_fields=["key_version", "updated_at"])
+    nodeauth.forget(node.id)
+    await _audit_key(request, node, "node.key.rotate")
+    return await _node_out(node)
+
+
+@router.post("/{node_id}/revoke-key", response_model=NodeOut,
+             summary="Shut this node out (its calls are refused, cameras fail over) until activated again")
+async def revoke_key(node_id: int, request: Request):
+    node = await _get_node(node_id)
+    node.key_version += 1
+    node.key_revoked = True
+    node.state = NodeState.OFFLINE
+    await node.save(update_fields=["key_version", "key_revoked", "state", "updated_at"])
+    nodeauth.forget(node.id)
+    await _audit_key(request, node, "node.key.revoke")
+    return await _node_out(node)
 
 
 # ================================================================ internal API (called by media nodes)
 
 
 @internal_router.post("/register", response_model=NodeRegisterOut)
-async def register_node(body: NodeRegisterIn):
+async def register_node(body: NodeRegisterIn, request: Request):
+    enrolled = await nodeauth.check_enroll(request)  # NODE_AUTH enforce: a bad / missing signature never gets here
     data = body.model_dump()
     node = await MediaNode.get_or_none(name=body.name)
+    if node is not None and node.key_revoked and nodeauth.active():
+        nodeauth.refuse_revoked(node.id, request)  # enforce: 403; log: counted, let through without a key
+        enrolled = False
     if node is None:
-        node = await MediaNode.create(**data, state=NodeState.READY, last_heartbeat_at=utcnow())
-        logger.info("Node registered: %s (id=%s)", node.name, node.id)
+        waits = nodeauth.active() and settings.NODE_ENROLL_APPROVAL
+        node = await MediaNode.create(**data, state=NodeState.OFFLINE if waits else NodeState.READY,
+                                      approved=not waits, last_heartbeat_at=utcnow())
+        logger.info("Node registered: %s (id=%s)%s", node.name, node.id,
+                    ": waits for an admin to activate it (NODE_ENROLL_APPROVAL)" if waits else "")
     else:
         node.update_from_dict(data)
         node.last_heartbeat_at = utcnow()
@@ -263,8 +330,23 @@ async def register_node(body: NodeRegisterIn):
         await node.save()
         logger.info("Node re-registered: %s (id=%s, state=%s)", node.name, node.id, node.state.value)
     return NodeRegisterOut(
-        node_id=node.id, state=node.state, heartbeat_interval_seconds=max(1, settings.HEARTBEAT_TIMEOUT_SECONDS // 3)
+        node_id=node.id, state=node.state, heartbeat_interval_seconds=max(1, settings.HEARTBEAT_TIMEOUT_SECONDS // 3),
+        node_key=nodeauth.node_key(node.id, node.key_version) if enrolled else None,
+        key_version=node.key_version if enrolled else None,
     )
+
+
+_revoked_cache: dict = {"at": 0.0, "value": {}}
+
+
+async def _revoked() -> dict[str, int]:
+    """The nodes' revoked list, computed at most every 2 s (every node asks every 5 s)."""
+    import time
+
+    if time.monotonic() - _revoked_cache["at"] > 2:
+        _revoked_cache["value"] = await revoked_subjects()
+        _revoked_cache["at"] = time.monotonic()
+    return _revoked_cache["value"]
 
 
 @internal_router.post("/{node_id}/heartbeat", response_model=HeartbeatOut)
@@ -281,13 +363,14 @@ async def heartbeat(node_id: int, body: HeartbeatIn):
             logger.info("Node %s (%s) is reachable again", node.id, node.name)
         node.state = NodeState.ACTIVE if assigned else NodeState.READY
     node.last_heartbeat_at = now
-    node.metrics = body.model_dump(exclude={"volumes", "onvif"})
+    node.metrics = body.model_dump(exclude={"volumes", "onvif", "onvif_events"})
     await node.save(update_fields=["state", "last_heartbeat_at", "metrics", "updated_at"])
 
     await vol.ensure_default_volume(node, body.default_recordings_dir)
     await vol.apply_reports(node.id, body.volumes)
     volumes = await vol.node_volumes(node.id)
     await apply_onvif_health(node.id, body.onvif)
+    await apply_onvif_events_status(node.id, body.onvif_events)
 
     return HeartbeatOut(
         node_id=node.id,
@@ -301,6 +384,8 @@ async def heartbeat(node_id: int, body: HeartbeatIn):
             "discovery_name": node.onvif_server_name,
             "location": node.onvif_server_location,
         },
+        media_auth={"secret_fp": media_links.fingerprint(), "revoked": await _revoked()},
+        runtime=rt.node_payload(),
         webrtc_additional_hosts=list(dict.fromkeys(
             [node.media_host] + ([node.public_media_host] if node.public_enabled and node.public_media_host else [])
         )),
@@ -314,6 +399,7 @@ async def node_assignments(node_id: int):
     assignments = await CameraAssignment.filter(node_id=node.id, camera__enabled=True).prefetch_related(
         "camera", "camera__streams"
     )
+    schedules = await schedules_by_id(a.camera.recording_schedule_id for a in assignments)
     cameras = []
     for a in assignments:
         cam = a.camera
@@ -335,9 +421,11 @@ async def node_assignments(node_id: int):
                 onvif_host=cam.onvif_host,
                 onvif_port=cam.onvif_port,
                 expose_via_onvif=cam.expose_via_onvif,
+                onvif_events=onvif_events_setting(cam),
+                recording=recording_setting(cam, schedules.get(cam.recording_schedule_id)),
             )
         )
-    return AssignmentsOut(node_id=node.id, state=node.state, cameras=cameras)
+    return AssignmentsOut(node_id=node.id, state=node.state, cameras=cameras, site_timezone=site_timezone())
 
 
 @internal_router.post("/{node_id}/stream-status", status_code=status.HTTP_204_NO_CONTENT)
@@ -369,3 +457,7 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
                     audio_channels=audio["channels"],
                 )
         await CameraStream.filter(camera_id=item.camera_id, profile=item.profile).update(**fields)
+    if rt.on("FIELD_ENABLED"):  # Field Streams: video up / down of mobile cameras (51_FIELD_STREAMS_PLAN.md §4.4)
+        from app.field.services import on_stream_status
+
+        await on_stream_status(node_id, [i for i in body.items if i.camera_id in owned])

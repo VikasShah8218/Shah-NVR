@@ -32,13 +32,16 @@ PageScroll {
             text: AuditLog.username
             onEditingFinished: AuditLog.setUsername(text)
         }
-        AppInput {
+        AppSelect {  // same choices as the web Audit page ("" = all)
             objectName: "auditAction"
-            width: 220
-            iconName: "search"
-            placeholderText: "Action (e.g. auth, cameras)"
-            text: AuditLog.action
-            onEditingFinished: AuditLog.setAction(text)
+            implicitWidth: 170
+            options: [{ value: "", label: "All actions" }, { value: "auth", label: "Sign-in / out" },
+                      { value: "live", label: "Live view" }, { value: "playback", label: "Playback" },
+                      { value: "export", label: "Exports" }, { value: "cameras", label: "Cameras" },
+                      { value: "groups", label: "Groups" }, { value: "nodes", label: "Media nodes" },
+                      { value: "assignments", label: "Assignments" }, { value: "access", label: "Access" }]
+            value: AuditLog.action
+            onPicked: v => AuditLog.setAction(v)
         }
         AppSelect {
             implicitWidth: 150

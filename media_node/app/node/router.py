@@ -1,6 +1,8 @@
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+
+from app.nodeauth import service as nodeauth
 
 from app.mediamtx.utils import mtx
 from app.node.schemas import NodeStatusOut
@@ -11,7 +13,13 @@ from app.storage.services import storage
 from settings.settings import settings
 from utilities.logbuffer import log_buffer
 
-router = APIRouter(prefix="/api/v1", tags=["Node"])
+router = APIRouter(prefix="/api/v1", tags=["Node"], dependencies=[Depends(nodeauth.require_reader)])
+ping_router = APIRouter(prefix="/api/v1", tags=["Node"])
+
+
+@ping_router.get("/ping", summary="Liveness for health checks (no data, no login)")
+async def ping():
+    return {"ok": True}
 
 
 @router.get("/status", response_model=NodeStatusOut)

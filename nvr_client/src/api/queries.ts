@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { accessToken } from "@/lib/auth/session"
 import { onvifErrorText } from "@/lib/onvif"
@@ -7,6 +7,31 @@ import type { Paged } from "@/lib/pager"
 import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
+  CameraEventsApply,
+  ExtVideoCollectionDetail,
+  ExtVideoCollectionPage,
+  ExtVideoItem,
+  ExtVideoLink,
+  ExtVideoStatus,
+  FieldBroadcastDetail,
+  FieldBroadcastPage,
+  FieldJob,
+  FieldStatus,
+  IntegrationTest,
+  RuntimeEntry,
+  RuntimeSettings,
+  CertDetails,
+  HierarchySchema,
+  HierarchyTemplate,
+  ImportResult,
+  LocationNode,
+  LocationNodeCreate,
+  LocationNodeDetail,
+  LocationNodeUpdate,
+  Placement,
+  PlacementIn,
+  SchemaPlan,
+  CameraEventsProbe,
   Assignment,
   AssignmentHistory,
   BackfillConfig,
@@ -17,6 +42,8 @@ import type {
   Bookmark,
   BookmarkCreate,
   BookmarkUpdate,
+  NvrEvent,
+  NvrEventCreate,
   AlertPage,
   Camera,
   CameraCreate,
@@ -26,6 +53,12 @@ import type {
   ClusterHealth,
   AccessGrants,
   AccessGrantsIn,
+  ApiClient,
+  ApiClientIn,
+  ApiClientKey,
+  ApiClientUpdate,
+  ApiClientUsageRow,
+  DuplicateName,
   AccessSubjects,
   AccessSummary,
   AuditEvent,
@@ -49,6 +82,11 @@ import type {
   OnvifProbe,
   OnvifServer,
   OnvifServerUpdate,
+  RecordingSchedule,
+  ScheduleApply,
+  ScheduleIn,
+  ScheduleUpdate,
+  SiteTime,
   StreamIn,
   StorageVolume,
   StreamUpdate,
@@ -109,10 +147,17 @@ export interface CameraScope {
   groupId?: number
   ungrouped?: boolean
   recursive?: boolean
+  /** location hierarchy: at this location or anywhere below it */
+  locationNodeId?: number
+  /** on no location */
+  unplaced?: boolean
+  /** with locationNodeId: only cameras on that location itself, not below it */
+  locationDirect?: boolean
 }
 
 const scopeQuery = (s: CameraScope) => ({
   group_id: s.groupId, ungrouped: s.ungrouped || undefined, recursive: s.recursive || undefined,
+  location_node_id: s.locationNodeId, unplaced: s.unplaced || undefined, location_direct: s.locationDirect || undefined,
 })
 
 export interface CameraQuery extends CameraScope {
@@ -272,6 +317,37 @@ export function useCamera(cameraId: number, enabled = true) {
   })
 }
 
+/** Several cameras by id (synchronized playback: names and recorded profiles), sharing useCamera's cache. */
+export function useCamerasById(cameraIds: number[]) {
+  const { url, api } = useCentral()
+  return useQueries({
+    queries: cameraIds.map((cameraId) => ({
+      queryKey: [url, "cameras", cameraId],
+      staleTime: 60_000,
+      queryFn: () => unwrap<Camera>(api.GET("/api/v1/cameras/{camera_id}", { params: { path: { camera_id: cameraId } } })),
+    })),
+  })
+}
+
+/**
+ * Signed media token for node URLs the app builds itself (timeline thumbnails, MP4 downloads). null while the
+ * server's MEDIA_AUTH is off, so URLs stay as before. Refreshed well before its 2 h lifetime ends.
+ */
+export function useMediaToken(cameraIds: number[] | "*" | null): string | null {
+  const { url, api } = useCentral()
+  const key = cameraIds === "*" ? "*" : (cameraIds ?? []).slice().sort((a, b) => a - b).join(",")
+  const q = useQuery({
+    queryKey: [url, "media-token", key],
+    enabled: !!key,
+    queryFn: () => unwrap<{ token: string | null; expires_at: string | null }>(
+      api.GET("/api/v1/media/token", { params: { query: { camera_ids: key } } })),
+    staleTime: 60 * 60_000,
+    refetchInterval: 60 * 60_000,
+    retry: 1,
+  })
+  return q.data?.token ?? null
+}
+
 export function useLive(cameraId: number | null) {
   const { url, api } = useCentral()
   const { settings } = useSettings()
@@ -330,6 +406,24 @@ export function useTimeline(cameraId: number | null, profile: string, start: Dat
         }),
       ),
     refetchInterval: refetchMs,
+  })
+}
+
+/** Day timelines of several cameras (synchronized playback): one query each, same keys as useTimeline. */
+export function useTimelines(cameraIds: number[], profile: string, start: Date, end: Date, refetchMs = 30_000) {
+  const { url, api } = useCentral()
+  return useQueries({
+    queries: cameraIds.map((cameraId) => ({
+      queryKey: [url, "timeline", cameraId, profile, start.toISOString(), end.toISOString()],
+      placeholderData: keepPreviousData,
+      refetchInterval: refetchMs,
+      queryFn: () =>
+        unwrap<Timeline>(
+          api.GET("/api/v1/cameras/{camera_id}/recordings", {
+            params: { path: { camera_id: cameraId }, query: { profile, start: start.toISOString(), end: end.toISOString() } },
+          }),
+        ),
+    })),
   })
 }
 
@@ -438,6 +532,65 @@ export const useDeleteBookmark = () =>
     { success: "Bookmark deleted", invalidate: ["bookmarks"] },
   )
 
+export interface EventQuery {
+  cameraId?: number | null
+  /** one type or several, comma separated */
+  type?: string
+  /** a type group: camera | analytics | operator (docs/ONVIF_ANALYTICS_EVENTS_PLAN.md A9) */
+  group?: "camera" | "analytics" | "operator"
+  /** label contains (rule name, object…) */
+  q?: string
+  start?: Date
+  end?: Date
+  order?: "asc" | "desc"
+  limit?: number
+  offset?: number
+  /** refetch every N ms (today's timeline, the Events page) */
+  refetch?: number
+}
+
+/** Events (docs/EVENT_RECORDING_PLAN.md): timeline marks and the Events page. */
+export function useEvents(params: EventQuery, enabled = true) {
+  const { url, api } = useCentral()
+  const query = {
+    camera_id: params.cameraId ?? undefined,
+    type: params.type || undefined,
+    group: params.group || undefined,
+    q: params.q || undefined,
+    start: params.start?.toISOString(),
+    end: params.end?.toISOString(),
+    order: params.order,
+    limit: params.limit,
+    offset: params.offset,
+  }
+  return useQuery({
+    queryKey: [url, "events", query],
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: params.refetch || false,
+    queryFn: () => unwrap<Paged<NvrEvent>>(api.GET("/api/v1/events", { params: { query } })),
+  })
+}
+
+export const useCreateEvent = () =>
+  useCentralMutation(
+    (api, { cameraId, body }: { cameraId: number; body: NvrEventCreate }) =>
+      unwrap<NvrEvent>(api.POST("/api/v1/cameras/{camera_id}/events", { params: { path: { camera_id: cameraId } }, body })),
+    { success: "Event marked", invalidate: ["events"] },
+  )
+
+export const useEndEvent = () =>
+  useCentralMutation(
+    (api, id: number) => unwrap<NvrEvent>(api.POST("/api/v1/events/{event_id}/end", { params: { path: { event_id: id } } })),
+    { success: "Event ended", invalidate: ["events"] },
+  )
+
+export const useDeleteEvent = () =>
+  useCentralMutation(
+    (api, id: number) => unwrap(api.DELETE("/api/v1/events/{event_id}", { params: { path: { event_id: id } } })),
+    { success: "Event deleted", invalidate: ["events"] },
+  )
+
 export function useAssignments(params: { q?: string; nodeId?: number; limit: number; offset: number }) {
   const { url, api, poll } = useCentral()
   const query = { q: params.q || undefined, node_id: params.nodeId, limit: params.limit, offset: params.offset }
@@ -528,7 +681,8 @@ function useCentralMutation<TVars, TResult>(
     onSuccess: (result, vars) => {
       const keys = opts.invalidate ?? ["cameras", "nodes", "assignments", "cluster-health"]
       keys.forEach((k) => qc.invalidateQueries({ queryKey: [url, k] }))
-      if (opts.success) toast.success(typeof opts.success === "function" ? opts.success(result, vars) : opts.success)
+      const text = typeof opts.success === "function" ? opts.success(result, vars) : opts.success
+      if (text) toast.success(text)
     },
     onError: (err: Error) => toast.error(opts.errorText ? opts.errorText(err) : err.message),
   })
@@ -639,6 +793,152 @@ export const useAssignCameras = () =>
     },
   )
 
+// ---------------------------------------------------------------- location hierarchy (20_HIERARCHY_PLAN.md)
+
+export const LOCATION_PAGE = 50
+const HIER_KEYS = ["hierarchy", "cameras"]
+
+export function useHierarchySchema() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "hierarchy", "schema"],
+    queryFn: () => unwrap<HierarchySchema>(api.GET("/api/v1/hierarchy/schema")),
+  })
+}
+
+export function useHierarchyTemplates(active = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "hierarchy", "templates"],
+    enabled: active,
+    staleTime: Infinity,
+    queryFn: () => unwrap<HierarchyTemplate[]>(api.GET("/api/v1/hierarchy/templates")),
+  })
+}
+
+/** Children of one location (or the top level), 50 at a time. Only mounted (= expanded) tree nodes poll. */
+export function useLocationChildren(parentId: number | null, active = true) {
+  const { url, api, poll } = useCentral()
+  return useInfiniteQuery({
+    queryKey: [url, "hierarchy", "children", parentId],
+    enabled: active,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => unwrap<Paged<LocationNode>>(api.GET("/api/v1/hierarchy/nodes", {
+      params: { query: { parent_id: parentId ?? undefined, limit: LOCATION_PAGE, offset: pageParam } },
+    })),
+    getNextPageParam: nextOffset,
+    refetchInterval: poll * 2,
+  })
+}
+
+export function useLocation(nodeId: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "hierarchy", "one", nodeId],
+    enabled: nodeId != null,
+    queryFn: () => unwrap<LocationNodeDetail>(api.GET("/api/v1/hierarchy/nodes/{node_id}", {
+      params: { path: { node_id: nodeId! } },
+    })),
+  })
+}
+
+/** Locations whose name contains `q` (or whose code is `q`), optionally on one level. */
+export function useLocationSearch(q: string, level?: string, limit = 20) {
+  const { url, api } = useCentral()
+  const term = q.trim()
+  return useQuery({
+    queryKey: [url, "hierarchy", "search", term, level ?? null, limit],
+    enabled: term !== "" || !!level,
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<Paged<LocationNode>>(api.GET("/api/v1/hierarchy/nodes/search", {
+      params: { query: { q: term || undefined, level: level || undefined, limit } },
+    })),
+  })
+}
+
+export const usePutSchema = () =>
+  useCentralMutation(
+    (api, { text, dryRun }: { text: string; dryRun: boolean }) =>
+      unwrap<SchemaPlan>(api.PUT("/api/v1/hierarchy/schema", { params: { query: { dry_run: dryRun } }, body: { text } })),
+    { invalidate: HIER_KEYS, success: (p) => (p.applied ? "Location hierarchy saved" : "") },
+  )
+
+export const useCreateLocation = () =>
+  useCentralMutation(
+    (api, body: LocationNodeCreate) => unwrap<LocationNodeDetail>(api.POST("/api/v1/hierarchy/nodes", { body })),
+    { invalidate: HIER_KEYS, success: (n) => `${n.level_name} "${n.name}" added` },
+  )
+
+export const useUpdateLocation = () =>
+  useCentralMutation(
+    (api, { id, body }: { id: number; body: LocationNodeUpdate }) =>
+      unwrap<LocationNodeDetail>(api.PATCH("/api/v1/hierarchy/nodes/{node_id}", { params: { path: { node_id: id } }, body })),
+    { invalidate: HIER_KEYS, success: "Location saved" },
+  )
+
+export const useDeleteLocation = () =>
+  useCentralMutation(
+    (api, { id, subtree }: { id: number; subtree: boolean }) =>
+      unwrap<{ nodes: number; cameras_moved: number }>(api.DELETE("/api/v1/hierarchy/nodes/{node_id}", {
+        params: { path: { node_id: id }, query: { subtree } },
+      })),
+    {
+      invalidate: HIER_KEYS,
+      success: (r) => `${r.nodes} location${r.nodes === 1 ? "" : "s"} deleted`
+        + (r.cameras_moved ? `, ${r.cameras_moved} camera${r.cameras_moved === 1 ? "" : "s"} moved up` : ""),
+    },
+  )
+
+/** Put cameras on a location (`nodeId: null` = take them off the tree). */
+export const useAssignLocation = () =>
+  useCentralMutation(
+    (api, { cameraIds, nodeId }: { cameraIds: number[]; nodeId: number | null }) =>
+      unwrap<{ updated: number }>(api.POST("/api/v1/hierarchy/placements/assign", {
+        body: { camera_ids: cameraIds, node_id: nodeId },
+      })),
+    {
+      invalidate: HIER_KEYS,
+      success: (r, v) => `${r.updated} camera${r.updated === 1 ? "" : "s"} ${v.nodeId == null ? "taken off their location" : "placed"}`,
+    },
+  )
+
+export const useSetPlacement = () =>
+  useCentralMutation(
+    (api, { cameraId, body }: { cameraId: number; body: PlacementIn }) =>
+      unwrap<Placement | null>(api.PUT("/api/v1/cameras/{camera_id}/placement", {
+        params: { path: { camera_id: cameraId } }, body,
+      })),
+    { invalidate: HIER_KEYS },
+  )
+
+export const useImportCsv = () =>
+  useCentralMutation(
+    (api, { kind, csv, dryRun }: { kind: "nodes" | "placements"; csv: string; dryRun: boolean }) =>
+      unwrap<ImportResult>(kind === "nodes"
+        ? api.POST("/api/v1/hierarchy/nodes/import", { body: { csv, dry_run: dryRun } })
+        : api.POST("/api/v1/hierarchy/placements/import", { body: { csv, dry_run: dryRun } })),
+    { invalidate: HIER_KEYS },
+  )
+
+/** Download a CSV export (sent with the access token, saved by the browser). */
+export function useCsvDownload() {
+  const { api } = useCentral()
+  return async (kind: "nodes" | "placements") => {
+    const path = kind === "nodes" ? "/api/v1/hierarchy/nodes/export" : "/api/v1/hierarchy/placements/export"
+    try {
+      const text = await unwrap<string>(api.GET(path, { parseAs: "text" }))
+      const blob = new Blob([text], { type: "text/csv;charset=utf-8" })
+      const a = document.createElement("a")
+      a.href = URL.createObjectURL(blob)
+      a.download = kind === "nodes" ? "locations.csv" : "camera_locations.csv"
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+}
+
 const BACKFILL_KEYS = ["backfill", "backfill-jobs", "timeline"]
 
 export const useProbeBackfill = () =>
@@ -704,7 +1004,7 @@ export const useUpdateOnvifServer = () =>
     { success: "ONVIF server configuration saved", invalidate: ["nodes", "onvif-server"] },
   )
 
-export type NodeAction = "drain" | "cordon" | "activate"
+export type NodeAction = "drain" | "cordon" | "activate" | "rotate-key" | "revoke-key"
 
 export const useNodeAction = () =>
   useCentralMutation(
@@ -715,10 +1015,21 @@ export const useNodeAction = () =>
           ? api.POST("/api/v1/nodes/{node_id}/drain", params)
           : action === "cordon"
             ? api.POST("/api/v1/nodes/{node_id}/cordon", params)
-            : api.POST("/api/v1/nodes/{node_id}/activate", params)
-      return unwrap<MediaNode>(call)
+            : action === "rotate-key"
+              ? api.POST("/api/v1/nodes/{node_id}/rotate-key", params)
+              : action === "revoke-key"
+                ? api.POST("/api/v1/nodes/{node_id}/revoke-key", params)
+                : api.POST("/api/v1/nodes/{node_id}/activate", params)
+      return unwrap<MediaNode>(call).then((node) => ({ node, action }))
     },
-    { success: (n) => `${n.name} is now ${n.state}` },
+    {
+      success: ({ node, action }) =>
+        action === "rotate-key"
+          ? `${node.name}: new key (version ${node.auth?.key_version ?? "?"}); the node picks it up by itself`
+          : action === "revoke-key"
+            ? `${node.name}: key revoked, node shut out`
+            : `${node.name} is now ${node.state}`,
+    },
   )
 
 export const useDeleteNode = () =>
@@ -871,3 +1182,311 @@ export const useCameraReboot = () =>
       unwrap<{ message: string }>(api.POST("/api/v1/onvif/cameras/{camera_id}/reboot", { params: { path: { camera_id: cameraId } } })),
     { success: (r) => `Camera: ${r.message}`, invalidate: DEVICE_KEYS, errorText: onvifErrorText },
   )
+
+// ---------------------------------------------------------------- recording schedules
+
+export function useSchedules(enabled = true) {
+  const { url, api, poll } = useCentral()
+  return useQuery({
+    queryKey: [url, "schedules"],
+    enabled,
+    queryFn: () => unwrap<RecordingSchedule[]>(api.GET("/api/v1/schedules")),
+    refetchInterval: poll * 3,
+  })
+}
+
+/** The site clock (SITE_TIMEZONE) that schedules run on. */
+export function useSiteTime() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "schedules", "site-time"],
+    queryFn: () => unwrap<SiteTime>(api.GET("/api/v1/schedules/site-time")),
+    refetchInterval: 60_000,
+  })
+}
+
+const SCHEDULE_KEYS = ["schedules", "cameras"]
+
+export const useCreateSchedule = () =>
+  useCentralMutation((api, body: ScheduleIn) => unwrap<RecordingSchedule>(api.POST("/api/v1/schedules", { body })), {
+    invalidate: SCHEDULE_KEYS, success: (s) => `Schedule "${s.name}" created`,
+  })
+
+export const useUpdateSchedule = () =>
+  useCentralMutation(
+    (api, { id, body }: { id: number; body: ScheduleUpdate }) =>
+      unwrap<RecordingSchedule>(api.PUT("/api/v1/schedules/{schedule_id}", { params: { path: { schedule_id: id } }, body })),
+    { invalidate: SCHEDULE_KEYS, success: (s) => `Schedule "${s.name}" saved` },
+  )
+
+export const useDeleteSchedule = () =>
+  useCentralMutation(
+    (api, id: number) => unwrap(api.DELETE("/api/v1/schedules/{schedule_id}", { params: { path: { schedule_id: id } } })),
+    { invalidate: SCHEDULE_KEYS, success: "Schedule deleted" },
+  )
+
+/** Set the recording mode of listed cameras and/or a whole group. */
+export const useApplySchedule = () =>
+  useCentralMutation(
+    (api, body: ScheduleApply) => unwrap<{ updated: number }>(api.POST("/api/v1/schedules/apply", { body })),
+    { invalidate: SCHEDULE_KEYS, success: (r) => `Recording updated for ${r.updated} camera${r.updated === 1 ? "" : "s"}` },
+  )
+
+// ---------------------------------------------------------------- camera events from ONVIF (docs/ONVIF_EVENTS_PLAN.md)
+
+export const useProbeCameraEvents = () =>
+  useCentralMutation(
+    (api, cameraId: number) => unwrap<CameraEventsProbe>(api.POST("/api/v1/onvif/cameras/{camera_id}/events/probe", {
+      params: { path: { camera_id: cameraId } },
+    })),
+    { success: "Camera events detected", invalidate: ["cameras"], errorText: onvifErrorText },
+  )
+
+export const useApplyCameraEvents = () =>
+  useCentralMutation(
+    (api, body: CameraEventsApply) => unwrap<{ updated: number }>(api.POST("/api/v1/onvif/events/apply", { body })),
+    { invalidate: ["cameras"], success: (r, v) => `Camera events ${v.enabled ? "on" : "off"} for ${r.updated} camera${r.updated === 1 ? "" : "s"}` },
+  )
+
+// ---------------------------------------------------------------- external API clients (40_EXTERNAL_STREAM_API_PLAN.md)
+
+export function useApiClients() {
+  const { url, api } = useCentral()
+  return useQuery({ queryKey: [url, "api-clients"], queryFn: () => unwrap<ApiClient[]>(api.GET("/api/v1/api-clients")) })
+}
+
+export function useApiClientUsage(clientId: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "api-clients", clientId, "usage"],
+    enabled: clientId != null,
+    queryFn: () => unwrap<ApiClientUsageRow[]>(api.GET("/api/v1/api-clients/{client_id}/usage", {
+      params: { path: { client_id: clientId! }, query: { limit: 200 } },
+    })),
+    refetchInterval: 15_000,
+  })
+}
+
+export const useCreateApiClient = () =>
+  useCentralMutation((api, body: ApiClientIn) => unwrap<ApiClientKey>(api.POST("/api/v1/api-clients", { body })), {
+    invalidate: ["api-clients"], success: (r) => `API client "${r.client.name}" created`,
+  })
+
+export const useUpdateApiClient = () =>
+  useCentralMutation((api, { id, body }: { id: number; body: ApiClientUpdate }) =>
+    unwrap<ApiClient>(api.PATCH("/api/v1/api-clients/{client_id}", { params: { path: { client_id: id } }, body })), {
+    invalidate: ["api-clients"], success: (c) => `Saved "${c.name}"`,
+  })
+
+export const useRotateApiKey = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<ApiClientKey>(api.POST("/api/v1/api-clients/{client_id}/rotate", { params: { path: { client_id: id } } })), {
+    invalidate: ["api-clients"], success: "New key made: the old key no longer works",
+  })
+
+export const useRevokeApiLinks = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<ApiClient>(api.POST("/api/v1/api-clients/{client_id}/revoke-links", { params: { path: { client_id: id } } })), {
+    invalidate: ["api-clients"], success: "Issued links revoked: new viewers are refused within seconds",
+  })
+
+export const useDeleteApiClient = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<null>(api.DELETE("/api/v1/api-clients/{client_id}", { params: { path: { client_id: id } } }) as never), {
+    invalidate: ["api-clients"], success: "API client deleted",
+  })
+
+export function useDuplicateCameraNames(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "cameras", "duplicate-names"],
+    enabled,
+    queryFn: () => unwrap<DuplicateName[]>(api.GET("/api/v1/camera-names/duplicates")),
+    staleTime: 30_000,
+  })
+}
+
+export function useCameraNameCheck(name: string, excludeId?: number) {
+  const { url, api } = useCentral()
+  const trimmed = name.trim()
+  return useQuery({
+    queryKey: [url, "cameras", "name-check", trimmed.toLowerCase(), excludeId ?? null],
+    enabled: trimmed.length > 0,
+    queryFn: () => unwrap<number[]>(api.GET("/api/v1/camera-names/check", {
+      params: { query: { name: trimmed, ...(excludeId != null ? { exclude_id: excludeId } : {}) } },
+    })),
+    staleTime: 10_000,
+  })
+}
+
+// ---------------------------------------------------------------- External Video Store (30_EXTERNAL_VIDEO_STORE_PLAN.md)
+
+export interface ExtVideoFilters {
+  q?: string
+  source_system?: string
+  state?: "ready" | "failed" | "active"
+  start?: string
+  end?: string
+  limit: number
+  offset: number
+}
+
+export function useExtVideoStatus(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "status"],
+    enabled,
+    queryFn: () => unwrap<ExtVideoStatus>(api.GET("/api/v1/extvideo/status")),
+    refetchInterval: 15_000,
+  })
+}
+
+export function useExtVideoCollections(filters: ExtVideoFilters) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "collections", filters],
+    queryFn: () => unwrap<ExtVideoCollectionPage>(api.GET("/api/v1/extvideo/collections", { params: { query: filters } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 10_000,
+  })
+}
+
+export function useExtVideoCollection(id: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "collection", id],
+    enabled: id != null,
+    queryFn: () => unwrap<ExtVideoCollectionDetail>(api.GET("/api/v1/extvideo/collections/{collection_id}", {
+      params: { path: { collection_id: id! } },
+    })),
+    refetchInterval: (q) => (q.state.data?.items_active ? 3_000 : 15_000),
+  })
+}
+
+/** A signed play / download address on the storing node (fetched when the user opens a file). */
+export async function fetchExtVideoLink(api: ReturnType<typeof useCentral>["api"], itemId: string, download = false) {
+  return unwrap<ExtVideoLink>(api.GET("/api/v1/extvideo/items/{item_id}/link", {
+    params: { path: { item_id: itemId }, query: { download } },
+  }))
+}
+
+export const useRetryExtVideo = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<ExtVideoItem>(api.POST("/api/v1/extvideo/items/{item_id}/retry", { params: { path: { item_id: id } } })), {
+    invalidate: ["extvideo"], success: "Download queued again",
+  })
+
+export const useDeleteExtVideo = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<null>(api.DELETE("/api/v1/extvideo/items/{item_id}", { params: { path: { item_id: id } } }) as never), {
+    invalidate: ["extvideo"], success: "File deleted",
+  })
+
+export const useDeleteExtVideoCollection = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<null>(api.DELETE("/api/v1/extvideo/collections/{collection_id}", {
+      params: { path: { collection_id: id } },
+    }) as never), {
+    invalidate: ["extvideo"], success: "Meeting deleted",
+  })
+
+// ---------------------------------------------------------------- Field Streams (plan 51)
+
+export interface FieldFilters {
+  state?: string
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export function useFieldStatus(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "field", "status"],
+    enabled,
+    queryFn: () => unwrap<FieldStatus>(api.GET("/api/v1/field/status")),
+    refetchInterval: 5_000,
+  })
+}
+
+export function useFieldBroadcasts(filters: FieldFilters) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "field", "broadcasts", filters],
+    queryFn: () => unwrap<FieldBroadcastPage>(api.GET("/api/v1/field/broadcasts", { params: { query: filters } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5_000,
+  })
+}
+
+export function useFieldBroadcast(id: string | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "field", "broadcast", id],
+    enabled: id != null,
+    queryFn: () => unwrap<FieldBroadcastDetail>(api.GET("/api/v1/field/broadcasts/{broadcast_id}", {
+      params: { path: { broadcast_id: id! } },
+    })),
+    refetchInterval: 4_000,
+  })
+}
+
+export const useEndFieldBroadcast = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<FieldBroadcastDetail>(api.POST("/api/v1/field/broadcasts/{broadcast_id}/end", {
+      params: { path: { broadcast_id: id } },
+    })), { invalidate: ["field", "cameras"], success: "Broadcast ended" })
+
+export const useDeleteFieldBroadcast = () =>
+  useCentralMutation((api, id: string) =>
+    unwrap<null>(api.DELETE("/api/v1/field/broadcasts/{broadcast_id}", {
+      params: { path: { broadcast_id: id } },
+    }) as never), { invalidate: ["field", "cameras", "extvideo"], success: "Broadcast deleted" })
+
+export const useRunFieldAnalytics = () =>
+  useCentralMutation((api, v: { itemId: string; rerun?: boolean }) =>
+    unwrap<FieldJob>(api.POST("/api/v1/field/clips/{item_id}/analytics", {
+      params: { path: { item_id: v.itemId } }, body: { rerun: !!v.rerun },
+    })), { invalidate: ["field"], success: "Sent to Video Analytics" })
+
+export const useRetryFieldJob = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<FieldJob>(api.POST("/api/v1/field/jobs/{job_id}/retry", { params: { path: { job_id: id } } })),
+  { invalidate: ["field"], success: "Queued again" })
+
+export const useStopFieldJob = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<FieldJob>(api.POST("/api/v1/field/jobs/{job_id}/stop", { params: { path: { job_id: id } } })),
+  { invalidate: ["field"], success: "Stopped" })
+
+// ---------------------------------------------------------------- Settings → Integrations (60_RUNTIME_SETTINGS_PLAN.md)
+
+export function useRuntimeSettings(enabled = true) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "runtime-settings"],
+    enabled,
+    queryFn: () => unwrap<RuntimeSettings>(api.GET("/api/v1/settings/runtime")),
+    refetchInterval: 15_000,
+  })
+}
+
+export const useSaveRuntime = () =>
+  useCentralMutation((api, { key, value }: { key: string; value: unknown }) =>
+    unwrap<RuntimeEntry>(api.PUT("/api/v1/settings/runtime/{key}", { params: { path: { key } }, body: { value } })),
+  { invalidate: ["runtime-settings", "extvideo", "field"], success: (e) => `${e.label} saved: in use now` })
+
+export const useClearRuntime = () =>
+  useCentralMutation((api, key: string) =>
+    unwrap<RuntimeEntry>(api.DELETE("/api/v1/settings/runtime/{key}", { params: { path: { key } } })),
+  { invalidate: ["runtime-settings", "extvideo", "field"], success: (e) => `${e.label}: page entries removed (.env kept)` })
+
+export const useParseCertificate = () =>
+  useCentralMutation((api, pem: string) =>
+    unwrap<{ certs: CertDetails[] }>(api.POST("/api/v1/settings/runtime/certificates/parse", { body: { pem } })),
+  { invalidate: [] })
+
+export const useTestIntegration = () =>
+  useCentralMutation((api, service: "gis" | "va") =>
+    unwrap<IntegrationTest>(api.POST("/api/v1/settings/runtime/test/{service}", { params: { path: { service } } })),
+  { invalidate: [] })

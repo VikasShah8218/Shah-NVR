@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import Property, QSettings, Signal, Slot
 
+from app.core import media_links
 from app.core.context import AppContext
 from app.core.downloads import download_chunk, downloads_folder
 from app.core.api import node as node_api
@@ -29,6 +30,7 @@ from app.features.cameras.options_store import CameraOptionsStore
 from app.features.cameras.store import CamerasStore
 from app.features.nodes.store import NodesStore
 from app.features.playback.thumbs import thumb_target, thumbnail_url
+from app.features.playback.transport import TRICK_MIN_RATE
 from app.features.playback.timeline import DAY, local_midnight, merge_ranges, parse_clock, ticks, to_ms
 
 
@@ -55,6 +57,8 @@ class PlaybackStore(BaseStore):
         super().__init__(ctx, parent)
         self._cameras, self._nodes, self._options = cameras, nodes, options
         self._camera_id = 0
+        self._media_token: str | None = None  # thumbnails (server MEDIA_AUTH on); refreshed with every timeline load
+        self._media_token_at = 0.0
         self._profile = "main"
         self._day = local_midnight(time.time() * 1000)
         self._zoom = DAY
@@ -178,19 +182,25 @@ class PlaybackStore(BaseStore):
         if not cid:
             return
         self._refresh_exports(cid)
-        if not self._is_today() and self._timeline.get("_key") == (cid, profile, day):
-            return  # past days do not change
+        if (not self._is_today() and self._timeline.get("_key") == (cid, profile, day)
+                and time.time() - self._media_token_at < 5400):
+            return  # past days do not change (reloaded only to renew the thumbnail token, every 90 min)
 
         def load():
             timeline = self.api.timeline(cid, profile, _utc(day), _utc(day + DAY)).to_qml()
             node_ids = {s.get("node_id") for s in timeline.get("segments", []) if s.get("node_id")}
             access = "public" if any(self._nodes.access(node_id) == "public" for node_id in node_ids) else "lan"
-            return timeline, access
+            try:  # thumbnails come straight from the node: signed token when the server's MEDIA_AUTH is on
+                token = self.api.media_token([cid])
+            except Exception:  # noqa: BLE001 - older servers: no token endpoint, no token needed
+                token = None
+            return timeline, access, token
 
         def apply(result):
-            timeline, access = result
+            timeline, access, token = result
             if (cid, profile, day) != (self._camera_id, self._profile, self._day):
                 return
+            self._media_token, self._media_token_at = token, time.time()
             self._access = access
             timeline["_key"] = (cid, profile, day)
             self._timeline = timeline
@@ -321,7 +331,8 @@ class PlaybackStore(BaseStore):
         api_url = target and self._nodes.api_url(target["node_id"])
         if not target or not api_url:
             return {}
-        return {"url": thumbnail_url(api_url, target["segment_id"], target["at_ms"]), "at": target["slot_start"]}
+        url = media_links.with_token(thumbnail_url(api_url, target["segment_id"], target["at_ms"]), getattr(self, "_media_token", None))
+        return {"url": url, "at": target["slot_start"]}
 
     @Slot(float)
     def setPlayhead(self, epoch_ms: float) -> None:
@@ -339,17 +350,30 @@ class PlaybackStore(BaseStore):
         self.timelineChanged.emit()
         self.exportsChanged.emit()
 
-    def _playlist_url(self) -> str:
+    def _playlist_url(self, fill_gaps: bool = True) -> str:
+        """The player's playlist (`fill_gaps`: seeks past a recording gap land right, see central build_vod_playlist)."""
         if not (self._camera_id and self._play_from):
             return ""
-        return self.api.playlist_url(self._camera_id, self._profile, _utc(self._play_from), _utc(self._play_to), self._access)
+        return self.api.playlist_url(self._camera_id, self._profile, _utc(self._play_from), _utc(self._play_to), self._access,
+                                     fill_gaps=fill_gaps)
 
     playlistUrl = Property(str, _playlist_url, notify=playChanged)
+
+    def _trick_url(self) -> str:
+        """Keyframes only, from the start of the day (so the playhead can be dragged back before `playFrom`) to the
+        same end: the player switches to it above 4x and while scrubbing, at its current position."""
+        if not (self._camera_id and self._play_from):
+            return ""
+        return self.api.playlist_url(self._camera_id, self._profile, _utc(self._day), _utc(self._play_to),
+                                     self._access, trick=True, fill_gaps=True)
+
+    trickUrl = Property(str, _trick_url, notify=playChanged)
+    trickMinRate = Property(float, lambda self: TRICK_MIN_RATE, constant=True)
 
     @Slot(result=str)
     def shareUrl(self) -> str:
         """The playlist URL for another player (VLC). With sign-in it carries a token that works for ~10 minutes."""
-        url = self._playlist_url()
+        url = self._playlist_url(fill_gaps=False)  # VLC: the plain playlist
         return self.ctx.auth.sign_url(url) if url and self.ctx.auth else url
     playhead = Property(float, lambda self: self._playhead, notify=playChanged)
     playFrom = Property(float, lambda self: self._play_from, notify=playChanged)
@@ -396,7 +420,9 @@ class PlaybackStore(BaseStore):
             return
         segment = next((s for s in self._timeline.get("segments", []) if s["id"] == segment_id), None)
         start = datetime.fromtimestamp(to_ms(segment["start_time"]) / 1000) if segment else datetime.now()
-        download_chunk(self.ctx.toasts, api_url, segment_id, self._camera_id, self._profile, start)
+        cid = self._camera_id
+        download_chunk(self.ctx.toasts, api_url, segment_id, cid, self._profile, start,
+                       media_token=lambda: self.api.media_token([cid]))
 
     @Slot(result=float)
     def nowMs(self) -> float:

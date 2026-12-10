@@ -13,6 +13,38 @@ export type CameraGroup = C["schemas"]["GroupOut"]
 export type GroupDetail = C["schemas"]["GroupDetail"]
 export type GroupCreate = C["schemas"]["GroupCreate"]
 export type GroupUpdate = C["schemas"]["GroupUpdate"]
+// location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md)
+export type HierarchySchema = C["schemas"]["SchemaOut"]
+export type HierarchyLevel = C["schemas"]["LevelOut"]
+export type HierarchyLevelField = C["schemas"]["LevelField"]
+export type SchemaPlan = C["schemas"]["SchemaPlan"]
+export type HierarchyTemplate = C["schemas"]["TemplateOut"]
+export type LocationNode = C["schemas"]["LocationOut"]
+export type LocationNodeDetail = C["schemas"]["LocationDetail"]
+export type LocationNodeCreate = C["schemas"]["LocationCreate"]
+export type LocationNodeUpdate = C["schemas"]["LocationUpdate"]
+export type Placement = C["schemas"]["PlacementOut"]
+export type PlacementIn = C["schemas"]["PlacementIn"]
+export type ImportResult = C["schemas"]["CsvImportOut"]
+// external stream API clients (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md)
+export type ApiClient = C["schemas"]["ApiClientOut"]
+export type ApiClientIn = C["schemas"]["ApiClientIn"]
+export type ApiClientUpdate = C["schemas"]["ApiClientUpdate"]
+export type ApiClientKey = C["schemas"]["ApiClientKeyOut"]
+export type ApiClientScopeItem = C["schemas"]["ApiClientScopeItem"]
+export type ApiClientUsageRow = C["schemas"]["ApiClientUsageRow"]
+export type DuplicateName = C["schemas"]["DuplicateNameOut"]
+// recording schedules (docs/RECORDING_SCHEDULES_PLAN.md)
+export type RecordingSchedule = C["schemas"]["ScheduleOut"]
+export type ScheduleBlock = C["schemas"]["ScheduleBlock"]
+export type ScheduleIn = C["schemas"]["ScheduleIn"]
+export type ScheduleUpdate = C["schemas"]["ScheduleUpdate"]
+export type ScheduleApply = C["schemas"]["ApplyIn"]
+export type RecordingMode = ScheduleApply["mode"]
+export type SiteTime = C["schemas"]["SiteTimeOut"]
+// events (docs/EVENT_RECORDING_PLAN.md)
+export type NvrEvent = C["schemas"]["EventOut"]
+export type NvrEventCreate = C["schemas"]["EventCreate"]
 // sign-in, access grants, audit (docs/AUTH_INTEGRATION_PLAN.md)
 export type AccessSubjects = C["schemas"]["SubjectsOut"]
 export type AccessGrants = C["schemas"]["GrantsOut"]
@@ -26,6 +58,18 @@ export type StreamStatus = Stream["status"]
 export type LiveInfo = C["schemas"]["LiveOut"]
 export type LiveUrls = C["schemas"]["LiveStreamUrls"]
 export type MediaNode = C["schemas"]["NodeOut"]
+/** NodeOut.auth (docs/NODE_AUTH_PLAN.md): node authentication state as central sees it. */
+export type NodeAuth = {
+  mode: "off" | "log" | "enforce"
+  key_version: number
+  key_revoked: boolean
+  approved: boolean
+  signed_calls: number
+  last_signed_at: number | null
+  refused_calls: number
+  last_refused_at: number | null
+  last_error: string | null
+}
 export type NodeState = MediaNode["state"]
 export type NodeUpdate = C["schemas"]["NodeUpdate"]
 export type OnvifServer = C["schemas"]["OnvifServerOut"]
@@ -37,6 +81,8 @@ export type Segment = C["schemas"]["SegmentOut"]
 export type Gap = C["schemas"]["GapOut"]
 export type BackfillConfig = C["schemas"]["BackfillConfigOut"]
 export type BackfillProbe = C["schemas"]["BackfillProbeOut"]
+export type CameraEventsProbe = C["schemas"]["EventProbeOut"]
+export type CameraEventsApply = C["schemas"]["EventsApplyIn"]
 export type BackfillConfigUpdate = C["schemas"]["BackfillConfigUpdate"]
 export type BackfillJob = C["schemas"]["BackfillJobOut"]
 export type BackfillJobCreate = C["schemas"]["BackfillJobCreate"]
@@ -118,3 +164,24 @@ export interface NodeLogs {
   source: "agent" | "mediamtx"
   lines: string[]
 }
+
+// External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
+export type ExtVideoStatus = C["schemas"]["StatusOut"]
+export type ExtVideoCollection = C["schemas"]["CollectionSummary"]
+export type ExtVideoCollectionPage = C["schemas"]["CollectionPage"]
+export type ExtVideoCollectionDetail = C["schemas"]["CollectionDetail"]
+export type ExtVideoItem = C["schemas"]["ItemOut"]
+export type ExtVideoLink = C["schemas"]["LinkOut"]
+
+// Field Streams (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): phones / drones / body cams that push video
+export type FieldStatus = C["schemas"]["FieldStatusOut"]
+export type FieldBroadcast = C["schemas"]["FieldBroadcastRow"]
+export type FieldBroadcastPage = C["schemas"]["FieldBroadcastPage"]
+export type FieldBroadcastDetail = C["schemas"]["FieldBroadcastDetail"]
+export type FieldJob = C["schemas"]["FieldJobOut"]
+export type FieldClip = C["schemas"]["FieldClipOut"]
+// Settings → Integrations (docs/ESSI-Service-doc/60_RUNTIME_SETTINGS_PLAN.md)
+export type RuntimeSettings = C["schemas"]["RuntimeOut"]
+export type RuntimeEntry = C["schemas"]["RuntimeEntry"]
+export type CertDetails = C["schemas"]["CertView"]
+export type IntegrationTest = C["schemas"]["TestOut"]

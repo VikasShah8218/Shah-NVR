@@ -1,16 +1,19 @@
 import { Info, Plus, Trash2 } from "lucide-react"
-import { useState } from "react"
-import { useCreateCamera, useSyncStreams, useUpdateCamera } from "@/api/queries"
-import type { Camera, StreamIn } from "@/api/types"
+import { useDeferredValue, useState } from "react"
+import { useCameraNameCheck, useCreateCamera, useHierarchySchema, useSetPlacement, useSyncStreams, useUpdateCamera } from "@/api/queries"
+import type { Camera, RecordingMode, StreamIn } from "@/api/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { GroupPicker } from "@/components/GroupPicker"
+import { LocationPicker } from "@/components/LocationPicker"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { EVENT_DEFAULTS, type EventSettings, eventSettingsValid } from "@/lib/eventSettings"
+import { RecordingFields } from "../schedules/RecordingFields"
 
 interface StreamDraft {
   key: number
@@ -67,6 +70,19 @@ export function CameraFormSheet({
   const [enabled, setEnabled] = useState(camera?.enabled ?? true)
   const [hasPtz, setHasPtz] = useState(camera?.has_ptz ?? false)
   const [groupId, setGroupId] = useState<number | null>(camera?.group_id ?? null)
+  // location hierarchy (docs/ESSI-Service-doc/20_HIERARCHY_PLAN.md): saved separately, after the camera
+  const hierarchy = useHierarchySchema()
+  const setPlacement = useSetPlacement()
+  const place0 = camera?.location
+  const [locationId, setLocationId] = useState<number | null>(place0?.node_id ?? null)
+  const [lat, setLat] = useState(place0?.lat != null ? String(place0.lat) : "")
+  const [lon, setLon] = useState(place0?.lon != null ? String(place0.lon) : "")
+  const [heading, setHeading] = useState(place0?.heading != null ? String(place0.heading) : "")
+  const [recMode, setRecMode] = useState<RecordingMode>((camera?.recording_mode as RecordingMode | undefined) ?? "always")
+  const [recSchedule, setRecSchedule] = useState<number | null>(camera?.recording_schedule_id ?? null)
+  const [events, setEvents] = useState<EventSettings>(camera
+    ? { pre: camera.event_pre_seconds ?? 10, post: camera.event_post_seconds ?? 30, marking: camera.event_marking ?? true }
+    : EVENT_DEFAULTS)
   const [streams, setStreams] = useState<StreamDraft[]>(() => draftFromCamera(camera))
   const [errors, setErrors] = useState<string[]>([])
 
@@ -86,6 +102,13 @@ export function CameraFormSheet({
     }
     const r = Number(retention)
     if (!untilFull && (!Number.isInteger(r) || r < 1)) errs.push("Retention must be a whole number of days (1 or more).")
+    if (recMode === "schedule" && recSchedule == null) errs.push("Choose a recording schedule.")
+    if (!eventSettingsValid(events)) errs.push("Event seconds: before 0–60, after 0–600 (whole seconds).")
+    const la = Number(lat), lo = Number(lon), hd = Number(heading)
+    if ((lat.trim() === "") !== (lon.trim() === "")) errs.push("Location: enter latitude and longitude together.")
+    else if (lat.trim() && (Number.isNaN(la) || Number.isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180))
+      errs.push("Location: latitude -90..90, longitude -180..180.")
+    if (heading.trim() && (Number.isNaN(hd) || hd < 0 || hd >= 360)) errs.push("Location: heading 0..359 degrees.")
     return errs
   }
 
@@ -110,8 +133,9 @@ export function CameraFormSheet({
   }
 
   const save = async (used: StreamDraft[], toIn: (s: StreamDraft) => StreamIn) => {
+    let cameraId = camera?.id
     if (!camera) {
-      await create.mutateAsync({
+      cameraId = (await create.mutateAsync({
         name: name.trim(),
         description: description.trim() || null,
         username: username.trim() || null,
@@ -120,8 +144,15 @@ export function CameraFormSheet({
         enabled,
         has_ptz: hasPtz,
         group_id: groupId,
+        recording_mode: recMode,
+        recording_schedule_id: recMode === "schedule" ? recSchedule : null,
+        event_pre_seconds: events.pre,
+        event_post_seconds: events.post,
+        event_marking: events.marking,
+        onvif_events_enabled: false, // switched on in the Camera events tab (it needs the ONVIF address)
+        onvif_events_store_other: false,
         streams: used.map(toIn),
-      })
+      })).id
     } else {
       await update.mutateAsync({
         id: camera.id,
@@ -133,6 +164,11 @@ export function CameraFormSheet({
           enabled,
           has_ptz: hasPtz,
           group_id: groupId,
+          recording_mode: recMode,
+          recording_schedule_id: recMode === "schedule" ? recSchedule : null,
+          event_pre_seconds: events.pre,
+          event_post_seconds: events.post,
+          event_marking: events.marking,
           ...(password ? { password } : {}),
         },
       })
@@ -151,9 +187,17 @@ export function CameraFormSheet({
         remove: camera.streams.map((s) => s.profile).filter((p) => !keep.has(p)),
       })
     }
+    const place = {
+      node_id: locationId, lat: lat.trim() ? Number(lat) : null, lon: lon.trim() ? Number(lon) : null,
+      heading: heading.trim() ? Number(heading) : null,
+    }
+    const before = { node_id: place0?.node_id ?? null, lat: place0?.lat ?? null, lon: place0?.lon ?? null, heading: place0?.heading ?? null }
+    if (cameraId != null && JSON.stringify(place) !== JSON.stringify(before)) {
+      await setPlacement.mutateAsync({ cameraId, body: place })
+    }
   }
 
-  const busy = create.isPending || update.isPending || syncStreams.isPending
+  const busy = create.isPending || update.isPending || syncStreams.isPending || setPlacement.isPending
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -169,6 +213,7 @@ export function CameraFormSheet({
           <div className="grid gap-1.5">
             <Label htmlFor="name">Name</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Gate camera" />
+            <DuplicateNameHint name={name} cameraId={camera?.id} />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="desc">Description</Label>
@@ -178,6 +223,20 @@ export function CameraFormSheet({
             <Label>Group</Label>
             <GroupPicker className="w-full" value={groupId} onChange={(id) => setGroupId(id)} noneLabel="No group" />
           </div>
+          {(hierarchy.data?.levels.length ?? 0) > 0 && (
+            <div className="grid gap-1.5">
+              <Label>Location</Label>
+              <LocationPicker className="w-full" value={locationId} onChange={(id) => setLocationId(id)} noneLabel="No location" />
+              <div className="grid grid-cols-3 gap-2">
+                <Input aria-label="Camera latitude" inputMode="decimal" placeholder="Own latitude" value={lat} onChange={(e) => setLat(e.target.value)} />
+                <Input aria-label="Camera longitude" inputMode="decimal" placeholder="Own longitude" value={lon} onChange={(e) => setLon(e.target.value)} />
+                <Input aria-label="Camera heading" inputMode="decimal" placeholder="Heading °" value={heading} onChange={(e) => setHeading(e.target.value)} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Own point and heading are optional: without them the camera uses its location's point.
+              </p>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="user">Username</Label>
@@ -220,6 +279,19 @@ export function CameraFormSheet({
                 : "Days count back from the camera's latest recording, so a stopped camera keeps its history. When all storage is full the oldest recordings are always replaced."}
             </span>
           </div>
+          <RecordingFields
+            mode={recMode}
+            scheduleId={recSchedule}
+            onChange={(m, id) => { setRecMode(m); setRecSchedule(id) }}
+            current={camera && {
+              mode: camera.recording_mode as RecordingMode,
+              scheduleId: camera.recording_schedule_id ?? null,
+              state: camera.recording_state ?? (camera.recording_now ? "continuous" : "off"),
+              nextChange: camera.recording_next_change ?? null,
+            }}
+            events={events}
+            onEventsChange={setEvents}
+          />
           <label className="flex items-center justify-between rounded-md border px-3 py-2.5 text-sm">
             <span>
               Camera enabled
@@ -286,7 +358,7 @@ export function CameraFormSheet({
                 placeholder="rtsp://192.168.1.64:554/…"
               />
               <div className="text-[11px] text-muted-foreground">
-                {s.record ? "Recorded continuously and available live." : "Live only: connects to the camera when someone watches."}
+                {s.record ? (recMode === "always" ? "Recorded continuously and available live." : recMode === "never" ? "Recording is off for this camera (Recording: Never); live view works." : recMode === "event" ? "Video kept only around events; always available live." : "Recorded on the camera's schedule; always available live.") : "Live only: connects to the camera when someone watches."}
               </div>
             </div>
           ))}
@@ -322,5 +394,19 @@ export function CameraFormSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Names are how outside applications find cameras (external API): warn when another camera already uses this one. */
+function DuplicateNameHint({ name, cameraId }: { name: string; cameraId?: number }) {
+  const deferred = useDeferredValue(name)
+  const check = useCameraNameCheck(deferred, cameraId)
+  const ids = check.data ?? []
+  if (!name.trim() || ids.length === 0) return null
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-warning" data-testid="duplicate-name-hint">
+      <Info className="mt-0.5 size-3.5 shrink-0" />
+      <span>Camera{ids.length === 1 ? "" : "s"} {ids.map((id) => `#${id}`).join(", ")} already use{ids.length === 1 ? "s" : ""} this name. Outside applications that ask by name will get an "ambiguous" answer.</span>
+    </p>
   )
 }

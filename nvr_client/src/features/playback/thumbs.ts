@@ -37,5 +37,6 @@ export function thumbTarget(segments: ThumbSegment[], t: number, gridMs = THUMB_
 }
 
 /** Direct-to-node preview URL (like mediaFileUrl). */
-export const thumbnailUrl = (apiUrl: string, segmentId: string, atMs: number, width = 240) =>
-  `${apiUrl.replace(/\/+$/, "")}/api/v1/media/${segmentId}/thumb.jpg?at_ms=${atMs}&w=${width}`
+export const thumbnailUrl = (apiUrl: string, segmentId: string, atMs: number, width = 240, mediaToken?: string | null) =>
+  `${apiUrl.replace(/\/+$/, "")}/api/v1/media/${segmentId}/thumb.jpg?at_ms=${atMs}&w=${width}` +
+  (mediaToken ? `&t=${encodeURIComponent(mediaToken)}` : "")

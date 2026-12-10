@@ -27,6 +27,11 @@ from tests.test_onvif import DISCOVERED, PROBE
 from tests.test_encoder import immediate, mock_api
 
 
+def playback_iso(ms: float) -> str:
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat()
+
+
 def walk(obj):
     seen = set()
     todo = [obj]
@@ -94,6 +99,9 @@ def main():
                 item = next((o for o in walk(window) if o.objectName() == name), None)
                 return item is not None and bool(item.property("visible"))
 
+            def any_visible(name):  # several delegates share one name (e.g. a Play button per file)
+                return any(o.objectName() == name and bool(o.property("visible")) for o in walk(window))
+
             # Sign-in (docs/DESKTOP_AUTH_PLAN.md): with auth on and nobody signed in only the login form shows;
             # no page is loaded. The rest of the smoke runs with auth off (the built-in local admin).
             auth = stores["Auth"]
@@ -105,6 +113,22 @@ def main():
             assert "Your session ended. Please sign in again." in texts()
             assert not visible("nav-dashboard")
             assert window.grabWindow().save(str(output / "login.png"))
+            # new Auth Server (docs/DESKTOP_AUTH_V2_PLAN.md): the browser button instead of the password form,
+            # then the waiting screen while the browser is open
+            from app.core.auth.oauth import OidcConfig
+            auth._mode, auth._oidc = "oidc", OidcConfig("http://auth.example:5181", "snvr-desktop")
+            auth._set_state("signed_out")
+            settle()
+            assert visible("browserSignInButton") and not visible("loginPassword"), texts()
+            assert "auth.example:5181" in texts()
+            assert window.grabWindow().save(str(output / "login-oidc.png"))
+            auth._sign_in_link = "http://auth.example:5181/oauth/authorize?x=1"
+            auth._set_state("waiting_browser")
+            settle()
+            assert visible("cancelBrowserButton") and visible("copyLinkButton") and visible("openAgainButton"), texts()
+            assert not visible("browserSignInButton")
+            assert window.grabWindow().save(str(output / "login-waiting.png"))
+            auth._mode, auth._oidc, auth._sign_in_link = "legacy", None, ""
             auth._set_state("unreachable")
             settle()
             assert visible("retryButton"), texts()
@@ -140,8 +164,9 @@ Item {
 
             stores["Prefs"].liveSidebarTab = "all"  # the flat camera list (the group tree is checked below)
             access = stores["Access"]
-            access._apply_subjects({"roles": ["Admin", "Viewer"], "users": [
-                {"id": 1, "username": "shah", "display_name": "Mr Shah", "roles": ["Admin"], "is_active": True}]})
+            access._apply_subjects({"roles": [{"key": "Admin", "name": "Admin"}, {"key": "Viewer", "name": "Viewer"}],
+                                    "users": [{"key": "1", "username": "shah", "display_name": "Mr Shah",
+                                               "roles": ["Admin"], "is_active": True}]})
             access._apply_summary([{"subject_type": "role", "subject": "Viewer", "all_cameras": False, "groups": 2,
                                     "cameras": 1}])
             access._set_loading(False)
@@ -176,11 +201,79 @@ Item {
                     assert window.grabWindow().save(str(output / "access.png"))
                 if page == "audit":
                     assert "auth.login" in texts(), texts()
+                    assert visible("auditAction") and "All actions" in texts(), texts()  # web's action choices
                     assert window.grabWindow().save(str(output / "audit.png"))
                 if page == "live":
                     stores["Live"]._set_grid_total(40)  # 4 per page -> 10 grid pages
                     settle()
                     assert "10 pages" in texts() and window.findChild(QObject, "gridNext") is not None, texts()
+
+            # External videos (docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md): status tiles, meetings,
+            # the meeting panel with files / participants, the player bar and the large view.
+            from app.features.extvideo.format import collection_row
+            ext, det = stores["ExtVideos"], stores["ExtVideoDetail"]
+            ext._status = {"enabled": True, "ens_key_set": True, "ens_key_fingerprint": "68f53d7f",
+                           "ens_origins": ["http://192.168.1.3:8765"], "ttl_days": 30, "stored_bytes": 898182196,
+                           "counts": {"completed": 1, "error": 1}, "nodes": [{"node_id": 2, "name": "node-1",
+                           "online": True, "enabled": True, "free_bytes": 111e9, "chosen": True}]}
+            ext.statusChanged.emit()
+            meeting = {"id": 5, "source": "ens", "source_system": "trinetra", "external_ref": "bridge-ho1test01",
+                       "title": "Notify Meeting - Simulated session", "started_at": "2026-12-05T10:00:00Z",
+                       "created_at": "2026-12-05T11:00:00Z", "participant_count": 2, "items_total": 2,
+                       "items_ready": 1, "items_failed": 1, "items_active": 0, "total_bytes": 898182196}
+            ext._apply([collection_row(meeting)], 1)
+            ext._set_loading(False)
+            router.go("extvideo")
+            settle()
+            assert visible("nav-extvideo") and "Notify Meeting - Simulated session" in texts(), "meeting row"
+            assert "key 68f53d7f" in texts() and "1 failed" in texts(), "status tiles"
+            assert window.grabWindow().save(str(output / "extvideo.png"))
+            sheet = window.findChild(QObject, "extSheet")
+            assert sheet is not None
+            det.open(5)
+            QMetaObject.invokeMethod(sheet, "open")
+            det._apply({**meeting, "description": "Made by the smoke", "reason": "external_meeting_ended",
+                        "alert": {"message": "Simulated alert", "event_type": "test"},
+                        "created_by": {"display_name": "Control Room 1"},
+                        "participants": [{"identity": "t:1", "display_name": "Participant 1", "role": "participant"}],
+                        "files": [{"id": "ev_1", "original_filename": "1.mkv", "scope": "room_composite",
+                                   "status": "completed", "content_type": "video/mp4", "size_bytes": 898182196,
+                                   "size_expected": 979657783, "received_bytes": 979657783,
+                                   "duration_seconds": 4161.6, "attempts": 1, "node_name": "node-1",
+                                   "created_at": "2026-12-05T11:00:00Z"},
+                                  {"id": "ev_2", "original_filename": "p1.mp4", "scope": "participant",
+                                   "participant_name": "Participant 1", "status": "error", "content_type": "video/mp4",
+                                   "size_bytes": 0, "size_expected": 1000, "received_bytes": 0, "attempts": 5,
+                                   "last_error": "Link expired", "created_at": "2026-12-05T11:00:00Z"}]})
+            det._set_loading(False)
+            settle()
+            assert "Whole meeting" in texts() and "Participant: Participant 1" in texts(), texts()
+            assert "Link expired" in texts() and "Simulated alert (test)" in texts(), texts()
+            assert visible("extDeleteMeeting") and any_visible("extPlay"), "delete / play buttons"
+            assert window.grabWindow().save(str(output / "extvideo-sheet.png"))
+            det._refreshed = True  # no link refresh in the smoke (it would call central)
+            det._playing_id, det._playing_url, det._playing_label = "ev_1", (output / "none.mp4").as_uri(), "Whole meeting"
+            det._playing_seq += 1
+            det.playingChanged.emit()
+            settle()
+            assert any_visible("extSeek") and any_visible("extPlayPause"), "player bar"
+            assert window.grabWindow().save(str(output / "extvideo-player.png"))
+            large = window.findChild(QObject, "extLargeView")
+            QMetaObject.invokeMethod(large, "open")
+            settle()
+            assert large.property("opened") or large.property("visible")
+            assert window.grabWindow().save(str(output / "extvideo-large.png"))
+            QMetaObject.invokeMethod(large, "close")
+            settle()
+            det.stopPlaying()
+            QMetaObject.invokeMethod(sheet, "close")
+            settle()
+            ext._status = {"enabled": False}
+            ext.statusChanged.emit()
+            settle()
+            assert visible("extOff"), "module off"
+            router.go("dashboard")
+            settle()
 
             # Playback parity (2026-11-09): bookmark markers (point + range), the bookmarks panel, the
             # add dialog and the new transport buttons render without QML warnings.
@@ -212,6 +305,74 @@ Item {
             assert window.grabWindow().save(str(output / "playback-bookmarks.png"))
             QTest.keyClick(window, Qt.Key.Key_Escape)
             settle()
+
+            # Synchronized playback (docs/DESKTOP_PARITY_IMPLEMENTATION.md): 3 then 6 cameras, every layout, enlarge,
+            # back to one. Not started (t=0) and no timelines (fetch is off): no tile gets a URL, so no mpv (R5).
+            sync = stores["Sync"]
+            assert visible("syncAddCamera") and not visible("syncGrid")
+            sync.openMany([1, 2, 3], 0)
+            settle()
+            assert sync.active and visible("syncGrid") and visible("syncBar") and visible("timelineLanes"), texts()
+            assert visible("syncChips") and visible("syncAddChip") and not visible("syncAddCamera")
+            assert not visible("playbackCameraPicker") and "Click on the timeline to start playback" in texts()
+            for layout in ("auto", "1", "1+1", "1+2", "2x2", "3x2", "focus"):
+                sync.setLayout(layout)
+                settle()
+            sync.setLayout("auto")
+            sync.toggleEnlarge(2)
+            settle()
+            assert "One camera enlarged · double-click or Esc to go back" in texts(), texts()
+            sync.clearEnlarge()
+            for cid in (4, 5, 6):
+                sync.addCamera(cid)
+            settle()
+            assert len(sync.order) == 6 and len(sync.tiles) == 6
+            assert window.grabWindow().save(str(output / "playback-sync-6.png"))
+            sync.setLayout("focus")
+            settle()
+            assert window.grabWindow().save(str(output / "playback-sync-focus.png"))
+            for cid in (6, 5, 4, 3, 2):
+                sync.removeCamera(cid)
+                settle()
+            assert not sync.active and not visible("syncGrid") and visible("playbackCameraPicker")
+
+            # Event recording (docs/DESKTOP_EVENT_RECORDING_PLAN.md): event marks on the timeline, Mark event, the
+            # Bookmarks | Events tabs and the Events page.
+            from PySide6.QtCore import Q_ARG
+            from app.features.events.store import event_row
+            events = stores["Events"]
+            ev_manual = {"id": 11, "camera_id": 1, "camera_name": "Gate", "type": "manual", "source": "user:admin",
+                         "start_time": "2026-11-09T02:00:00+00:00", "end_time": "2026-11-09T02:00:00+00:00",
+                         "label": "Fight at gate", "data": None, "pre_seconds": 10, "post_seconds": 30}
+            ev_loss = {**ev_manual, "id": 12, "type": "video_loss", "source": "node:1", "label": None,
+                       "start_time": "2026-11-09T03:00:00+00:00", "end_time": None}
+            from app.features.playback.timeline import to_ms
+            shift = day + 3 * 3_600_000 - to_ms(ev_loss["start_time"])  # into the selected day
+            events._day_events = [{**e, "start_time": playback_iso(to_ms(e["start_time"]) + shift),
+                                   "end_time": playback_iso(to_ms(e["end_time"]) + shift) if e["end_time"] else None}
+                                  for e in (ev_manual, ev_loss)]
+            events.markersChanged.emit()
+            events._rows = [event_row(ev_loss), event_row(ev_manual)]
+            events._total = 2
+            events._set_loading(False)
+            events.rowsChanged.emit()
+            settle()
+            kinds = [m["kind"] for m in events.markers]
+            assert kinds == ["event", "event"] and events.markers[1]["width"] is not None, events.markers
+            assert visible("markEventButton"), "Mark event needs permission 4 (local admin has it)"
+            QMetaObject.invokeMethod(next(o for o in walk(window) if o.objectName() == "playbackPanelTabs"), "picked",
+                                     Q_ARG("QString", "events"))
+            settle()
+            assert visible("eventsPanel") and not visible("bookmarksPanel"), texts()
+            assert "Marked: Fight at gate" in texts() and "Video loss" in texts() and "ongoing" in texts(), texts()
+            assert window.grabWindow().save(str(output / "playback-events.png"))
+            router.go("events")
+            settle()
+            events._rows = [event_row(ev_loss), event_row(ev_manual)]
+            events.rowsChanged.emit()
+            settle()
+            assert visible("eventsPage") and "Marked: Fight at gate" in texts(), texts()
+            assert window.grabWindow().save(str(output / "events-page.png"))
 
             # Camera groups (2026-11-10): the live sidebar tree, the Play-group chip and the Groups page.
             group = {"id": 7, "name": "Anantnag", "description": "District", "parent_id": None, "depth": 0,
@@ -252,10 +413,108 @@ Item {
             assert "Cameras in this group" in texts() and "Bijbehara" in texts() and "Gate" in texts(), texts()
             assert window.findChild(QObject, "manageGroupTree") is not None
             assert window.grabWindow().save(str(output / "groups.png"))
+            # Camera events… dialog for the group (docs/DESKTOP_ONVIF_EVENTS_PLAN.md)
+            from PySide6.QtCore import Q_ARG as _Q_ARG
+            events_dialog = window.findChild(QObject, "applyCameraEventsDialog")
+            assert events_dialog is not None
+            QMetaObject.invokeMethod(events_dialog, "openForGroup", _Q_ARG("QVariant", 7), _Q_ARG("QVariant", "Anantnag"))
+            settle()
+            assert "Include sub-groups" in texts() and "Digital inputs" in texts(), texts()
+            assert any(t.startswith("Analytics (off)") for t in texts()), texts()
+            events_dialog.setProperty("analyticsOpen", True)
+            settle()
+            assert "Line crossing" in texts() and "Audio alarm" in texts(), texts()
+            assert window.grabWindow().save(str(output / "groups-camera-events.png"))
+            QTest.keyClick(window, Qt.Key.Key_Escape)
+            settle()
+
+            # Location hierarchy (docs/ESSI-Service-doc/21_HIERARCHY_DESKTOP_PLAN.md): empty state, the page with a
+            # tree / detail / cameras, the dialogs, the Live Locations tab and the camera form Location row.
+            locations, manage_loc, live_loc = stores["Locations"], stores["ManageLocations"], stores["LiveLocations"]
+            locations._schema_loaded = True
+            locations.schemaChanged.emit()
+            router.go("locations")
+            settle()
+            assert visible("locationsPage") and "No location hierarchy yet" in texts(), texts()
+            levels = [{"id": 1, "key": "region", "name": "Region", "depth": 0, "has_geo": False, "fields": [], "nodes": 1},
+                      {"id": 2, "key": "pole", "name": "Pole", "depth": 1, "has_geo": True, "nodes": 1,
+                       "fields": [{"key": "phase", "label": "Phase", "type": "select", "options": ["1", "2"], "required": False},
+                                  {"key": "jb", "label": "Junction box", "type": "text", "options": None, "required": True}]}]
+            locations._schema = {"levels": levels, "nodes": 2, "placed_cameras": 1}
+            locations.schemaChanged.emit()
+            region = {"id": 1, "level_id": 1, "level_key": "region", "level_name": "Region", "parent_id": None, "depth": 0,
+                      "code": "KA", "name": "Kashmir", "path": "/1/", "path_label": "Kashmir", "lat": None, "lon": None,
+                      "attrs": None, "child_nodes": 1, "cameras_direct": 0, "cameras_total": 1, "is_leaf_level": False}
+            pole = {**region, "id": 2, "level_id": 2, "level_key": "pole", "level_name": "Pole", "parent_id": 1, "depth": 1,
+                    "code": "P0134", "name": "P0134", "path": "/1/2/", "path_label": "Kashmir › P0134", "lat": 34.0191716,
+                    "lon": 75.3186801, "attrs": {"jb": "JB-7", "phase": "2"}, "child_nodes": 0, "cameras_direct": 1,
+                    "is_leaf_level": True}
+            for tree in (manage_loc, live_loc):
+                tree._lists.update({"n:root": [region], "n:1": [pole], "c:2": [options[0]]})
+                tree._totals.update({"n:root": 1, "n:1": 1, "c:2": 1})
+                tree._expanded = ["loc-1", "loc-2"]
+                tree._rebuild()
+            locations._node_id = 2
+            locations._detail = {**pole, "breadcrumb": [{"id": 1, "name": "Kashmir", "level_key": "region"}]}
+            locations.changed.emit()
+            locations.cameras._apply([{**options[0], "location_node_id": 2, "location_path": "Kashmir › P0134"}], 1)
+            settle()
+            assert "Where cameras are: Region › Pole" in texts() and "34.019172, 75.318680" in texts(), texts()
+            assert "Junction box" in texts() and "JB-7" in texts() and "1 here · 1 with everything below" in texts(), texts()
+            assert "P0134" in texts() and "Kashmir › P0134" in texts() and "Gate" in texts(), texts()
+            assert window.grabWindow().save(str(output / "locations.png"))
+            from PySide6.QtCore import Q_ARG as _QA
+            schema_dialog = window.findChild(QObject, "schemaDialog")
+            QMetaObject.invokeMethod(schema_dialog, "openDialog")
+            settle()
+            assert "Location hierarchy" in texts() and visible("schemaEditor"), texts()
+            locations._plan = {"applied": False, "changes": ["Rename level 1: Region -> Zone"], "errors": [],
+                               "levels": [{"name": "Zone"}, {"name": "Pole"}]}
+            locations.planChanged.emit()
+            settle()
+            assert "Check: Zone › Pole" in texts() and "• Rename level 1: Region -> Zone" in texts(), texts()
+            assert window.grabWindow().save(str(output / "locations-schema.png"))
+            schema_dialog.close()
+            settle()
+            form_dialog = window.findChild(QObject, "locationFormDialog")
+            QMetaObject.invokeMethod(form_dialog, "openEdit", _QA("QVariant", pole))
+            settle()
+            assert "Edit pole" in texts() and visible("locationLatField") and "Junction box *" in texts(), texts()
+            assert window.grabWindow().save(str(output / "locations-form.png"))
+            form_dialog.close()
+            settle()
+            import_dialog = window.findChild(QObject, "importDialog")
+            QMetaObject.invokeMethod(import_dialog, "openFor", _QA("QVariant", "nodes"))
+            locations._import = {"dry_run": True, "rows": 124, "created": 120, "updated": 1, "unchanged": 3,
+                                 "errors": [{"row": 7, "message": "No location in this row"}]}
+            locations.importChanged.emit()
+            settle()
+            assert "Import locations" in texts() and "row 7: No location in this row" in texts(), texts()
+            assert any(t.startswith("Check (nothing saved yet): 124 rows") for t in texts()), texts()
+            import_dialog.close()
+            settle()
+            for name, method, arg in (("placeCamerasDialog", "openFor", pole), ("deleteLocationDialog", "openFor", pole)):
+                dlg = window.findChild(QObject, name)
+                QMetaObject.invokeMethod(dlg, method, _QA("QVariant", arg))
+                settle()
+                dlg.close()
+                settle()
+            stores["Prefs"].liveSidebarTab = "locations"
+            stores["Live"]._scope = {"locationId": 1, "name": "Kashmir"}
+            stores["Live"].pagesChanged.emit()
+            router.go("live")
+            settle()
+            assert visible("liveLocationTree") and "Kashmir" in texts() and "P0134" in texts(), texts()
+            assert "Locations" in texts(), texts()
+            assert window.grabWindow().save(str(output / "live-locations.png"))
+            stores["Live"]._scope = None
+            stores["Live"].pagesChanged.emit()
+            stores["Prefs"].liveSidebarTab = "all"
 
             router.go("live")
             stores["Live"].place(1, 0)
             settle()
+            assert visible("liveToPlayback"), texts()  # "Playback these cameras" (sync playback)
             cameras._apply([{**camera, "name": "Gate renamed"}, manual], 2)  # tile: from the camera cache
             stores["LiveCameras"]._set([{**options[0], "name": "Gate renamed"}, options[1]], 2)  # sidebar list
             settle()
@@ -278,6 +537,33 @@ Item {
             for tab in ("overview", "recordings", "assignment", "device"):
                 page.setProperty("tab", tab)
                 settle()
+
+            # Camera events tab (docs/DESKTOP_ONVIF_EVENTS_PLAN.md): status line, kinds, topics, all topics.
+            page.setProperty("tab", "events")
+            detail._apply_camera(1, {**camera, "onvif_host": "192.168.1.241", "onvif_events_enabled": True,
+                                     "onvif_event_kinds": ["motion", "tamper"], "onvif_events_store_other": False,
+                                     "onvif_events_status": {"state": "ok", "offered": ["motion", "digital_input", "line_crossing"],
+                                                             "topics": {"motion": "tns1:VideoSource/MotionAlarm"},
+                                                             "since": "2026-11-24T10:00:00Z"}})
+            detail._events_all_topics = ["tns1:Device/Trigger/DigitalInput", "tns1:VideoSource/MotionAlarm"]
+            detail._events_analytics = [{"kind": "line_crossing", "rules": [{"name": "Gate line"}]}]
+            detail.eventsChanged.emit()
+            settle()
+            assert "ANALYTICS" in texts() and "Rules: Gate line" in texts() and "Line crossing" in texts(), texts()
+            assert "Receiving events; none yet. Tamper not offered by the camera." in texts(), texts()
+            assert "Not offered by this camera" in texts() and "tns1:VideoSource/MotionAlarm" in texts(), texts()
+            save_events = window.findChild(QObject, "saveCameraEvents")
+            assert save_events is not None and not save_events.property("enabled")
+            detail.setEventKind("digital_input", True)
+            settle()
+            assert save_events.property("enabled")
+            assert window.grabWindow().save(str(output / "camera-events.png"))
+            detail._apply_camera(1, {**camera, "onvif_host": None})
+            settle()
+            assert any("has no ONVIF address yet" in t for t in texts()), texts()
+            detail._apply_camera(1, camera)
+            page.setProperty("tab", "device")
+            settle()
 
             # Real Video tab, fake API: exercise field bindings, alternative H265
             # options, review dialog and stream navigation without touching a camera.
@@ -352,16 +638,119 @@ Item {
             settle()
             assert "Gate renamed" in texts()
 
+            # Recording schedules (docs/DESKTOP_RECORDING_SCHEDULES_PLAN.md): the page, the editor with a real mouse
+            # drag on the week grid, the camera form's Recording section and the group "Recording" dialog.
+            from PySide6.QtCore import Q_ARG, QPoint, QPointF
+            schedules = stores["Schedules"]
+            office = {"id": 3, "name": "Office hours", "description": None, "camera_count": 1, "recording_now": False,
+                      "next_change": "2026-11-17T08:00:00+05:30",
+                      "blocks": [{"days": [0, 1, 2, 3, 4], "start": "08:00", "end": "18:00", "mode": "continuous"}]}
+            schedules._apply([office, {**office, "id": 4, "name": "Nights", "camera_count": 0, "recording_now": True,
+                                       "blocks": [{"days": [0, 1, 2, 3, 4, 5, 6], "start": "18:00", "end": "08:00",
+                                                   "mode": "continuous"}]}])
+            schedules._apply_site({"timezone": "Asia/Kolkata", "now": "2026-11-16T19:12:00+05:30"})
+            schedules._set_loading(False)
+            router.go("schedules")
+            settle()
+            assert "Office hours" in texts() and "Nights" in texts(), texts()
+            assert any("Off now, until" in (t or "") for t in texts()), texts()
+            assert window.grabWindow().save(str(output / "schedules.png"))
+            QMetaObject.invokeMethod(window.findChild(QObject, "newSchedule"), "clicked")
+            QTest.qWait(250)
+            settle()
+            editor = next(o for o in walk(window) if o.objectName() == "scheduleEditor")
+            assert editor.property("opened"), "editor did not open"
+            area = next(o for o in walk(window) if o.objectName() == "weekGridArea")
+            w, h = area.width(), area.height()
+            start = area.mapToScene(QPointF(w * 10 / 24 + 2, h * 5.5 / 7)).toPoint()
+            end = area.mapToScene(QPointF(w * 14 / 24 - 2, h * 6.5 / 7)).toPoint()
+            QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+            for k in range(1, 6):
+                QTest.mouseMove(window, QPoint(start.x() + (end.x() - start.x()) * k // 5, start.y() + (end.y() - start.y()) * k // 5))
+            settle()
+            assert window.grabWindow().save(str(output / "schedule-editor-drag.png"))
+            QTest.mouseRelease(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+            settle()
+            labels = [b["label"] for b in schedules.editorState.blocks]
+            assert labels == ["Mon–Fri 08:00–18:00", "Sat, Sun 10:00–14:00"], labels
+            assert window.grabWindow().save(str(output / "schedule-editor.png"))
+            editor.close()
+            QTest.qWait(250)
+            settle()
+            # Edit an existing schedule from its row (user bug 2026-11-17: Edit did not open the editor)
+            row = next(o for o in walk(window) if o.objectName() == "scheduleRow-3")
+            QMetaObject.invokeMethod(row, "clicked")  # the same signal a mouse click on the row emits
+            QTest.qWait(250)
+            settle()
+            assert editor.property("opened"), "Edit did not open the editor"
+            assert schedules.editorState.scheduleId == 3 and schedules.editorState.name == "Office hours"
+            assert window.grabWindow().save(str(output / "schedule-edit.png"))
+            editor.close()
+            QTest.qWait(250)
+            settle()
+
+            router.go("cameras")
+            settle()
+            form = window.findChild(QObject, "cameraForm")
+            QMetaObject.invokeMethod(form, "openFor", Q_ARG("QVariant", {**camera, "recording_mode": "schedule",
+                                     "recording_schedule_id": 3, "recording_now": False,
+                                     "recording_next_change": "2026-11-17T08:00:00+05:30"}))
+            QTest.qWait(300)
+            settle()
+            assert any((t or "").startswith("Off now, until") for t in texts()), texts()
+            assert "Recorded on the camera's schedule; always available live." in texts()
+            assert window.grabWindow().save(str(output / "camera-form-recording.png"))
+            form.close()
+            QTest.qWait(300)
+            settle()
+            QMetaObject.invokeMethod(form, "openFor", Q_ARG("QVariant", {**camera, "recording_mode": "event",
+                                     "recording_state": "event", "event_pre_seconds": 5, "event_post_seconds": 45,
+                                     "event_marking": True}))
+            QTest.qWait(300)
+            settle()
+            assert visible("eventSeconds") and visible("eventMarking"), texts()
+            assert "Show events on the timeline" in texts() and "Recorded around events only; always available live." in texts()
+            pre = next(o for o in walk(window) if o.objectName() == "eventPre")
+            assert pre.property("text") == "5", pre.property("text")
+            assert window.grabWindow().save(str(output / "camera-form-event.png"))
+            form.close()
+            QTest.qWait(300)
+            settle()
+            QMetaObject.invokeMethod(form, "openFor", Q_ARG("QVariant", {**camera, "location": {
+                "camera_id": 1, "node_id": 2, "path_label": "Kashmir › P0134", "lat": None, "lon": None, "heading": 90.0,
+                "effective_lat": 34.01, "effective_lon": 75.31}}))
+            QTest.qWait(300)
+            settle()
+            assert visible("cameraLocationPicker") and "Kashmir › P0134" in texts(), texts()
+            heading = next(o for o in walk(window) if o.objectName() == "cameraHeadingField")
+            assert heading.property("text") == "90", heading.property("text")
+            assert window.grabWindow().save(str(output / "camera-form-location.png"))
+            form.close()
+            QTest.qWait(300)
+            settle()
+
+            router.go("groups", 7)
+            settle()
+            QMetaObject.invokeMethod(next(o for o in walk(window) if o.objectName() == "groupRecordingButton"), "clicked")
+            QTest.qWait(250)
+            settle()
+            apply_dialog = next(o for o in walk(window) if o.objectName() == "applyRecordingDialog")
+            assert apply_dialog.property("opened") and "Include sub-groups" in texts(), texts()
+            assert window.grabWindow().save(str(output / "group-recording.png"))
+            apply_dialog.close()
+            settle()
+
             # A signed-in operator (live + playback only): the sidebar hides other pages, a forbidden page shows
             # "No access", the user menu appears and actions without permission are hidden.
             auth._enabled = True
-            auth._user = {"id": 5, "username": "op", "display_name": "Operator One", "roles": ["Operator"],
+            auth._user = {"id": "5", "username": "op", "display_name": "Operator One", "roles": ["Operator"],
                           "permissions": [1, 2], "is_admin": False, "local": False,
                           "scope": {"all_cameras": False, "groups": 1, "cameras": 0}}
             auth._set_state("signed_in")
             settle()
             assert visible("nav-live") and visible("nav-playback") and visible("nav-cameras")
             assert not visible("nav-nodes") and not visible("nav-access") and not visible("nav-audit")
+            assert not visible("nav-extvideo"), "External videos needs permission 8 or 26"
             assert visible("userMenuButton") and "Operator One" in texts(), texts()
             router.go("nodes")
             settle()
@@ -369,6 +758,10 @@ Item {
             router.go("playback")
             settle()
             assert not visible("addBookmarkButton"), "bookmark button needs permission 4"
+            assert not visible("markEventButton"), "Mark event needs permission 4"
+            router.go("events")
+            settle()
+            assert visible("eventsPage"), "the Events page needs permission 2 only"
             router.go("settings")
             settle()
             assert visible("accountCard") and "Live view" in texts() and "Playback" in texts(), texts()
