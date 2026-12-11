@@ -147,7 +147,7 @@ function SendDialog({ c, files, label, sent, onClose }: {
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Send to Video Analytics</DialogTitle>
           <DialogDescription>
@@ -155,19 +155,23 @@ function SendDialog({ c, files, label, sent, onClose }: {
             participant: extra files are analysed again and can give duplicate alerts.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4 text-sm">
-          <fieldset className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-4 text-sm">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-1 font-medium">Files</legend>
             {files.map((f) => (
-              <label key={f.id} className="flex items-center gap-2">
-                <input type="checkbox" className="size-4 accent-primary" checked={chosen.has(f.id)} onChange={() => toggle(chosen, f.id, setChosen)} />
-                <span className="truncate">{label(f)}</span>
-                <span className="truncate text-xs text-muted-foreground">{f.original_filename}</span>
-                {sent.has(f.id) && <VaJobBadge job={sent.get(f.id)!} />}
+              <label key={f.id} className="flex min-w-0 items-start gap-2">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={chosen.has(f.id)} onChange={() => toggle(chosen, f.id, setChosen)} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{label(f)}</span>
+                    {sent.has(f.id) && <span className="shrink-0"><VaJobBadge job={sent.get(f.id)!} /></span>}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground" title={f.original_filename}>{f.original_filename}</span>
+                </span>
               </label>
             ))}
           </fieldset>
-          <fieldset className="grid grid-cols-2 gap-1.5">
+          <fieldset className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
             <legend className="mb-1 font-medium">Analytics</legend>
             {MODES.map((m) => (
               <label key={m.value} className="flex items-center gap-2">
@@ -176,22 +180,22 @@ function SendDialog({ c, files, label, sent, onClose }: {
               </label>
             ))}
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label>Plate alerts</Label>
               <Select value={backfill} onValueChange={(v) => setBackfill(v as "match" | "blacklist")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="match">Only watchlist plates (recommended)</SelectItem>
                   <SelectItem value="blacklist">Every plate, add to watchlist</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="va-district">District</Label>
               <Input id="va-district" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="Name or VA district id" />
             </div>
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="va-landmark">Landmark</Label>
               <Input id="va-landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Where the video was taken" />
             </div>
@@ -200,9 +204,9 @@ function SendDialog({ c, files, label, sent, onClose }: {
             <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">Every plate VA reads in these files is added to its live watchlist.</p>
           )}
           {anySent && (
-            <label className="flex items-center gap-2">
-              <input type="checkbox" className="size-4 accent-primary" checked={rerun} onChange={(e) => setRerun(e.target.checked)} />
-              Analyse again (a file already sent gets a new pass; otherwise its existing job is kept)
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={rerun} onChange={(e) => setRerun(e.target.checked)} />
+              <span>Analyse again <span className="text-muted-foreground">(a file already sent gets a new pass; otherwise its existing job is kept)</span></span>
             </label>
           )}
         </div>
