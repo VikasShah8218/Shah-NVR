@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ItemOut(BaseModel):
@@ -139,3 +139,54 @@ class DeletionOut(BaseModel):
 
 class DeletedIn(BaseModel):
     node_id: int
+
+
+# ---------------------------------------------------------------- Video Analytics (57_ENS_VA_ANALYTICS_PLAN.md)
+
+
+class VaRequestIn(BaseModel):
+    """Send stored recordings to Video Analytics. Location fields default to what ENS sent with the meeting."""
+
+    modes: list[str] = Field(default_factory=lambda: ["anpr"], min_length=1, max_length=4)
+    backfill_type: Literal["match", "blacklist"] = "match"
+    generated_by: Literal["SATARK", "ERSS", "EXTERNAL"] = "SATARK"
+    district: str | None = Field(None, max_length=128)
+    district_name: str | None = Field(None, max_length=128)
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    landmark: str | None = Field(None, max_length=255)
+    details: str | None = Field(None, max_length=2000)
+    rerun: bool = False
+
+    @field_validator("modes")
+    @classmethod
+    def _modes(cls, v: list[str]) -> list[str]:
+        bad = [m for m in v if m not in ("anpr", "frs", "face", "crowd", "abandoned")]
+        if bad:
+            raise ValueError(f"unknown modes: {', '.join(bad)} (anpr, frs, crowd, abandoned)")
+        return v
+
+
+class VaMeetingIn(VaRequestIn):
+    item_ids: list[str] | None = Field(None, max_length=50, description="Files to send; empty = the main recording only")
+
+
+class VaJobOut(BaseModel):
+    id: int
+    item_id: str | None
+    filename: str | None = None
+    process_id: str | None
+    modes: list[str]
+    status: str  # pending | sending | running | done | failed | cancelled
+    remote_status: str | None
+    detections: int | None
+    last_error: str | None
+    created_at: datetime
+    finished_at: datetime | None
+    created_by: str | None
+
+
+class VaStatusOut(BaseModel):
+    enabled: bool  # VA switched on with an address (Settings -> Integrations)
+    jobs: list[VaJobOut]
+

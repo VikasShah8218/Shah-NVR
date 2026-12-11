@@ -143,6 +143,9 @@ class Settings(BaseSettings):
 
     EXTVIDEO_TTL_DAYS: int = 30  # delete files N days after they completed (0 = keep)
     EXTVIDEO_LINK_TTL_SECONDS: int = 21600  # signed play / download links (MEDIA_AUTH on)
+    # ENS recordings -> Video Analytics (docs/ESSI-Service-doc/57_ENS_VA_ANALYTICS_PLAN.md)
+    EXTVIDEO_VA_LINK_TTL: int = 3600  # signed MP4 link VA's worker downloads (Satark uses FIELD_VA_LINK_TTL)
+    EXTVIDEO_VA_RETAIN_DAYS: int = 30  # a file sent to VA is kept at least this long (evidence)
     EXTVIDEO_LEASE_SECONDS: int = 300  # a node's claim on a download; renewed by its progress reports
     # ENS handoff: the contract of docs/essi-service-integration/ENS_VMS_INTEGRATION.md, never change it
     ENS_HMAC_SECRET: str = ""  # shared with ENS (VMS_API_HMAC_SECRET there); never commit it

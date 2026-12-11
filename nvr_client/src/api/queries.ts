@@ -13,6 +13,9 @@ import type {
   ExtVideoItem,
   ExtVideoLink,
   ExtVideoStatus,
+  ExtVideoVaJob,
+  ExtVideoVaMeetingIn,
+  ExtVideoVaStatus,
   FieldBroadcastDetail,
   FieldBroadcastPage,
   FieldJob,
@@ -1388,6 +1391,42 @@ export const useDeleteExtVideoCollection = () =>
       params: { path: { collection_id: id } },
     }) as never), {
     invalidate: ["extvideo"], success: "Meeting deleted",
+  })
+
+// ---------------------------------------------------------------- ENS recordings -> Video Analytics (plan 57)
+
+export function useExtVideoVa(collectionId: number | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "extvideo", "va", collectionId],
+    enabled: collectionId != null,
+    queryFn: () => unwrap<ExtVideoVaStatus>(api.GET("/api/v1/extvideo/collections/{collection_id}/analytics", {
+      params: { path: { collection_id: collectionId! } },
+    })),
+    // follow running jobs; VA is polled by central every VA_POLL_SECONDS
+    refetchInterval: (q) => (q.state.data?.jobs.some((j) => ["pending", "sending", "running"].includes(j.status)) ? 5_000 : 30_000),
+  })
+}
+
+export const useSendExtVideoVa = () =>
+  useCentralMutation((api, { id, body }: { id: number; body: ExtVideoVaMeetingIn }) =>
+    unwrap<ExtVideoVaJob[]>(api.POST("/api/v1/extvideo/collections/{collection_id}/analytics", {
+      params: { path: { collection_id: id } }, body,
+    })), {
+    invalidate: ["extvideo"],
+    success: (jobs) => `${jobs.length} file${jobs.length === 1 ? "" : "s"} sent to Video Analytics`,
+  })
+
+export const useRetryExtVideoVa = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<ExtVideoVaJob>(api.POST("/api/v1/extvideo/analytics/{job_id}/retry", { params: { path: { job_id: id } } })), {
+    invalidate: ["extvideo"], success: "Sent to Video Analytics again",
+  })
+
+export const useStopExtVideoVa = () =>
+  useCentralMutation((api, id: number) =>
+    unwrap<ExtVideoVaJob>(api.POST("/api/v1/extvideo/analytics/{job_id}/stop", { params: { path: { job_id: id } } })), {
+    invalidate: ["extvideo"], success: "Stopped following the job",
   })
 
 // ---------------------------------------------------------------- Field Streams (plan 51)

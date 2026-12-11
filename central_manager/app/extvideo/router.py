@@ -16,9 +16,11 @@ from app.auth.principal import current
 from app.extapi import media
 from app.extvideo import ens_auth, services
 from app.extvideo.models import ExtVideoCollection, ExtVideoItem, ItemStatus
+from app.field import hooks as va_hooks
+from app.field.models import FieldHookJob
 from app.extvideo.schemas import (
     ClaimIn, ClaimOut, CollectionDetail, CollectionPage, CollectionSummary, CompleteIn, DeletedIn, DeletionOut, FailIn,
-    FailOut, ItemOut, LinkOut, ProgressIn, StatusOut,
+    FailOut, ItemOut, LinkOut, ProgressIn, StatusOut, VaJobOut, VaMeetingIn, VaRequestIn, VaStatusOut,
 )
 from app.nodes.models import MediaNode
 from app.runtime import service as rt
@@ -185,6 +187,96 @@ async def retry_item(item_id: str):
 @router.delete("/items/{item_id}", status_code=204, summary="Delete one file")
 async def delete_item(item_id: str):
     await services.delete_item(await _get_item(item_id))
+
+
+# ---------------------------------------------------------------- Video Analytics (57_ENS_VA_ANALYTICS_PLAN.md)
+
+
+def _va_on() -> bool:
+    return bool(rt.on("VA_ENABLED") and rt.value("VA_BASE_URL"))
+
+
+def _va_job(job, names: dict[str, str]) -> VaJobOut:
+    v = va_hooks.job_view(job)
+    return VaJobOut(id=job.id, item_id=job.item_id, filename=names.get(job.item_id or ""), process_id=job.process_id,
+                    modes=job.modes or [], status=v["status"], remote_status=v["remote_status"],
+                    detections=job.detections, last_error=job.last_error, created_at=job.created_at,
+                    finished_at=job.finished_at, created_by=job.created_by)
+
+
+async def _va_send(items: list[ExtVideoItem], body: VaRequestIn) -> list[VaJobOut]:
+    if not _va_on():
+        raise HTTPException(409, "Video Analytics is not enabled (Settings -> Integrations)")
+    overrides = body.model_dump(exclude={"modes", "rerun", "item_ids"}, exclude_none=True)
+    who = current().username[:128]
+    jobs = [await va_hooks.request_analysis(i, "operator", modes=body.modes, overrides=overrides, rerun=body.rerun,
+                                            created_by=who) for i in items]
+    return [_va_job(j, {i.id: i.original_filename for i in items}) for j in jobs]
+
+
+def main_recording(items: list[ExtVideoItem]) -> ExtVideoItem | None:
+    """The file sent by default: the room composite (it already holds every participant), else the longest file.
+    Sending every track would analyse the same scene several times (duplicate plate alerts on VA)."""
+    stored = [i for i in items if i.status == ItemStatus.COMPLETED]
+    composite = [i for i in stored if i.scope == "room_composite"]
+    pool = composite or stored
+    return max(pool, key=lambda i: (i.duration_seconds or 0, i.size_bytes or 0)) if pool else None
+
+
+@router.post("/items/{item_id}/analytics", response_model=VaJobOut, summary="Send one stored file to Video Analytics")
+async def item_analytics(item_id: str, body: VaRequestIn):
+    item = await _get_item(item_id)
+    if item.status != ItemStatus.COMPLETED:
+        raise HTTPException(409, "This file is not stored yet")
+    return (await _va_send([item], body))[0]
+
+
+@router.post("/collections/{collection_id}/analytics", response_model=list[VaJobOut],
+             summary="Send a meeting's recordings to Video Analytics (default: the main recording only)")
+async def collection_analytics(collection_id: int, body: VaMeetingIn):
+    c = await _collection(collection_id)
+    items = await ExtVideoItem.filter(collection_id=c.id).exclude(status=ItemStatus.DELETED)
+    if body.item_ids:
+        wanted = set(body.item_ids)
+        chosen = [i for i in items if i.id in wanted]
+        if len(chosen) != len(wanted):
+            raise HTTPException(404, "A chosen file is not part of this meeting")
+        if any(i.status != ItemStatus.COMPLETED for i in chosen):
+            raise HTTPException(409, "A chosen file is not stored yet")
+    else:
+        main = main_recording(items)
+        if main is None:
+            raise HTTPException(409, "No stored recording in this meeting yet")
+        chosen = [main]
+    return await _va_send(chosen, body)
+
+
+@router.get("/collections/{collection_id}/analytics", response_model=VaStatusOut,
+            summary="Video Analytics jobs of a meeting's files, newest first")
+async def collection_analytics_jobs(collection_id: int):
+    c = await _collection(collection_id)
+    items = await ExtVideoItem.filter(collection_id=c.id)
+    names = {i.id: i.original_filename for i in items}
+    jobs = await FieldHookJob.filter(kind="va", item_id__in=list(names)).order_by("-created_at")
+    return VaStatusOut(enabled=_va_on(), jobs=[_va_job(j, names) for j in jobs])
+
+
+async def _ens_job(job_id: int) -> FieldHookJob:
+    job = await FieldHookJob.get_or_none(id=job_id, kind="va")
+    if job is None or not job.item_id or not await ExtVideoItem.filter(
+            id=job.item_id, collection__source="ens").exists():
+        raise HTTPException(404, "Job not found")
+    return job
+
+
+@router.post("/analytics/{job_id}/retry", response_model=VaJobOut, summary="Send a failed / stopped job again")
+async def retry_analytics(job_id: int):
+    return _va_job(await va_hooks.retry_job(await _ens_job(job_id)), {})
+
+
+@router.post("/analytics/{job_id}/stop", response_model=VaJobOut, summary="Stop following a job (VA has no cancel)")
+async def stop_analytics(job_id: int):
+    return _va_job(await va_hooks.stop_va(await _ens_job(job_id)), {})
 
 
 # ---------------------------------------------------------------- media nodes
