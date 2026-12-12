@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from tortoise.transactions import in_transaction
 
+from app.eventstream import producers as live
 from app.assignments.models import AssignmentHistory, CameraAssignment
 from app.cameras.models import Camera, CameraStream, StreamStatus
 from app.nodes.models import SCHEDULABLE_STATES, MediaNode, NodeState
@@ -51,6 +52,7 @@ async def assign_camera(camera_id: int, node: MediaNode | None, reason: str) -> 
         assignment = await CameraAssignment.filter(camera_id=camera_id).select_for_update().first()
         if assignment is None:
             assignment = await CameraAssignment.create(camera_id=camera_id, generation=0)
+        previous_node_id = assignment.node_id
 
         await AssignmentHistory.filter(camera_id=camera_id, ended_at=None).update(ended_at=now)
 
@@ -69,6 +71,7 @@ async def assign_camera(camera_id: int, node: MediaNode | None, reason: str) -> 
             status_detail=f"{reason} -> {node.name}" if node else reason,
         )
 
+    live.assignment_changed(camera_id, previous_node_id, node, reason)
     logger.info(
         "Camera %s -> %s (generation %s, reason=%s)",
         camera_id, node.name if node else "unassigned", assignment.generation, reason,

@@ -131,6 +131,17 @@ class Settings(BaseSettings):
     # the outside server used to call the API (right unless central sits behind a proxy / NAT).
     EXT_PUBLIC_URL: str = ""
 
+    # ---------------- Real-time events for API clients over SSE (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md)
+    SSE_ENABLED: bool = True  # off = nothing is published or kept; the SSE links answer 404
+    SSE_REPLAY_EVENTS: int = 10000  # newest events kept in memory for Last-Event-ID replay
+    SSE_HISTORY_HOURS: int = 24  # event log kept this long (replay after longer gaps + the history endpoint)
+    SSE_QUEUE_MAX: int = 1000  # events waiting for one slow connection; beyond it the connection is closed
+    SSE_HEARTBEAT_SECONDS: int = 15
+    SSE_MOTION_MIN_GAP_SECONDS: int = 10  # at most one motion start per camera this often
+    SSE_STATUS_MIN_GAP_SECONDS: int = 5  # a flapping camera sends only its latest state this often
+    SSE_MAX_CONNECTIONS_DEFAULT: int = 5  # open SSE links per API client (the key's own value wins)
+    SSE_TICKET_TTL_SECONDS: int = 60  # one-use ticket for browsers (EventSource cannot send X-API-Key)
+
     # ---------------- External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
     # Files that did not come from our cameras (first source: ENS meeting recordings). Off = the ENS route answers 404.
     EXTVIDEO_ENABLED: bool = False

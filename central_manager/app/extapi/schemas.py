@@ -170,7 +170,10 @@ class ExtMe(BaseModel):
 
 # ---------------------------------------------------------------- admin (/api/v1/api-clients)
 
-CAPABILITIES = ("view", "publish")
+# view = stream API; publish = Field Streams; events / status / system / integrations = the real-time SSE links
+# (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md §6)
+CAPABILITIES = ("view", "publish", "events", "status", "system", "integrations")
+EVENT_CAPABILITIES = ("events", "status", "system", "integrations")
 VA_MODES = ("anpr", "frs", "crowd", "abandoned")
 
 
@@ -191,6 +194,25 @@ class ApiClientFieldOptions(BaseModel):
         if bad:
             raise ValueError(f"Unknown analytics mode(s) {bad}; allowed: {list(VA_MODES)}")
         return list(dict.fromkeys(v))
+
+
+class ApiClientEventOptions(BaseModel):
+    """Real-time event settings of one API client (42_EXTERNAL_EVENTS_SSE_PLAN.md §6)."""
+    links: bool = False  # signed snapshot / clip / live links inside events (phase 2)
+    motion_clips: bool = False  # clip links for motion events too (phase 2)
+    max_connections: int | None = Field(default=None, ge=1, le=100)  # None = SSE_MAX_CONNECTIONS_DEFAULT
+    types: list[str] = Field(default_factory=list, max_length=200)  # only these event types; empty = all
+
+    @field_validator("types")
+    @classmethod
+    def clean_types(cls, v: list[str]) -> list[str]:
+        import re
+
+        out = [t.strip() for t in v if t and t.strip()]
+        bad = [t for t in out if not re.fullmatch(r"[a-z0-9_.]{1,48}", t)]
+        if bad:
+            raise ValueError(f"Bad event type(s) {bad}")
+        return list(dict.fromkeys(out))
 
 
 def _check_capabilities(v: list[str] | None) -> list[str] | None:
@@ -222,6 +244,7 @@ class ApiClientIn(BaseModel):
     max_streams: int | None = Field(default=None, ge=1)
     capabilities: list[str] = Field(default_factory=lambda: ["view"])
     field_options: ApiClientFieldOptions = Field(default_factory=ApiClientFieldOptions)
+    event_options: ApiClientEventOptions = Field(default_factory=ApiClientEventOptions)
 
     @field_validator("capabilities")
     @classmethod
@@ -259,6 +282,7 @@ class ApiClientUpdate(BaseModel):
     max_streams: int | None = Field(default=None, ge=1)
     capabilities: list[str] | None = None
     field_options: ApiClientFieldOptions | None = None
+    event_options: ApiClientEventOptions | None = None
 
     @field_validator("capabilities")
     @classmethod
@@ -287,6 +311,7 @@ class ApiClientOut(BaseModel):
     max_streams: int | None
     capabilities: list[str] = Field(default_factory=lambda: ["view"])
     field_options: ApiClientFieldOptions = Field(default_factory=ApiClientFieldOptions)
+    event_options: ApiClientEventOptions = Field(default_factory=ApiClientEventOptions)
     links_not_before: datetime | None
     last_used_at: datetime | None
     last_ip: str | None
