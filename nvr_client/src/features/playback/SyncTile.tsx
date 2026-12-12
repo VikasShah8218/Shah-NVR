@@ -149,6 +149,13 @@ export const SyncTile = forwardRef<SyncTileHandle, {
     // a new video playlist (a reload from T) reloads the audio too; new function identities alone don't
   }, [hasAudio, src, tileTrick])
 
+  // pause at once (not at the next 250 ms tick): six tiles then stop together
+  useEffect(() => {
+    if (playing) return
+    videoRef.current?.pause()
+    audioRef.current?.pause()
+  }, [playing])
+
   // ---------------------------------------------------------------- follow the master clock
   useEffect(() => {
     if (unsupported) {
@@ -211,6 +218,8 @@ export const SyncTile = forwardRef<SyncTileHandle, {
       const action = video.seeking ? { kind: "none" as const, rate } : tileWall == null ? { kind: "seek" as const }
         : keys ? trickDriftAction(tileWall, T, rate, on, gop.current.ms)
         : driftAction(tileWall, T, rate, on, nudging.current)
+      // defaultPlaybackRate too: a playlist (re)load resets playbackRate to it, which left a reloaded tile at 1x
+      if (video.defaultPlaybackRate !== rate) video.defaultPlaybackRate = rate
       if (action.kind === "seek") {
         video.currentTime = target.time
         nudging.current = false
