@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from tortoise.expressions import Q, Subquery
 
+from app.eventstream import producers as live
 from app.assignments.models import CameraAssignment
 from app.cameras.models import Camera, CameraStream, StreamStatus
 from app.cameras.schemas import (
@@ -173,9 +174,15 @@ async def update_camera(camera_id: int, body: CameraUpdate):
         await check_camera_recording(mode, schedule_id)
         data["recording_schedule_id"] = schedule_id if mode == "schedule" else None
     if data:
+        was_enabled = camera.enabled
         await camera.update_from_dict(data).save()
         if data.get("enabled") is False:
             await CameraStream.filter(camera_id=camera.id).update(status=StreamStatus.DISABLED)
+        if "enabled" in data and data["enabled"] is not None and data["enabled"] != was_enabled:
+            live.camera_changed(camera, "enabled" if camera.enabled else "disabled")
+        others = [k for k in data if k != "enabled"]
+        if others:
+            live.camera_changed(camera, "updated", others)
     return await camera_to_out(camera)
 
 
@@ -189,6 +196,7 @@ async def delete_camera(camera_id: int):
             "their retention or storage space removes them.",
         )
     await camera.delete()
+    live.camera_changed(camera, "removed")
 
 
 # ---------------------------------------------------------------- streams

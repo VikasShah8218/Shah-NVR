@@ -3754,6 +3754,289 @@
         }
       }
     },
+    "/api/ext/v1/sse/ticket": {
+      "post": {
+        "tags": [
+          "External API: real-time events"
+        ],
+        "summary": "One-use ticket (60 s) for a browser EventSource: GET /sse/{link}?ticket=...",
+        "operationId": "sse_ticket_api_ext_v1_sse_ticket_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/sse/{link}": {
+      "get": {
+        "tags": [
+          "External API: real-time events"
+        ],
+        "summary": "Real-time events (Server-Sent Events): one group per link, or all allowed",
+        "operationId": "sse_api_ext_v1_sse__link__get",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          {
+            "name": "cameras",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Camera ids or ESSI names, comma list",
+              "title": "Cameras"
+            },
+            "description": "Camera ids or ESSI names, comma list"
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Event types, comma list",
+              "title": "Types"
+            },
+            "description": "Event types, comma list"
+          },
+          {
+            "name": "groups",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only on /sse/all: groups, comma list",
+              "title": "Groups"
+            },
+            "description": "Only on /sse/all: groups, comma list"
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browsers: ticket from POST /sse/ticket",
+              "title": "Ticket"
+            },
+            "description": "Browsers: ticket from POST /sse/ticket"
+          },
+          {
+            "name": "last_event_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the Last-Event-ID header",
+              "title": "Last Event Id"
+            },
+            "description": "Same as the Last-Event-ID header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ext/v1/events": {
+      "get": {
+        "tags": [
+          "External API: real-time events"
+        ],
+        "summary": "Event history (24 h): for gaps longer than the replay",
+        "operationId": "history_api_ext_v1_events_get",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "events | status | system | integrations",
+              "title": "Group"
+            },
+            "description": "events | status | system | integrations"
+          },
+          {
+            "name": "since_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Since Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Types"
+            }
+          },
+          {
+            "name": "cameras",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cameras"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/extvideo/status": {
       "get": {
         "tags": [
@@ -11740,6 +12023,44 @@
         ],
         "title": "AnalyticsRuleOut"
       },
+      "ApiClientEventOptions": {
+        "properties": {
+          "links": {
+            "type": "boolean",
+            "title": "Links",
+            "default": false
+          },
+          "motion_clips": {
+            "type": "boolean",
+            "title": "Motion Clips",
+            "default": false
+          },
+          "max_connections": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Connections"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Types"
+          }
+        },
+        "type": "object",
+        "title": "ApiClientEventOptions",
+        "description": "Real-time event settings of one API client (42_EXTERNAL_EVENTS_SSE_PLAN.md \u00a76)."
+      },
       "ApiClientFieldOptions": {
         "properties": {
           "gis": {
@@ -11895,6 +12216,9 @@
           },
           "field_options": {
             "$ref": "#/components/schemas/ApiClientFieldOptions"
+          },
+          "event_options": {
+            "$ref": "#/components/schemas/ApiClientEventOptions"
           }
         },
         "type": "object",
@@ -12015,6 +12339,9 @@
           },
           "field_options": {
             "$ref": "#/components/schemas/ApiClientFieldOptions"
+          },
+          "event_options": {
+            "$ref": "#/components/schemas/ApiClientEventOptions"
           },
           "links_not_before": {
             "anyOf": [
@@ -12298,6 +12625,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ApiClientFieldOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiClientEventOptions"
               },
               {
                 "type": "null"
@@ -16667,6 +17004,82 @@
         "title": "EventCreate",
         "description": "Mark an event on a camera. Default: a moment, now. `ongoing` starts an event that is ended later\n(POST /events/{id}/end, or automatically after EVENT_MAX_SECONDS)."
       },
+      "EventItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "group",
+          "type",
+          "time",
+          "camera",
+          "state",
+          "event_id",
+          "severity",
+          "data"
+        ],
+        "title": "EventItem"
+      },
       "EventOut": {
         "properties": {
           "id": {
@@ -16770,6 +17183,34 @@
           "updated_at"
         ],
         "title": "EventOut"
+      },
+      "EventPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_since_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Since Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_since_id"
+        ],
+        "title": "EventPage"
       },
       "EventProbeOut": {
         "properties": {
@@ -20966,6 +21407,17 @@
           "nodes"
         ],
         "title": "LevelOut"
+      },
+      "Link": {
+        "type": "string",
+        "enum": [
+          "events",
+          "status",
+          "system",
+          "integrations",
+          "all"
+        ],
+        "title": "Link"
       },
       "LinkOut": {
         "properties": {
@@ -25812,6 +26264,25 @@
           "message"
         ],
         "title": "TestOut"
+      },
+      "TicketOut": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "title": "Ticket"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "expires_at"
+        ],
+        "title": "TicketOut"
       },
       "TimelineOut": {
         "properties": {

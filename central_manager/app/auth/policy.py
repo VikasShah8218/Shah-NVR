@@ -230,6 +230,8 @@ def rule_for(method: str, path: str) -> Rule | None:
         return INTERNAL
     if path.startswith("/api/ext/v1/vod/"):  # signed playback links: the token in the URL is the authority
         return PUBLIC
+    if path.startswith("/api/ext/v1/sse/") and path != "/api/ext/v1/sse/ticket":
+        return PUBLIC  # SSE links check X-API-Key or a one-use ticket themselves (42_EXTERNAL_EVENTS_SSE_PLAN.md §2)
     if path.startswith("/api/ext/v1/"):  # external API: X-API-Key of an outside application
         return EXTERNAL
     if path.startswith("/api/field/v1/"):  # Field Streams client API: X-API-Key of a publishing application

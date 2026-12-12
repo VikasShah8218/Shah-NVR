@@ -13,6 +13,7 @@ from app.nodeauth import service as nodeauth
 from app.assignments.models import CameraAssignment
 from app.cameras.models import CameraStream
 from app.cameras.utils import build_source_url
+from app.eventstream import producers as live
 from app.nodes import volumes as vol
 from app.nodes.models import MediaNode, NodeState, StorageVolume
 from app.nodes.schemas import (
@@ -441,9 +442,20 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
     await _get_node(node_id)
     owned = set(await CameraAssignment.filter(node_id=node_id).values_list("camera_id", flat=True))
     now = utcnow()
+    # real-time status events (42_EXTERNAL_EVENTS_SSE_PLAN.md §3.2): each reported camera's stream states before
+    reported = sorted({i.camera_id for i in body.items if i.camera_id in owned})
+    before: dict[int, dict[str, str]] = {}
+    for cid, profile, st in await CameraStream.filter(camera_id__in=reported).values_list(
+            "camera_id", "profile", "status") if reported else []:
+        before.setdefault(cid, {})[profile] = st
+    after = {cid: dict(profiles) for cid, profiles in before.items()}
+    details: dict[int, str | None] = {}
     for item in body.items:
         if item.camera_id not in owned:
             continue
+        if item.camera_id in after and item.profile in after[item.camera_id]:
+            after[item.camera_id][item.profile] = item.status
+            details[item.camera_id] = item.detail
         fields = dict(
             status=item.status,
             status_detail=item.detail,
@@ -468,3 +480,4 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
         from app.field.services import on_stream_status
 
         await on_stream_status(node_id, [i for i in body.items if i.camera_id in owned])
+    live.stream_changes(before, after, details)

@@ -58,6 +58,8 @@ from app.schedules.router import router as schedules_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
 from app.nodes.services import node_health_tick
+from app.eventstream import bus as event_bus
+from app.eventstream.router import router as eventstream_router
 from app.onvif.router import router as onvif_router
 from app.onvif.encoder_router import router as encoder_router
 from app.onvif.ptz_router import router as ptz_router
@@ -112,7 +114,9 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("field-sweep", 5, field_sweep_tick)),
             asyncio.create_task(run_periodic("field-hooks", 5, field_hook_tick)),
             asyncio.create_task(run_periodic("runtime-settings", 30, runtime_settings.refresh_tick)),
+            asyncio.create_task(run_periodic("event-log-prune", 600, event_bus.prune_tick)),
         ]
+        await event_bus.start()  # real-time events for API clients (42_EXTERNAL_EVENTS_SSE_PLAN.md)
         await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
         check_provider_setting()
         media_links.check_settings()
@@ -132,6 +136,7 @@ async def lifespan(app: FastAPI):
         finally:
             for t in tasks:
                 t.cancel()
+            await event_bus.stop()
             await asyncio.gather(*tasks, return_exceptions=True)
             if auth_provider is not None:
                 set_provider(None)
@@ -171,6 +176,7 @@ for r in (
     camera_names_router,
     media_token_router,
     ext_router,
+    eventstream_router,
     extvideo_router,
     ens_router,
     field_router,
