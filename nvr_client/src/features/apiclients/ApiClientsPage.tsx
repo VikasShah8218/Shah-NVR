@@ -51,7 +51,23 @@ type Draft = {
   access: "lan" | "public"
   capabilities: string[] // "view" (external stream API) / "publish" (Field Streams: push video in)
   field: FieldDraft
+  events: EventsDraft
 }
+
+/** Real-time events over SSE (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md §6). */
+type EventsDraft = {
+  max_connections: string // "" = server default
+  types: string // comma list; "" = all
+  links: boolean // phase 2: kept as it is
+  motion_clips: boolean
+}
+const EVENTS_EMPTY: EventsDraft = { max_connections: "", types: "", links: false, motion_clips: false }
+const EVENT_GROUPS: { key: string; label: string; hint: string; extra?: boolean }[] = [
+  { key: "events", label: "Camera events", hint: "motion, tamper, video loss, inputs, analytics, operator marks" },
+  { key: "status", label: "Camera status", hint: "online / offline, recording started / stopped, moved, added / removed" },
+  { key: "system", label: "System", hint: "nodes, storage, failover", extra: true },
+  { key: "integrations", label: "Integrations", hint: "Field Streams, ENS, VA jobs, clips ready", extra: true },
+]
 
 type FieldDraft = {
   gis: boolean
@@ -67,7 +83,7 @@ const FIELD_EMPTY: FieldDraft = { gis: false, va: false, va_modes: "anpr", sourc
 const EMPTY: Draft = {
   name: "", description: "", enabled: true, expires: "", all_cameras: false, scopes: [],
   protocols: PROTOCOLS.map((p) => p.key), allowed_ips: "", link_ttl_hours: "2", access: "lan",
-  capabilities: ["view"], field: FIELD_EMPTY,
+  capabilities: ["view"], field: FIELD_EMPTY, events: EVENTS_EMPTY,
 }
 
 function toDraft(c: ApiClient): Draft {
@@ -80,6 +96,11 @@ function toDraft(c: ApiClient): Draft {
       gis: !!c.field_options?.gis, va: !!c.field_options?.va, va_modes: (c.field_options?.va_modes ?? ["anpr"]).join(", "),
       source_label: c.field_options?.source_label ?? "", generated_by: c.field_options?.generated_by ?? "",
       retention_days: String(c.field_options?.retention_days ?? 30),
+    },
+    events: {
+      max_connections: c.event_options?.max_connections ? String(c.event_options.max_connections) : "",
+      types: (c.event_options?.types ?? []).join(", "),
+      links: !!c.event_options?.links, motion_clips: !!c.event_options?.motion_clips,
     },
   }
 }
@@ -98,6 +119,11 @@ function toBody(d: Draft) {
       va_modes: d.field.va_modes.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean),
       source_label: d.field.source_label.trim(), generated_by: d.field.generated_by.trim() || "SATARK",
       retention_days: Math.max(1, Math.round(Number(d.field.retention_days) || 30)),
+    },
+    event_options: {
+      max_connections: Number(d.events.max_connections) > 0 ? Math.min(100, Math.round(Number(d.events.max_connections))) : null,
+      types: d.events.types.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean),
+      links: d.events.links, motion_clips: d.events.motion_clips,
     },
   }
 }
@@ -247,6 +273,7 @@ function ClientForm({ client, onCreated, onRotated, onDeleted }: {
       </section>
 
       <FieldSection d={d} set={set} />
+      <EventsSection d={d} set={set} />
 
       <section className="space-y-3">
         <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
@@ -459,6 +486,49 @@ function FieldSection({ d, set }: { d: Draft; set: <K extends keyof Draft>(k: K,
             <Label htmlFor="fo-days">Keep recordings / clips (days)</Label>
             <Input id="fo-days" type="number" min={1} max={3650} value={d.field.retention_days} onChange={(e) => f("retention_days", e.target.value)} />
           </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Real-time events (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md): one SSE link per group the key allows. */
+function EventsSection({ d, set }: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void }) {
+  const toggle = (cap: string, on: boolean) => set("capabilities", on ? [...new Set([...d.capabilities, cap])] : d.capabilities.filter((x) => x !== cap))
+  const e = (k: keyof EventsDraft, v: EventsDraft[keyof EventsDraft]) => set("events", { ...d.events, [k]: v })
+  const any = EVENT_GROUPS.some((g) => d.capabilities.includes(g.key))
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-medium">Real-time events (SSE)</h3>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {EVENT_GROUPS.map((g) => (
+          <label key={g.key} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">
+                {g.label}{g.extra && <Badge variant="outline" className="ml-2 align-middle">extra</Badge>}
+              </span>
+              <span className="block text-xs text-muted-foreground">{g.hint}</span>
+              <code className="block truncate text-[11px] text-muted-foreground">/api/ext/v1/sse/{g.key}</code>
+            </span>
+            <Switch checked={d.capabilities.includes(g.key)} onCheckedChange={(v) => toggle(g.key, v)} />
+          </label>
+        ))}
+      </div>
+      {any && (
+        <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-types">Only these event types (optional)</Label>
+            <Input id="ev-types" value={d.events.types} placeholder="tamper, video_loss, camera.offline" onChange={(x) => e("types", x.target.value)} />
+            <p className="text-xs text-muted-foreground">Empty = every type of the allowed groups.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-conn">Open links at once</Label>
+            <Input id="ev-conn" type="number" min={1} max={100} value={d.events.max_connections} placeholder="5" onChange={(x) => e("max_connections", x.target.value)} />
+            <p className="text-xs text-muted-foreground">Empty = server default. All groups in one connection: /api/ext/v1/sse/all.</p>
+          </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Only this client's cameras are sent. A client that reconnects with Last-Event-ID gets what it missed (24 h history).
+          </p>
         </div>
       )}
     </section>

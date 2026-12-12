@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     #   legacy: the old Authentication-Server (AUTH_SERVER, AUTH_KEY HS256, login proxied by central)
     #   oidc:   the new Auth Server through auth_sdk (ES256 + JWKS, events; clients sign in on its login page)
     AUTH_PROVIDER: str = "legacy"
+    # SECURITY_HARDENING_PLAN P6 (assessment M1): admin comes only from SNVR's "*" permission. True = the old rule
+    # (a role named "Admin" is admin too); only as a short bridge while the Auth Server roles are fixed.
+    AUTH_ADMIN_BY_ROLE_NAME: bool = False
+    # P7: Swagger /docs, /redoc and /openapi.json (switch off in production, assessment L1)
+    DOCS_ENABLED: bool = True
     AUTH_ISSUER: str = "http://localhost:5181"  # exactly the new Auth Server's ISSUER
     AUTH_API_URL: str = ""  # where central reaches it when that differs from the issuer (empty = issuer)
     AUTH_OIDC_CLIENT_ID: str = "snvr-a"  # confidential server client: events.read permissions.read users.read
@@ -113,6 +118,9 @@ class Settings(BaseSettings):
     NODE_ENROLL_SECRET: str = ""  # the same in every node's .env; only used to register and receive the node key
     NODE_AUTH_SKEW_SECONDS: int = 300  # allowed clock difference for a signed call
     NODE_ENROLL_APPROVAL: bool = False  # a brand-new node name waits (OFFLINE) until an admin activates it
+    # SECURITY_HARDENING_PLAN P1: with AUTH_ENABLED, NODE_AUTH=log is honoured only until this date (YYYY-MM-DD, at
+    # most 7 days ahead); otherwise (and for NODE_AUTH=off) node calls are checked as if NODE_AUTH=enforce.
+    NODE_AUTH_LOG_UNTIL: str = ""
     NODE_TOKEN_TTL_SECONDS: int = 600  # node-page token for web / desktop (status, logs, segments)
     EXT_LINK_TTL_DEFAULT: int = 7200
     EXT_VOD_TTL_MAX: int = 43200  # recorded links: range length + 1 h, capped here
@@ -122,6 +130,17 @@ class Settings(BaseSettings):
     # Central's address in the recorded-video links it returns (e.g. "http://192.168.1.3:8000"). Empty = the address
     # the outside server used to call the API (right unless central sits behind a proxy / NAT).
     EXT_PUBLIC_URL: str = ""
+
+    # ---------------- Real-time events for API clients over SSE (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md)
+    SSE_ENABLED: bool = True  # off = nothing is published or kept; the SSE links answer 404
+    SSE_REPLAY_EVENTS: int = 10000  # newest events kept in memory for Last-Event-ID replay
+    SSE_HISTORY_HOURS: int = 24  # event log kept this long (replay after longer gaps + the history endpoint)
+    SSE_QUEUE_MAX: int = 1000  # events waiting for one slow connection; beyond it the connection is closed
+    SSE_HEARTBEAT_SECONDS: int = 15
+    SSE_MOTION_MIN_GAP_SECONDS: int = 10  # at most one motion start per camera this often
+    SSE_STATUS_MIN_GAP_SECONDS: int = 5  # a flapping camera sends only its latest state this often
+    SSE_MAX_CONNECTIONS_DEFAULT: int = 5  # open SSE links per API client (the key's own value wins)
+    SSE_TICKET_TTL_SECONDS: int = 60  # one-use ticket for browsers (EventSource cannot send X-API-Key)
 
     # ---------------- External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md)
     # Files that did not come from our cameras (first source: ENS meeting recordings). Off = the ENS route answers 404.
@@ -135,6 +154,9 @@ class Settings(BaseSettings):
 
     EXTVIDEO_TTL_DAYS: int = 30  # delete files N days after they completed (0 = keep)
     EXTVIDEO_LINK_TTL_SECONDS: int = 21600  # signed play / download links (MEDIA_AUTH on)
+    # ENS recordings -> Video Analytics (docs/ESSI-Service-doc/57_ENS_VA_ANALYTICS_PLAN.md)
+    EXTVIDEO_VA_LINK_TTL: int = 3600  # signed MP4 link VA's worker downloads (Satark uses FIELD_VA_LINK_TTL)
+    EXTVIDEO_VA_RETAIN_DAYS: int = 30  # a file sent to VA is kept at least this long (evidence)
     EXTVIDEO_LEASE_SECONDS: int = 300  # a node's claim on a download; renewed by its progress reports
     # ENS handoff: the contract of docs/essi-service-integration/ENS_VMS_INTEGRATION.md, never change it
     ENS_HMAC_SECRET: str = ""  # shared with ENS (VMS_API_HMAC_SECRET there); never commit it

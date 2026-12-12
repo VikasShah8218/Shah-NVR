@@ -9,9 +9,10 @@ import {
   useExtVideoCollection,
   useExtVideoCollections,
   useExtVideoStatus,
+  useExtVideoVa,
   useRetryExtVideo,
 } from "@/api/queries"
-import type { ExtVideoCollection, ExtVideoItem } from "@/api/types"
+import type { ExtVideoCollection, ExtVideoItem, ExtVideoVaJob } from "@/api/types"
 import { ConfirmDialog, EmptyState, ErrorState, Loading, PageHeader } from "@/components/common"
 import { Pager } from "@/components/Pager"
 import { Badge } from "@/components/ui/badge"
@@ -27,6 +28,7 @@ import { formatBytes } from "@/lib/format"
 import { fmtDateTime } from "@/lib/time"
 import { useClampPage, usePaged } from "@/lib/usePaged"
 import { cn } from "@/lib/utils"
+import { latestJobs, VaJobBadge, VaSection } from "./VaPanel"
 
 /** External Video Store (docs/ESSI-Service-doc/30_EXTERNAL_VIDEO_STORE_PLAN.md §7): files from other systems.
  *  First source: ENS meeting recordings (the whole meeting, each participant, screen shares). */
@@ -228,6 +230,9 @@ function CollectionSheet({ id, onClose }: { id: number | null; onClose: () => vo
   const [confirm, setConfirm] = useState<{ kind: "item"; item: ExtVideoItem } | { kind: "all" } | null>(null)
   const manage = can(Perm.EXTVIDEO_MANAGE)
   const c = q.data
+  const ens = c?.source === "ens"
+  const va = useExtVideoVa(ens && c ? c.id : null)
+  const vaByFile = latestJobs(va.data?.jobs)
 
   const play = async (item: ExtVideoItem) => {
     try {
@@ -284,13 +289,15 @@ function CollectionSheet({ id, onClose }: { id: number | null; onClose: () => vo
               {c.files.length === 0 ? <p className="text-sm text-muted-foreground">No files.</p> : (
                 <ul className="divide-y rounded-lg border">
                   {c.files.map((f) => (
-                    <FileRow key={f.id} f={f} manage={manage} active={playing?.item.id === f.id}
+                    <FileRow key={f.id} f={f} manage={manage} active={playing?.item.id === f.id} vaJob={vaByFile.get(f.id)}
                       onPlay={() => play(f)} onDownload={() => download(f)}
                       onRetry={() => retry.mutate(f.id)} onDelete={() => setConfirm({ kind: "item", item: f })} />
                   ))}
                 </ul>
               )}
             </section>
+
+            {ens && <VaSection c={c} manage={manage} label={fileLabel} />}
 
             {c.participants.length > 0 && (
               <section>
@@ -352,8 +359,8 @@ function fileLabel(f: ExtVideoItem): string {
   return f.participant_name ? `${scope}: ${f.participant_name}` : scope
 }
 
-function FileRow({ f, manage, active, onPlay, onDownload, onRetry, onDelete }: {
-  f: ExtVideoItem; manage: boolean; active: boolean
+function FileRow({ f, manage, active, vaJob, onPlay, onDownload, onRetry, onDelete }: {
+  f: ExtVideoItem; manage: boolean; active: boolean; vaJob?: ExtVideoVaJob
   onPlay: () => void; onDownload: () => void; onRetry: () => void; onDelete: () => void
 }) {
   const Icon = SCOPE[f.scope ?? ""]?.icon ?? Video
@@ -369,6 +376,7 @@ function FileRow({ f, manage, active, onPlay, onDownload, onRetry, onDelete }: {
             <Badge variant="outline" className={STATUS_TONE[f.status]}>
               {STATUS_LABEL[f.status] ?? f.status}{progress != null ? ` ${progress}%` : ""}
             </Badge>
+            {vaJob && <VaJobBadge job={vaJob} />}
           </div>
           <div className="truncate text-xs text-muted-foreground" title={f.original_filename}>{f.original_filename}</div>
           <div className="text-xs text-muted-foreground">

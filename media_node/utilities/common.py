@@ -21,3 +21,19 @@ async def run_periodic(name: str, interval: float, func: Callable[[], Awaitable[
         except Exception:
             logger.exception("Background loop '%s' failed", name)
         await asyncio.sleep(interval)
+
+
+class OutsideRoot(ValueError):
+    """A stored relative path that points outside its storage root (SECURITY_HARDENING_PLAN P8)."""
+
+
+def inside(root, rel: str):
+    """root / rel, refused when rel is absolute or climbs out with "..": every read / serve / write path uses it."""
+    import os
+    from pathlib import Path
+
+    base = os.path.normpath(os.path.abspath(str(root)))
+    full = os.path.normpath(os.path.join(base, str(rel)))
+    if os.path.isabs(str(rel)) or Path(str(rel)).drive or os.path.commonpath([base, full]) != base or full == base:
+        raise OutsideRoot(f"path {rel!r} is outside {base}")
+    return Path(root) / rel

@@ -15,6 +15,7 @@ from app.cameras.models import Camera
 from app.extapi import keys, media
 from app.extapi.models import ApiClient, ApiClientScope
 from app.extapi.schemas import (
+    ApiClientEventOptions,
     ApiClientFieldOptions,
     ApiClientIn,
     ApiClientKeyOut,
@@ -72,7 +73,8 @@ async def _out(clients: list[ApiClient]) -> list[ApiClientOut]:
         expires_at=c.expires_at, all_cameras=c.all_cameras, scopes=scopes[c.id], protocols=c.protocols or [],
         allowed_ips=c.allowed_ips or [], link_ttl_seconds=c.link_ttl_seconds, access=c.access,
         max_streams=c.max_streams, capabilities=c.capabilities or ["view"],
-        field_options=ApiClientFieldOptions(**(c.field_options or {})), links_not_before=c.links_not_before, last_used_at=c.last_used_at,
+        field_options=ApiClientFieldOptions(**(c.field_options or {})),
+        event_options=ApiClientEventOptions(**(c.event_options or {})), links_not_before=c.links_not_before, last_used_at=c.last_used_at,
         last_ip=c.last_ip, request_count=c.request_count, created_by=c.created_by, created_at=c.created_at,
         updated_at=c.updated_at) for c in clients]
 
@@ -121,7 +123,8 @@ async def create_client(body: ApiClientIn):
             expires_at=body.expires_at, all_cameras=body.all_cameras, protocols=body.protocols,
             allowed_ips=_networks(body.allowed_ips), link_ttl_seconds=body.link_ttl_seconds, access=body.access,
             max_streams=body.max_streams, capabilities=body.capabilities,
-            field_options=body.field_options.model_dump(), created_by=current().username[:128])
+            field_options=body.field_options.model_dump(),
+            event_options=body.event_options.model_dump(), created_by=current().username[:128])
         await _set_scopes(client, [] if body.all_cameras else body.scopes)
     return ApiClientKeyOut(client=(await _out([client]))[0], api_key=key)
 
@@ -141,7 +144,8 @@ async def update_client(client_id: int, body: ApiClientUpdate):
         await _check_name(data["name"], client.id)
     if "allowed_ips" in data:
         data["allowed_ips"] = _networks(data["allowed_ips"] or [])
-    for field in ("enabled", "all_cameras", "protocols", "link_ttl_seconds", "access", "capabilities", "field_options"):
+    for field in ("enabled", "all_cameras", "protocols", "link_ttl_seconds", "access", "capabilities", "field_options",
+                  "event_options"):
         if field in data and data[field] is None:
             data.pop(field)  # not nullable: null = leave unchanged
     async with in_transaction():

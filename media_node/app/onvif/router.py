@@ -22,19 +22,23 @@ from app.onvif.schemas import (ClockOut, DeviceIn, DeviceStateOut, DiscoveredDev
 from app.onvif.profile_g import ProfileGClient
 from app.onvif.services import OnvifDevice
 from app.onvif.soap import OnvifError
+from app.onvif.targets import check_target, check_url
 from app.onvif import encoder
 from app.onvif.encoder_schemas import EncoderValues, EncoderState, EncoderResult
 from pydantic import Field
 
 router = APIRouter(prefix="/api/v1/onvif", tags=["ONVIF"], dependencies=[Depends(nodeauth.require_central)])
 logger = logging.getLogger("node.onvif")
-_STATUS = {"not_authorized": 401, "unreachable": 504, "not_supported": 501, "fault": 502}
+_STATUS = {"not_authorized": 401, "unreachable": 504, "not_supported": 501, "fault": 502, "bad_target": 400}
 
 
 @asynccontextmanager
 async def device(body: DeviceIn) -> AsyncIterator[OnvifDevice]:
     """Open the device; turn ONVIF errors into HTTP errors with a stable code."""
     try:
+        check_target(body.host, body.port)  # SECURITY_HARDENING_PLAN P2: never a proxy into this node / odd hosts
+        if body.xaddr:
+            check_url(body.xaddr, body.host)
         async with OnvifDevice(body.host, body.port, body.username, body.password, xaddr=body.xaddr) as dev:
             yield dev
     except OnvifError as exc:

@@ -194,6 +194,11 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/extvideo/items/{item_id}/link"): any_of(P.EXTVIDEO_VIEW, audit="extvideo.play"),
     ("POST", "/api/v1/extvideo/items/{item_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
     ("DELETE", "/api/v1/extvideo/items/{item_id}"): any_of(P.EXTVIDEO_MANAGE),
+    ("POST", "/api/v1/extvideo/items/{item_id}/analytics"): any_of(P.EXTVIDEO_MANAGE, audit="extvideo.va"),
+    ("POST", "/api/v1/extvideo/collections/{collection_id}/analytics"): any_of(P.EXTVIDEO_MANAGE, audit="extvideo.va"),
+    ("GET", "/api/v1/extvideo/collections/{collection_id}/analytics"): any_of(P.EXTVIDEO_VIEW, P.EXTVIDEO_MANAGE),
+    ("POST", "/api/v1/extvideo/analytics/{job_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
+    ("POST", "/api/v1/extvideo/analytics/{job_id}/stop"): any_of(P.EXTVIDEO_MANAGE),
     # ---------------------------------------------------------------- Field Streams (51_FIELD_STREAMS_PLAN.md)
     ("GET", "/api/v1/field/status"): any_of(P.FIELD_VIEW, P.FIELD_MANAGE),
     ("GET", "/api/v1/field/broadcasts"): any_of(P.FIELD_VIEW),
@@ -225,6 +230,8 @@ def rule_for(method: str, path: str) -> Rule | None:
         return INTERNAL
     if path.startswith("/api/ext/v1/vod/"):  # signed playback links: the token in the URL is the authority
         return PUBLIC
+    if path.startswith("/api/ext/v1/sse/") and path != "/api/ext/v1/sse/ticket":
+        return PUBLIC  # SSE links check X-API-Key or a one-use ticket themselves (42_EXTERNAL_EVENTS_SSE_PLAN.md §2)
     if path.startswith("/api/ext/v1/"):  # external API: X-API-Key of an outside application
         return EXTERNAL
     if path.startswith("/api/field/v1/"):  # Field Streams client API: X-API-Key of a publishing application

@@ -22,6 +22,8 @@ from app.mediaauth.router import router as mediaauth_router
 from app.mediaauth.service import prune as _media_prune
 from app.node.router import ping_router, router as node_router
 from app.nodeauth import service as nodeauth
+from fastapi.responses import JSONResponse
+from utilities.common import OutsideRoot
 from app.node.services import check_public_host, heartbeat_tick, load_local_state, register, stream_status_tick
 from app.node.utils import central
 from app.onvif.event_watch import events_supervisor_tick, stop_all as stop_camera_events
@@ -114,7 +116,14 @@ async def lifespan(app: FastAPI):
             await central.close()
 
 
-app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan,
+              **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
+
+
+@app.exception_handler(OutsideRoot)
+async def _outside_root(request, exc):  # SECURITY_HARDENING_PLAN P8: a bad stored path is "not found", never served
+    logger.error("Refused %s: %s", request.url.path, exc)
+    return JSONResponse({"detail": "Not found"}, status_code=404)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip().rstrip("/") for o in settings.CORS_ORIGINS.split(",") if o.strip()],
                    allow_methods=["GET"], allow_headers=["*"])
 app.include_router(ping_router)

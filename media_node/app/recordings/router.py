@@ -23,6 +23,7 @@ from app.nodeauth import service as nodeauth
 from app.recordings.models import LocalSegment
 from app.recordings.schemas import LocalSegmentOut, LocalSegmentPage
 from app.recordings.services import file_exists, read_slice
+from utilities.common import inside
 from app.recordings.thumbnails import ThumbnailError, clamp_width, thumb_slot, thumbnails
 from app.recordings.utils import (
     Mp4IndexError,
@@ -106,7 +107,7 @@ async def media_keyframes(segment_id: UUID, index: int, count: int = Query(defau
     start, end = seg.parts[index]["o"], last["o"] + last["s"]
     try:
         data = await asyncio.to_thread(
-            keyframe_segment, root / seg.rel_path, seg.init_size, start, end, seg.tracks, seg.start_time, index + 1,
+            keyframe_segment, inside(root, seg.rel_path), seg.init_size, start, end, seg.tracks, seg.start_time, index + 1,
         )
     except Mp4IndexError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No keyframes: {exc}") from exc
@@ -117,7 +118,7 @@ async def media_keyframes(segment_id: UUID, index: int, count: int = Query(defau
 async def media_file(segment_id: UUID):
     seg, root = await _segment(segment_id)
     filename = f"cam{seg.camera_id}_{seg.profile}_{seg.start_time:%Y%m%dT%H%M%SZ}.mp4"
-    return FileResponse(root / seg.rel_path, media_type="video/mp4", filename=filename)
+    return FileResponse(inside(root, seg.rel_path), media_type="video/mp4", filename=filename)
 
 
 @router.get("/media/{segment_id}/audio.aac", summary="AAC rendition of a recording's first audio track")
@@ -130,7 +131,7 @@ async def media_audio(segment_id: UUID, start_ms: int = 0, duration_ms: int | No
     duration_ms = remaining if duration_ms is None else min(max(duration_ms, 1), remaining)
     command = [
         settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "error",
-        "-ss", f"{start_ms / 1000:.3f}", "-i", str(root / seg.rel_path),
+        "-ss", f"{start_ms / 1000:.3f}", "-i", str(inside(root, seg.rel_path)),
         "-t", f"{duration_ms / 1000:.3f}", "-map", "0:a:0", "-vn",
         "-c:a", "aac", "-b:a", "128k", "-f", "adts", "pipe:1",
     ]
@@ -168,7 +169,7 @@ async def media_thumb(segment_id: UUID, at_ms: int = 0, w: int | None = None):
     except ValueError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     try:
-        data = await thumbnails.get(seg.id, root / seg.rel_path, slot, slot_ms, clamp_width(w))
+        data = await thumbnails.get(seg.id, inside(root, seg.rel_path), slot, slot_ms, clamp_width(w))
     except FileNotFoundError as exc:
         logger.error("FFmpeg is unavailable at %s", settings.FFMPEG_BIN)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Thumbnail generator is not installed") from exc

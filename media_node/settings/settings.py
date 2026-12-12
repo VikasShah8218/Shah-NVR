@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     STATUS_INTERVAL_SECONDS: int = 10
     EVENT_INTERVAL_SECONDS: int = 5
     DELETION_INTERVAL_SECONDS: int = 60
+    # ONVIF API targets (docs/SECURITY_HARDENING_PLAN.md P2): loopback cameras refused when MEDIA_AUTH is on (dev
+    # simulators: leave MEDIA_AUTH off or set ONVIF_ALLOW_LOOPBACK); this node's own ports always refused; optional
+    # comma-separated camera networks (CIDR) the add-camera / probe / snapshot routes may reach (empty = any LAN host)
+    ONVIF_ALLOW_LOOPBACK: bool = False
+    ONVIF_ALLOWED_NETS: str = ""
     ONVIF_CHECK_INTERVAL_SECONDS: float = 300  # camera reachable + clock offset (no login, see app/onvif/health.py)
     # Camera events from ONVIF PullPoint (docs/ONVIF_EVENTS_PLAN.md §5): node-wide switch, start-up pacing, timing
     ONVIF_EVENTS_ENABLED: bool = True
@@ -124,6 +129,10 @@ class Settings(BaseSettings):
     NODE_AUTH: str = "off"
     NODE_ENROLL_SECRET: str = ""
     NODE_AUTH_SKEW_SECONDS: int = 300
+    DOCS_ENABLED: bool = True  # SECURITY_HARDENING_PLAN P7: /docs + /openapi.json (off in production)
+    # SECURITY_HARDENING_PLAN P1: with MEDIA_AUTH on (a secured site), NODE_AUTH=log is honoured only until this date
+    # (YYYY-MM-DD, at most 7 days ahead); otherwise (and for off) incoming central calls are checked as enforce.
+    NODE_AUTH_LOG_UNTIL: str = ""
     # Browser origins allowed to read this node's API (web client). Comma list; "*" = any (the old behaviour).
     CORS_ORIGINS: str = "*"
     # Recorded HLS keeps playing past the link's expiry while the player keeps fetching (D-E9, §6.5)

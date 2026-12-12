@@ -37,7 +37,8 @@ async def search_groups(page: PageParams = Depends(), q: str = Query(min_length=
 
 @router.post("/assign", response_model=AssignOut, summary="Move cameras into a group (group_id null = no group)")
 async def assign(body: AssignIn):
-    return AssignOut(updated=await services.assign_cameras(body.camera_ids, body.group_id))
+    ids = await scope.visible_camera_ids(body.camera_ids)  # P4: never move cameras the caller cannot see
+    return AssignOut(updated=await services.assign_cameras(ids, body.group_id))
 
 
 @router.post("", response_model=GroupDetail, status_code=status.HTTP_201_CREATED)

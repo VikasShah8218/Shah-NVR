@@ -21,7 +21,7 @@ from app.auth import scope
 from app.auth.deps import bearer_token, client_ip
 from app.auth.integration import AuthServerError
 from app.auth.permissions import Perm, parse_perms
-from app.auth.principal import ADMIN_ROLE, Principal, current
+from app.auth.principal import Principal, admin_from, current
 from app.auth.provider import LEGACY, LegacyProvider, get_provider
 from settings.settings import settings
 
@@ -78,7 +78,7 @@ def _user_from_login(data: dict) -> UserOut:
     raw_user = data.get("user") or {}
     roles = [str(r) for r in data.get("roles") or []]
     is_all, perms = parse_perms(data.get("permissions"))
-    is_admin = is_all or ADMIN_ROLE in roles
+    is_admin = admin_from(is_all, roles)
     name = " ".join(p for p in (raw_user.get("first_name"), raw_user.get("last_name")) if p)
     return UserOut(id=str(raw_user.get("id", 0)), username=str(raw_user.get("username", "")),
                    display_name=name or str(raw_user.get("username", "")), roles=roles,

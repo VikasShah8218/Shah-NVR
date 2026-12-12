@@ -17,6 +17,7 @@ from app.assignments.models import CameraAssignment
 from app.cameras.models import Camera
 from app.events.models import Event
 from app.events.schemas import EventCreate, EventOut
+from app.eventstream import producers as live
 from app.nodes.client import REACHABLE_STATES, call_node
 from settings.settings import settings
 from utilities.common import utcnow
@@ -55,15 +56,19 @@ async def create(camera: Camera, body: EventCreate, source: str, now: datetime |
             if last.end_time is not None:
                 last.end_time = None if end is None else max(last.end_time, end)
                 await last.save(update_fields=["end_time", "updated_at"])
+                live.camera_event(last, "update", camera)
             return last, True
-    return await Event.create(camera_id=camera.id, type=body.type, source=source, start_time=start, end_time=end,
-                              label=body.label, data=body.data), False
+    e = await Event.create(camera_id=camera.id, type=body.type, source=source, start_time=start, end_time=end,
+                           label=body.label, data=body.data)
+    live.camera_event(e, "start", camera)
+    return e, False
 
 
 async def end(e: Event, at: datetime | None = None) -> Event:
     if e.end_time is None:
         e.end_time = max(at or utcnow(), e.start_time)
         await e.save(update_fields=["end_time", "updated_at"])
+        live.camera_event(e, "end")
     return e
 
 
@@ -115,12 +120,14 @@ async def upsert_from_node(node_id: int, items) -> dict[str, int]:
                 if it.data is not None:
                     existing.data = it.data
                 await existing.save(update_fields=["end_time", "label", "data", "updated_at"])
+                live.camera_event(existing, "end" if existing.end_time is not None else "update")
             ids[it.key] = existing.id
             continue
         if it.camera_id not in owned:
             continue  # moved to another node meanwhile; that node reports its own events
         e = await Event.create(camera_id=it.camera_id, type=it.type, source=f"node:{node}", start_time=it.start_time,
                                end_time=it.end_time, label=it.label, data=it.data, node_key=it.key)
+        live.camera_event(e, "start")
         ids[it.key] = e.id
     return ids
 
@@ -139,6 +146,7 @@ async def event_upkeep_tick(now: datetime | None = None) -> None:
     for e in await Event.filter(end_time__isnull=True, type__in=USER_TYPES, start_time__lt=now - limit):
         e.end_time = e.start_time + limit
         await e.save(update_fields=["end_time", "updated_at"])
+        live.camera_event(e, "end")
         logger.info("Event %s (camera %s, %s) closed after %ss", e.id, e.camera_id, e.type, settings.EVENT_MAX_SECONDS)  # type: ignore[attr-defined]
     removed = await Event.filter(start_time__lt=now - timedelta(days=settings.EVENT_RETENTION_DAYS)).delete()
     if removed:

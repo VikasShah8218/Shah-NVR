@@ -26,6 +26,8 @@ class ApiClient(Model):
     capabilities = fields.JSONField(default=lambda: ["view"])
     # Field Streams options: gis, va, va_modes, generated_by, source_label, group_id, retention_days
     field_options = fields.JSONField(default=dict)
+    # Real-time events (42_EXTERNAL_EVENTS_SSE_PLAN.md §6): links, motion_clips, max_connections, types
+    event_options = fields.JSONField(default=dict)
     # "Revoke issued links": the nodes refuse this client's tokens issued before this moment.
     links_not_before = fields.DatetimeField(null=True)
     last_used_at = fields.DatetimeField(null=True)

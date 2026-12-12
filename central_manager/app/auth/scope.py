@@ -84,6 +84,15 @@ async def camera_visible(camera_id: int, p: Principal | None = None) -> bool:
     return True if q is None else await Camera.filter(q, id=camera_id).exists()
 
 
+async def visible_camera_ids(ids, p: Principal | None = None) -> list[int]:
+    """The ids of `ids` the caller may see (bulk actions skip the rest; SECURITY_HARDENING_PLAN P4)."""
+    ids = sorted(set(ids))
+    q = await camera_q(p)
+    if q is None or not ids:
+        return ids
+    return sorted(await Camera.filter(q, id__in=ids).values_list("id", flat=True))
+
+
 async def group_q(p: Principal | None = None) -> Q | None:
     """Filter for CameraGroup querysets: granted groups with their subtrees, plus the ancestors of granted
     groups and of the groups of granted cameras (so the tree can be navigated down to them)."""

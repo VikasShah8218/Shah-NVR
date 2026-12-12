@@ -313,7 +313,11 @@ async def process(job: dict) -> None:
     tmp_dir = root() / "_tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     part = tmp_dir / f"{item_id}.part"
-    final_dir = root() / job.get("created_date", time.strftime("%Y-%m-%d")) / item_id
+    created = str(job.get("created_date") or time.strftime("%Y-%m-%d"))
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", created):  # P8 / assessment L4: never a path from the job
+        logger.error("Central sent a bad external video date %r for %s", created, item_id)
+        return
+    final_dir = root() / created / item_id
     final = final_dir / safe_name(job.get("filename") or "video.mp4")
     try:
         need = int(job.get("size_expected") or 0)

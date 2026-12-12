@@ -894,6 +894,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ext/v1/sse/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One-use ticket (60 s) for a browser EventSource: GET /sse/{link}?ticket=... */
+        post: operations["sse_ticket_api_ext_v1_sse_ticket_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/sse/{link}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Real-time events (Server-Sent Events): one group per link, or all allowed */
+        get: operations["sse_api_ext_v1_sse__link__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ext/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event history (24 h): for gaps longer than the replay */
+        get: operations["history_api_ext_v1_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/extvideo/status": {
         parameters: {
             query?: never;
@@ -992,6 +1043,75 @@ export interface paths {
         post?: never;
         /** Delete one file */
         delete: operations["delete_item_api_v1_extvideo_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/items/{item_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one stored file to Video Analytics */
+        post: operations["item_analytics_api_v1_extvideo_items__item_id__analytics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/collections/{collection_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Video Analytics jobs of a meeting's files, newest first */
+        get: operations["collection_analytics_jobs_api_v1_extvideo_collections__collection_id__analytics_get"];
+        put?: never;
+        /** Send a meeting's recordings to Video Analytics (default: the main recording only) */
+        post: operations["collection_analytics_api_v1_extvideo_collections__collection_id__analytics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/analytics/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a failed / stopped job again */
+        post: operations["retry_analytics_api_v1_extvideo_analytics__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extvideo/analytics/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop following a job (VA has no cancel) */
+        post: operations["stop_analytics_api_v1_extvideo_analytics__job_id__stop_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3256,6 +3376,26 @@ export interface components {
             type?: string | null;
         };
         /**
+         * ApiClientEventOptions
+         * @description Real-time event settings of one API client (42_EXTERNAL_EVENTS_SSE_PLAN.md §6).
+         */
+        ApiClientEventOptions: {
+            /**
+             * Links
+             * @default false
+             */
+            links: boolean;
+            /**
+             * Motion Clips
+             * @default false
+             */
+            motion_clips: boolean;
+            /** Max Connections */
+            max_connections?: number | null;
+            /** Types */
+            types?: string[];
+        };
+        /**
          * ApiClientFieldOptions
          * @description Field Streams settings of one API client (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md §3.1).
          */
@@ -3330,6 +3470,7 @@ export interface components {
             /** Capabilities */
             capabilities?: string[];
             field_options?: components["schemas"]["ApiClientFieldOptions"];
+            event_options?: components["schemas"]["ApiClientEventOptions"];
         };
         /**
          * ApiClientKeyOut
@@ -3371,6 +3512,7 @@ export interface components {
             /** Capabilities */
             capabilities?: string[];
             field_options?: components["schemas"]["ApiClientFieldOptions"];
+            event_options?: components["schemas"]["ApiClientEventOptions"];
             /** Links Not Before */
             links_not_before: string | null;
             /** Last Used At */
@@ -3431,6 +3573,7 @@ export interface components {
             /** Capabilities */
             capabilities?: string[] | null;
             field_options?: components["schemas"]["ApiClientFieldOptions"] | null;
+            event_options?: components["schemas"]["ApiClientEventOptions"] | null;
         };
         /** ApiClientUsageRow */
         ApiClientUsageRow: {
@@ -4810,6 +4953,31 @@ export interface components {
              */
             ongoing: boolean;
         };
+        /** EventItem */
+        EventItem: {
+            /** Id */
+            id: number;
+            /** Group */
+            group: string;
+            /** Type */
+            type: string;
+            /** Time */
+            time: string;
+            /** Camera */
+            camera: {
+                [key: string]: unknown;
+            } | null;
+            /** State */
+            state: string | null;
+            /** Event Id */
+            event_id: number | null;
+            /** Severity */
+            severity: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
         /** EventOut */
         EventOut: {
             /** Id */
@@ -4854,6 +5022,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** EventPage */
+        EventPage: {
+            /** Items */
+            items: components["schemas"]["EventItem"][];
+            /** Next Since Id */
+            next_since_id: number | null;
         };
         /** EventProbeOut */
         EventProbeOut: {
@@ -6261,6 +6436,11 @@ export interface components {
             /** Nodes */
             nodes: number;
         };
+        /**
+         * Link
+         * @enum {string}
+         */
+        Link: "events" | "status" | "system" | "integrations" | "all";
         /** LinkOut */
         LinkOut: {
             /** Url */
@@ -7890,6 +8070,16 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** TicketOut */
+        TicketOut: {
+            /** Ticket */
+            ticket: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** TimelineOut */
         TimelineOut: {
             /** Camera Id */
@@ -7950,6 +8140,119 @@ export interface components {
              * @default false
              */
             local: boolean;
+        };
+        /** VaJobOut */
+        VaJobOut: {
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: string | null;
+            /** Filename */
+            filename?: string | null;
+            /** Process Id */
+            process_id: string | null;
+            /** Modes */
+            modes: string[];
+            /** Status */
+            status: string;
+            /** Remote Status */
+            remote_status: string | null;
+            /** Detections */
+            detections: number | null;
+            /** Last Error */
+            last_error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Created By */
+            created_by: string | null;
+        };
+        /** VaMeetingIn */
+        VaMeetingIn: {
+            /** Modes */
+            modes?: string[];
+            /**
+             * Backfill Type
+             * @default match
+             * @enum {string}
+             */
+            backfill_type: "match" | "blacklist";
+            /**
+             * Generated By
+             * @default SATARK
+             * @enum {string}
+             */
+            generated_by: "SATARK" | "ERSS" | "EXTERNAL";
+            /** District */
+            district?: string | null;
+            /** District Name */
+            district_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Landmark */
+            landmark?: string | null;
+            /** Details */
+            details?: string | null;
+            /**
+             * Rerun
+             * @default false
+             */
+            rerun: boolean;
+            /**
+             * Item Ids
+             * @description Files to send; empty = the main recording only
+             */
+            item_ids?: string[] | null;
+        };
+        /**
+         * VaRequestIn
+         * @description Send stored recordings to Video Analytics. Location fields default to what ENS sent with the meeting.
+         */
+        VaRequestIn: {
+            /** Modes */
+            modes?: string[];
+            /**
+             * Backfill Type
+             * @default match
+             * @enum {string}
+             */
+            backfill_type: "match" | "blacklist";
+            /**
+             * Generated By
+             * @default SATARK
+             * @enum {string}
+             */
+            generated_by: "SATARK" | "ERSS" | "EXTERNAL";
+            /** District */
+            district?: string | null;
+            /** District Name */
+            district_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Landmark */
+            landmark?: string | null;
+            /** Details */
+            details?: string | null;
+            /**
+             * Rerun
+             * @default false
+             */
+            rerun: boolean;
+        };
+        /** VaStatusOut */
+        VaStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Jobs */
+            jobs: components["schemas"]["VaJobOut"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -10321,6 +10624,104 @@ export interface operations {
             };
         };
     };
+    sse_ticket_api_ext_v1_sse_ticket_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOut"];
+                };
+            };
+        };
+    };
+    sse_api_ext_v1_sse__link__get: {
+        parameters: {
+            query?: {
+                /** @description Camera ids or ESSI names, comma list */
+                cameras?: string | null;
+                /** @description Event types, comma list */
+                types?: string | null;
+                /** @description Only on /sse/all: groups, comma list */
+                groups?: string | null;
+                /** @description Browsers: ticket from POST /sse/ticket */
+                ticket?: string | null;
+                /** @description Same as the Last-Event-ID header */
+                last_event_id?: string | null;
+            };
+            header?: never;
+            path: {
+                link: components["schemas"]["Link"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_ext_v1_events_get: {
+        parameters: {
+            query?: {
+                /** @description events | status | system | integrations */
+                group?: string | null;
+                since_id?: number;
+                from?: string | null;
+                to?: string | null;
+                types?: string | null;
+                cameras?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     status_api_v1_extvideo_status_get: {
         parameters: {
             query?: never;
@@ -10520,6 +10921,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_analytics_api_v1_extvideo_items__item_id__analytics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collection_analytics_jobs_api_v1_extvideo_collections__collection_id__analytics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collection_analytics_api_v1_extvideo_collections__collection_id__analytics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaMeetingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaJobOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_analytics_api_v1_extvideo_analytics__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_analytics_api_v1_extvideo_analytics__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaJobOut"];
+                };
             };
             /** @description Validation Error */
             422: {

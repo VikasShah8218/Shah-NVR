@@ -13,6 +13,7 @@ from app.nodeauth import service as nodeauth
 from app.assignments.models import CameraAssignment
 from app.cameras.models import CameraStream
 from app.cameras.utils import build_source_url
+from app.eventstream import producers as live
 from app.nodes import volumes as vol
 from app.nodes.models import MediaNode, NodeState, StorageVolume
 from app.nodes.schemas import (
@@ -33,7 +34,7 @@ from app.nodes.schemas import (
     VolumeOut,
     VolumeUpdate,
 )
-from app.nodes.utils import gb_to_bytes, total_quota
+from app.nodes.utils import check_node_address, gb_to_bytes, total_quota
 from app.onvif.services import apply_onvif_events_status, apply_onvif_health, onvif_events_setting
 from app.recordings.models import RecordingSegment
 from app.schedules.services import recording_setting, schedules_by_id, site_timezone
@@ -311,8 +312,15 @@ async def revoke_key(node_id: int, request: Request):
 @internal_router.post("/register", response_model=NodeRegisterOut)
 async def register_node(body: NodeRegisterIn, request: Request):
     enrolled = await nodeauth.check_enroll(request)  # NODE_AUTH enforce: a bad / missing signature never gets here
+    caller = request.client.host if request.client else ""
+    if why := check_node_address(body.api_url, body.media_host, loopback_ok=caller in ("127.0.0.1", "::1")):
+        logger.warning("Node register %s from %s refused: %s", body.name, caller or "?", why)
+        raise HTTPException(422, f"Node address refused: {why}")
     data = body.model_dump()
     node = await MediaNode.get_or_none(name=body.name)
+    if (node is not None and nodeauth.active() and (node.api_url, node.media_host) != (body.api_url, body.media_host)
+            and not await nodeauth.signed_by(request, node)):
+        nodeauth.refuse_address_change(node, request)  # enforce: 409; log: counted, let through
     if node is not None and node.key_revoked and nodeauth.active():
         nodeauth.refuse_revoked(node.id, request)  # enforce: 403; log: counted, let through without a key
         enrolled = False
@@ -434,9 +442,20 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
     await _get_node(node_id)
     owned = set(await CameraAssignment.filter(node_id=node_id).values_list("camera_id", flat=True))
     now = utcnow()
+    # real-time status events (42_EXTERNAL_EVENTS_SSE_PLAN.md §3.2): each reported camera's stream states before
+    reported = sorted({i.camera_id for i in body.items if i.camera_id in owned})
+    before: dict[int, dict[str, str]] = {}
+    for cid, profile, st in await CameraStream.filter(camera_id__in=reported).values_list(
+            "camera_id", "profile", "status") if reported else []:
+        before.setdefault(cid, {})[profile] = st
+    after = {cid: dict(profiles) for cid, profiles in before.items()}
+    details: dict[int, str | None] = {}
     for item in body.items:
         if item.camera_id not in owned:
             continue
+        if item.camera_id in after and item.profile in after[item.camera_id]:
+            after[item.camera_id][item.profile] = item.status
+            details[item.camera_id] = item.detail
         fields = dict(
             status=item.status,
             status_detail=item.detail,
@@ -461,3 +480,4 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
         from app.field.services import on_stream_status
 
         await on_stream_status(node_id, [i for i in body.items if i.camera_id in owned])
+    live.stream_changes(before, after, details)

@@ -28,7 +28,7 @@ from auth_sdk import AuthError as SdkAuthError
 from auth_sdk import AuthSDK, MissingScope, StaleAuthState
 
 from app.auth.permissions import perms_from_codes
-from app.auth.principal import ADMIN_ROLE, Principal
+from app.auth.principal import Principal, admin_from
 from app.auth.provider import OIDC, REMOVED_ROLE, UNKNOWN_USER, RoleItem, UserItem
 from app.auth.verify import AuthError
 from settings.settings import settings
@@ -120,7 +120,7 @@ class OidcProvider:
         if member is None and self.directory_loaded:
             self._wanted.set()  # probably just given access: reload the names in the background
         roles = tuple(p.roles)
-        is_admin = bool(p.mask & 1) or ADMIN_ROLE in roles  # bit 0 = "*"
+        is_admin = admin_from(bool(p.mask & 1), roles)  # bit 0 = "*"
         return Principal(
             user_id=p.sub, username=str(member["username"]) if member else p.sub, roles=roles,
             perms=perms_from_codes(p.has_perm), is_admin=is_admin,

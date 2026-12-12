@@ -16,6 +16,7 @@ import time
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
+from utilities.common import OutsideRoot, inside
 
 from tortoise.expressions import Q
 from tortoise.functions import Sum
@@ -466,10 +467,13 @@ async def deletion_tick() -> None:
 
 
 def read_slice(root: Path, rel: str, offset: int, size: int) -> bytes:
-    with open(root / rel, "rb") as f:
+    with open(inside(root, rel), "rb") as f:
         f.seek(offset)
         return f.read(size)
 
 
 def file_exists(root: Path, rel: str) -> bool:
-    return os.path.isfile(root / rel)
+    try:
+        return os.path.isfile(inside(root, rel))
+    except OutsideRoot:
+        return False

@@ -55,6 +55,7 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
 
   const stepFrame = useCallback(async (frames: number) => {
     sync.pause()
+    sync.exactFrames() // 8x / 16x: the full playlist for exact frames (keyframes only otherwise)
     const tile = focus != null ? tiles.current.get(focus) : undefined
     const wall = tile ? await tile.stepFrame(frames) : null
     if (wall != null) sync.seek(wall) // the others align to the focused camera's frame
@@ -62,6 +63,8 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("input, textarea, select, [role=combobox]")) return
+    // Space / Enter on a focused button already clicks it: toggling here too made the play button toggle twice
+    if ((e.key === " " || e.key === "Enter") && (e.target as HTMLElement).closest("button")) return
     if (e.key === " " || e.key === "k") sync.toggle()
     else if (e.key === ",") void stepFrame(-1)
     else if (e.key === ".") void stepFrame(1)
@@ -134,6 +137,7 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
         <span className="order-last w-full px-1 pt-1 text-xs tabular-nums text-muted-foreground sm:order-none sm:ml-2 sm:w-auto sm:pt-0 sm:text-sm" data-testid="sync-clock" data-t={started ? sync.displayT ?? undefined : undefined}>
           {started && sync.displayT != null ? fmtDateTime(new Date(sync.displayT)) : "—"}
           {sync.waitingFor && <span className="ml-2 text-warning">Waiting for {sync.waitingFor}…</span>}
+          {sync.ended && !sync.playing && <span className="ml-2 text-muted-foreground">End of recording</span>}
         </span>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <Select value={layout} onValueChange={(v) => { setEnlarged(null); onLayout(v as LayoutId) }}>

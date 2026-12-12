@@ -35,7 +35,7 @@ async def _expire() -> None:
 @router.post("", response_model=ExportOut, status_code=201)
 async def create_export(body: ExportCreate):
     camera = await Camera.get_or_none(id=body.camera_id)
-    if camera is None:
+    if camera is None or not await scope.camera_visible(camera.id):  # P4 / assessment M3: same 404 as reads
         raise HTTPException(404, "Camera not found")
     return _out(await queue_export(camera, body))
 
