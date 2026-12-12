@@ -194,6 +194,11 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/extvideo/items/{item_id}/link"): any_of(P.EXTVIDEO_VIEW, audit="extvideo.play"),
     ("POST", "/api/v1/extvideo/items/{item_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
     ("DELETE", "/api/v1/extvideo/items/{item_id}"): any_of(P.EXTVIDEO_MANAGE),
+    ("POST", "/api/v1/extvideo/items/{item_id}/analytics"): any_of(P.EXTVIDEO_MANAGE, audit="extvideo.va"),
+    ("POST", "/api/v1/extvideo/collections/{collection_id}/analytics"): any_of(P.EXTVIDEO_MANAGE, audit="extvideo.va"),
+    ("GET", "/api/v1/extvideo/collections/{collection_id}/analytics"): any_of(P.EXTVIDEO_VIEW, P.EXTVIDEO_MANAGE),
+    ("POST", "/api/v1/extvideo/analytics/{job_id}/retry"): any_of(P.EXTVIDEO_MANAGE),
+    ("POST", "/api/v1/extvideo/analytics/{job_id}/stop"): any_of(P.EXTVIDEO_MANAGE),
     # ---------------------------------------------------------------- Field Streams (51_FIELD_STREAMS_PLAN.md)
     ("GET", "/api/v1/field/status"): any_of(P.FIELD_VIEW, P.FIELD_MANAGE),
     ("GET", "/api/v1/field/broadcasts"): any_of(P.FIELD_VIEW),

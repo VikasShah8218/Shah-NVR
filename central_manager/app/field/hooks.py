@@ -20,7 +20,7 @@ from tortoise.expressions import Q
 
 from app.extapi import media
 from app.extapi.models import ApiClient
-from app.extvideo.models import ExtVideoItem, ItemStatus
+from app.extvideo.models import ExtVideoCollection, ExtVideoItem, ItemStatus
 from app.field import services
 from app.field.models import FieldBroadcast, FieldHookJob, FieldReport, HookStatus
 from app.nodes.models import MediaNode
@@ -202,12 +202,92 @@ def district_fields(district, name) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- ENS meeting recordings (plan 57)
+
+VA_GENERATED_BY = ("SATARK", "ERSS", "EXTERNAL")
+VA_BACKFILL_TYPES = ("match", "blacklist")
+
+
+def _slug(text: str, limit: int) -> str:
+    import re
+
+    return re.sub(r"[^a-z0-9_-]+", "-", str(text or "").lower()).strip("-_")[:limit]
+
+
+def _first(*values):
+    return next((v for v in values if v not in (None, "")), None)
+
+
+def _epoch(value) -> float | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, datetime):
+        return value.timestamp()
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def ens_alert_id(col: ExtVideoCollection) -> str | None:
+    alert = col.alert if isinstance(col.alert, dict) else {}
+    meta = col.metadata if isinstance(col.metadata, dict) else {}
+    card = meta.get("alert_card") if isinstance(meta.get("alert_card"), dict) else {}
+    value = _first(meta.get("anpr_alert_id"), card.get("alert_id"), alert.get("anpr_alert_id"), alert.get("alert_id"),
+                   alert.get("id"))
+    return _slug(str(value), 40) if value is not None else None
+
+
+def ens_process_id(item: ExtVideoItem, col: ExtVideoCollection) -> str:
+    """meeting_<alert id>_<hex8> (or meeting_<room slug>_<hex8>): VA uses it as the camera id of every detection."""
+    hex8 = item.id.removeprefix("ev_")[:8]
+    key = ens_alert_id(col) or _slug(col.external_ref, 48) or "ens"
+    return f"meeting_{key}_{hex8}"[:128]
+
+
+def _ens_intent(item: ExtVideoItem, col: ExtVideoCollection, wanted: list[str], o: dict) -> dict:
+    alert = col.alert if isinstance(col.alert, dict) else {}
+    meta = col.metadata if isinstance(col.metadata, dict) else {}
+    place = {**meta, **alert}
+    start = _first(o.get("start_time"), _epoch(col.started_at), _epoch(meta.get("start_time")),
+                   _epoch(meta.get("capture_start_time")), _epoch(item.created_at), time.time())
+    alert_id = ens_alert_id(col)
+    details = "; ".join(x for x in (f"ENS room {col.external_ref}", f"meeting {col.title}" if col.title else "",
+                                     f"alert {alert_id}" if alert_id else "", item.original_filename) if x)
+    generated = str(o.get("generated_by") or "SATARK").upper()
+    return {
+        "start_time": start, "modes": wanted, "process_id": str(o.get("process_id") or ens_process_id(item, col))[:128],
+        **district_fields(_first(o.get("district"), place.get("district")),
+                          _first(o.get("district_name"), place.get("district_name"))),
+        "latitude": _first(o.get("latitude"), place.get("latitude"), place.get("lat")),
+        "longitude": _first(o.get("longitude"), place.get("longitude"), place.get("lon"), place.get("lng")),
+        "landmark": _first(o.get("landmark"), place.get("landmark"), place.get("location_text"), place.get("location")),
+        "details": str(o.get("details") or details)[:2000],
+        "generated_by": generated if generated in VA_GENERATED_BY else "SATARK",
+        # never blacklist by default: it would add every plate of the meeting to VA's live watchlist
+        "backfill_type": o.get("backfill_type") if o.get("backfill_type") in VA_BACKFILL_TYPES else "match",
+    }
+
+
+async def retain_for_va(item: ExtVideoItem) -> None:
+    """Evidence: a file sent to VA stays at least EXTVIDEO_VA_RETAIN_DAYS (the normal clean-up uses expires_at)."""
+    keep = utcnow() + timedelta(days=settings.EXTVIDEO_VA_RETAIN_DAYS)
+    if item.expires_at is not None and item.expires_at < keep:
+        await ExtVideoItem.filter(id=item.id).update(expires_at=keep)
+
+
 async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrides: dict | None = None,
                            rerun: bool = False, created_by: str | None = None) -> FieldHookJob:
     """The one entry for every trigger. Same process_id + same intent = the existing job (no double analysis);
     another intent on a used process_id = 409; rerun = a new pass as <process_id>-r2, -r3 ..."""
     if item.status != ItemStatus.COMPLETED:
         raise HTTPException(409, "The clip is not stored yet")
+    col = await ExtVideoCollection.get_or_none(id=item.collection_id)
+    if col is not None and col.source == "ens":
+        return await _queue(item, _ens_intent(item, col, normalize_modes(modes), overrides or {}), trigger, rerun,
+                            created_by, broadcast_id=None)
     b, report, client = await _context(item)
     overrides = overrides or {}
     raw = (report.body if report else None) or {}
@@ -229,7 +309,15 @@ async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrid
     }
     if raw.get("blacklisted_vehicle_number") and "anpr" in wanted:
         intent["details"] = f"{intent['details']} (watch: {raw['blacklisted_vehicle_number']})"[:2000]
+    if not services.options(client).get("va") and b is not None and client is not None and trigger == "report_flag":
+        raise HTTPException(409, "Video analytics is off for this client")
+    return await _queue(item, intent, trigger, rerun, created_by, broadcast_id=b.id if b else None)
+
+
+async def _queue(item: ExtVideoItem, intent: dict, trigger: str, rerun: bool, created_by: str | None,
+                 broadcast_id: int | None) -> FieldHookJob:
     intent = {k: v for k, v in intent.items() if v is not None}
+    process_id, wanted = intent["process_id"], intent["modes"]
     existing = await FieldHookJob.filter(kind="va", process_id=process_id).order_by("-created_at").first()
     if existing is not None:
         if existing.item_id != item.id:
@@ -241,10 +329,12 @@ async def request_analysis(item: ExtVideoItem, trigger: str, modes=None, overrid
                                              "last_error": None, "payload": intent, "modes": wanted}).save()
             return await _unless_va_off(existing)
         n = await FieldHookJob.filter(kind="va", item_id=item.id).count() + 1
-        process_id = intent["process_id"] = f"{process_id.split('-r')[0]}-r{n}"[:140]
-    if not services.options(client).get("va") and b is not None and client is not None and trigger == "report_flag":
-        raise HTTPException(409, "Video analytics is off for this client")
-    job = await FieldHookJob.create(kind="va", broadcast_id=b.id if b else None, item_id=item.id,
+        import re
+
+        process_id = intent["process_id"] = f"{re.sub(r'-r[0-9]+$', '', process_id)}-r{n}"[:140]
+    if process_id.startswith("meeting_"):
+        await retain_for_va(item)
+    job = await FieldHookJob.create(kind="va", broadcast_id=broadcast_id, item_id=item.id,
                                     process_id=process_id, trigger=trigger, modes=wanted, payload=intent,
                                     next_try_at=utcnow(), created_by=created_by)
     logger.info("VA job %s queued (%s, %s)", process_id, trigger, ",".join(wanted))
@@ -265,7 +355,8 @@ async def _send_va(job: FieldHookJob) -> None:
         raise HookError("The clip is no longer stored", retry=False)
     if job.remote_id or job.status == HookStatus.RUNNING:
         return await _poll_va(job)
-    link = await clip_link(item)
+    ens = str(job.process_id or "").startswith("meeting_")
+    link = await clip_link(item, ttl=settings.EXTVIDEO_VA_LINK_TTL if ens else None)
     if link is None:
         raise HookError("No address for the clip", retry=False)
     data = await _va_call("POST", "/api/anpr/external-backfill", {"rtsp_url": link, **job.payload})
@@ -321,7 +412,7 @@ async def retry_job(job: FieldHookJob) -> FieldHookJob:
 # ---------------------------------------------------------------- worker
 
 async def hook_tick() -> None:
-    if not rt.on("FIELD_ENABLED"):
+    if not rt.on("FIELD_ENABLED") and not rt.on("VA_ENABLED"):  # ENS recordings use the queue without Field Streams
         return
     now = utcnow()
     await FieldHookJob.filter(status=HookStatus.SENDING, lease_until__lt=now).update(status=HookStatus.PENDING,
