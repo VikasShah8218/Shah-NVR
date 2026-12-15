@@ -36,7 +36,7 @@ def _patch_raw(c, path, raw):
 
 def test_bad_text_walker():
     assert bad_text({"a": [1, {"b": "ok"}, "x\ud800"]}) == ("a", 2)
-    assert bad_text({"a\x00": 1}) == ("a\x00",)
+    assert bad_text({"a\x00": 1}) == ("a\ufffd",)  # the bad key is in the location: made safe to send back
     assert bad_text(["fine", "नमस्ते", "😀"]) is None  # Hindi, emoji (a valid pair) pass
     assert bad_text("a\x00b") == ()
 
@@ -89,3 +89,11 @@ def test_camera_update_second_line(c):
     with pytest.raises(RequestValidationError):
         c.portal.call(lambda: cam_router.update_camera(cam["id"], body))
     assert c.get(f"/api/v1/cameras/{cam['id']}").status_code == 200
+
+
+def test_bad_key_gives_422_not_500(c):
+    """Found live on shah-ho-1: a lone surrogate in a JSON *key* was echoed in `loc`, and the 422 itself failed to encode."""
+    r = c.post("/api/v1/auth/refresh", content=b'{"\\udfff": "x", "ok\\u0000": 1}',
+                    headers={"Content-Type": "application/json"})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["body", "\ufffd"]

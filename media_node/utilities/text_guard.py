@@ -23,8 +23,20 @@ def _bad_str(s: str) -> bool:
     return any(c == "\x00" or "\ud800" <= c <= "\udfff" for c in s)
 
 
-def bad_text(value, path: tuple = (), depth: int = 0) -> tuple | None:
-    """The location of the first bad string in a JSON value (dict keys included), else None."""
+def _safe(part):
+    """A location part the error reply can encode: a bad key itself is in the location (U+FFFD in its place)."""
+    if isinstance(part, str) and _bad_str(part):
+        return "".join("\ufffd" if c == "\x00" or "\ud800" <= c <= "\udfff" else c for c in part)
+    return part
+
+
+def bad_text(value) -> tuple | None:
+    """The location of the first bad string in a JSON value (dict keys included), else None. Safe to send back."""
+    hit = _find(value, (), 0)
+    return None if hit is None else tuple(_safe(p) for p in hit)
+
+
+def _find(value, path: tuple, depth: int) -> tuple | None:
     if isinstance(value, str):
         return path if _bad_str(value) else None
     if depth > MAX_DEPTH:
@@ -33,12 +45,12 @@ def bad_text(value, path: tuple = (), depth: int = 0) -> tuple | None:
         for k, v in value.items():
             if isinstance(k, str) and _bad_str(k):
                 return path + (k,)
-            hit = bad_text(v, path + (k,), depth + 1)
+            hit = _find(v, path + (k,), depth + 1)
             if hit is not None:
                 return hit
     elif isinstance(value, list):
         for i, v in enumerate(value):
-            hit = bad_text(v, path + (i,), depth + 1)
+            hit = _find(v, path + (i,), depth + 1)
             if hit is not None:
                 return hit
     return None
@@ -54,7 +66,7 @@ async def refuse_bad_text(request: Request) -> None:
             _refuse(("path", name))
     for name, value in request.query_params.multi_items():
         if _bad_str(name) or _bad_str(value):
-            _refuse(("query", name))
+            _refuse(("query", _safe(name)))
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
         return
     ctype = (request.headers.get("content-type") or "").lower()
