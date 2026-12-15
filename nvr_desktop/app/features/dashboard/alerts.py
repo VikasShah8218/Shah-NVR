@@ -23,6 +23,17 @@ def build_node_alerts(nodes: list[dict]) -> list[dict]:
             alerts.append({"level": "danger",
                            "title": f"{n['name']}: storage {'error' if v['state'] == 'ERROR' else 'offline'}",
                            "detail": v["path"] + (f" · {v['state_detail']}" if v.get("state_detail") else ""), **link})
+        if n.get("offline_recordings_bytes"):
+            alerts.append({"level": "danger",
+                           "title": f"{n['name']}: {format_bytes(n['offline_recordings_bytes'])} of recordings can't be played",
+                           "detail": "They are on storage that is offline; they play again when it is back.", **link})
+        days, want = n.get("storage_days_estimate"), n.get("storage_retention_days")
+        if days is not None and want is not None and days < want:  # F-032: what the storage really keeps
+            alerts.append({"level": "danger" if days < 1 else "warning",
+                           "title": f"{n['name']}: storage holds about "
+                                    + ("less than 1 day" if days < 1 else f"{days:.1f} days"),
+                           "detail": f"Retention is set to {want} days ({format_bytes(n.get('storage_write_bytes_per_day') or 0)} "
+                                     "recorded per day). Add storage or raise a cap.", **link})
         if r["allFull"]:
             alerts.append({"level": "warning", "title": f"{n['name']}: all storage full",
                            "detail": "The oldest recordings are being overwritten. Add storage or raise a cap.", **link})

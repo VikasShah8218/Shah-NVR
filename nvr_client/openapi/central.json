@@ -1112,7 +1112,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StreamIn"
+                "$ref": "#/components/schemas/StreamAdd"
               }
             }
           }
@@ -22649,6 +22649,38 @@
               }
             ],
             "title": "Node Token"
+          },
+          "storage_write_bytes_per_day": {
+            "type": "integer",
+            "title": "Storage Write Bytes Per Day",
+            "default": 0
+          },
+          "storage_days_estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Days Estimate"
+          },
+          "storage_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Retention Days"
+          },
+          "offline_recordings_bytes": {
+            "type": "integer",
+            "title": "Offline Recordings Bytes",
+            "default": 0
           }
         },
         "type": "object",
@@ -25677,6 +25709,53 @@
         ],
         "title": "StorageNode"
       },
+      "StreamAdd": {
+        "properties": {
+          "profile": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$",
+            "title": "Profile",
+            "default": "main",
+            "examples": [
+              "main"
+            ]
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "examples": [
+              "rtsp://192.168.1.64:554/Streaming/Channels/101"
+            ]
+          },
+          "record": {
+            "type": "boolean",
+            "title": "Record",
+            "default": true
+          },
+          "rtsp_transport": {
+            "type": "string",
+            "pattern": "^(tcp|udp|automatic)$",
+            "title": "Rtsp Transport",
+            "default": "tcp"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_url"
+        ],
+        "title": "StreamAdd"
+      },
       "StreamAssignment": {
         "properties": {
           "profile": {
@@ -26074,6 +26153,17 @@
               }
             ],
             "title": "Rtsp Transport"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           }
         },
         "type": "object",
@@ -26329,6 +26419,19 @@
             },
             "type": "array",
             "title": "Gaps"
+          },
+          "offline_seconds": {
+            "type": "number",
+            "title": "Offline Seconds",
+            "default": 0
+          },
+          "offline": {
+            "items": {
+              "$ref": "#/components/schemas/GapOut"
+            },
+            "type": "array",
+            "title": "Offline",
+            "default": []
           }
         },
         "type": "object",

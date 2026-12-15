@@ -47,6 +47,7 @@ export function Timeline({
   thumbAt,
   height = 56,
   lanes = [],
+  offline = [],
   onScrubStart,
   onScrub,
   onScrubEnd,
@@ -65,6 +66,8 @@ export function Timeline({
   height?: number
   /** Synchronized playback: one thin bar per camera (where it has video), under the main bar */
   lanes?: { key: string | number; label: string; color: string; ranges: [number, number][] }[]
+  /** Recorded, but on a storage volume that is offline now: shown, not playable (TEST_REPORT_FIX_PLAN D, F-032) */
+  offline?: { start_time: string; end_time: string }[]
   /** Playhead dragging (keyframes follow the mouse; the exact frame plays on release) */
   onScrubStart?: () => void
   onScrub?: (t: number) => void
@@ -195,6 +198,10 @@ export function Timeline({
             <rect width="8" height="8" fill="var(--info)" opacity="0.45" />
             <rect width="3" height="8" fill="var(--info)" opacity="0.9" />
           </pattern>
+          <pattern id="storage-offline" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="8" height="8" fill="var(--warning)" opacity="0.18" />
+            <rect width="2.5" height="8" fill="var(--warning)" opacity="0.6" />
+          </pattern>
         </defs>
         {/* gaps (background) */}
         <rect x="0" y="18" width="100%" height={barHeight - 26} rx="4" fill="var(--muted)" />
@@ -224,6 +231,17 @@ export function Timeline({
               width={`${Math.max(0.15, pct(Math.min(b, viewEnd)) - Math.max(0, pct(a)))}%`}
               height={barHeight - 26} fill="url(#camera-sd-backfill)">
               <title>Filled from camera SD storage</title>
+            </rect>
+          ))}
+        {/* recorded on a storage volume that is offline now */}
+        {offline
+          .map((r) => [new Date(r.start_time).getTime(), new Date(r.end_time).getTime()] as [number, number])
+          .filter(([a, b]) => b > viewStart && a < viewEnd)
+          .map(([a, b], i) => (
+            <rect key={`off-${i}`} x={`${Math.max(0, pct(a))}%`} y="18"
+              width={`${Math.max(0.15, pct(Math.min(b, viewEnd)) - Math.max(0, pct(a)))}%`}
+              height={barHeight - 26} fill="url(#storage-offline)" data-testid="timeline-offline">
+              <title>Recorded – storage offline (plays again when the disk or share is back)</title>
             </rect>
           ))}
         {/* synchronized playback: one lane per camera */}

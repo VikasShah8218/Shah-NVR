@@ -1,11 +1,17 @@
-from collections.abc import Sequence
+import asyncio
+import ipaddress
+import socket
+from collections.abc import Iterable, Sequence
 from urllib.parse import quote, urlsplit, urlunsplit
+
+from fastapi import HTTPException
 
 from app.cameras.models import Camera, CameraStream, StreamStatus
 from app.cameras.schemas import AssignmentInfo, CameraOption, CameraOut, StreamOut
 from app.groups.services import group_labels
 from app.hierarchy.services import placements_out
 from app.schedules.services import camera_state, schedules_by_id
+from settings.settings import settings
 
 
 DEVICE_FIELDS = ("onvif_host", "onvif_port", "manufacturer", "model", "firmware", "serial", "mac", "onvif_services",
@@ -24,6 +30,73 @@ def build_source_url(stream: CameraStream, camera: Camera) -> str:
     if parts.port:
         netloc += f":{parts.port}"
     return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+
+
+# ---------------------------------------------------------------- stream hosts (docs/TEST_REPORT_FIX_PLAN.md C, F-024)
+
+
+def host_of(url: str | None) -> str:
+    """The host part of a stream URL, lower-case ("" when there is none, e.g. a field publisher)."""
+    try:
+        return (urlsplit(url or "").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def has_login(url: str | None) -> bool:
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return False
+    return parts.username is not None
+
+
+def known_hosts(camera: Camera, streams: Iterable[CameraStream]) -> set[str]:
+    """Where this camera's saved password may go: its current stream hosts and its ONVIF address."""
+    hosts = {host_of(s.source_url) for s in streams}
+    if camera.onvif_host:
+        hosts.add(camera.onvif_host.lower())
+    hosts.discard("")
+    return hosts
+
+
+def check_password_follows(camera: Camera, streams: Iterable[CameraStream], new_url: str, password_given: bool) -> None:
+    """The saved password is only ever sent to a host it was already used with. A stream moved to a new host needs the
+    password again in the same request (or a login in the URL itself), so nobody can redirect a camera to a machine
+    they control and collect its password (test report F-024)."""
+    host = host_of(new_url)
+    if not host or not camera.password or password_given or has_login(new_url):
+        return
+    if host in known_hosts(camera, streams):
+        return
+    raise HTTPException(409, {"code": "credentials_required",
+                              "message": f"This stream now points to a new address ({host}). Enter the camera password "
+                                         "again to use it there."})
+
+
+def allowed_nets() -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    nets = []
+    for part in (settings.CAMERA_ALLOWED_NETS or "").split(","):
+        if part.strip():
+            nets.append(ipaddress.ip_network(part.strip(), strict=False))
+    return nets
+
+
+async def check_allowed_host(host: str) -> None:
+    """CAMERA_ALLOWED_NETS (empty = any): a stream / ONVIF host must resolve into one of the camera networks."""
+    nets = allowed_nets()
+    if not nets or not host:
+        return
+    try:
+        addrs = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            infos = await asyncio.to_thread(socket.getaddrinfo, host, None)
+        except OSError:
+            raise HTTPException(422, f"Camera address {host} does not resolve") from None
+        addrs = {ipaddress.ip_address(i[4][0].split("%", 1)[0]) for i in infos}
+    if not addrs or not all(any(a in n for n in nets) for a in addrs):
+        raise HTTPException(422, f"Camera address {host} is outside the camera networks (CAMERA_ALLOWED_NETS)")
 
 
 async def camera_to_out(camera: Camera) -> CameraOut:

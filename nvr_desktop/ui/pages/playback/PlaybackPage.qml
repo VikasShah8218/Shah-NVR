@@ -597,6 +597,7 @@ PageScroll {
             barHeight: 64
             ranges: Sync.active ? Sync.unionRanges : Playback.ranges
             accentRanges: Sync.active ? [] : Playback.backfillRanges
+            offlineRanges: Sync.active ? [] : Playback.offlineRanges
             lanes: Sync.active ? Sync.lanes : []
             ticks: Playback.ticks
             viewStart: Playback.viewStart

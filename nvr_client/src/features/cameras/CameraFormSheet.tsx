@@ -1,7 +1,7 @@
 import { Info, Plus, Trash2 } from "lucide-react"
 import { useDeferredValue, useState } from "react"
 import { useCameraNameCheck, useCreateCamera, useHierarchySchema, useSetPlacement, useSyncStreams, useUpdateCamera } from "@/api/queries"
-import type { Camera, RecordingMode, StreamIn } from "@/api/types"
+import type { Camera, RecordingMode, StreamAdd } from "@/api/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { GroupPicker } from "@/components/GroupPicker"
@@ -89,9 +89,24 @@ export function CameraFormSheet({
   const setStream = (key: number, patch: Partial<StreamDraft>) =>
     setStreams((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)))
 
+  // F-024 (docs/TEST_REPORT_FIX_PLAN.md C): the saved password never follows a stream to a new host; the server asks
+  // for it again (409 credentials_required), so the form asks first.
+  const knownHosts = new Set(
+    [...(camera?.streams ?? []).map((s) => hostOf(s.source_url)), (camera?.onvif_host ?? "").toLowerCase()].filter(Boolean),
+  )
+  const movesToNewHost = (s: StreamDraft) => {
+    const h = hostOf(s.source_url.trim())
+    return !!h && !knownHosts.has(h) && !/^[a-z][a-z0-9+.-]*:\/\/[^/@]+@/i.test(s.source_url.trim())
+  }
+
   const validate = (): string[] => {
     const errs: string[] = []
     const used = streams.filter((s) => s.source_url.trim() || s.existing)
+    if (camera?.has_password && !password) {
+      const moved = used.filter(movesToNewHost).map((s) => hostOf(s.source_url.trim()))
+      if (moved.length)
+        errs.push(`A stream now points to a new address (${[...new Set(moved)].join(", ")}). Enter the camera password again.`)
+    }
     if (!name.trim()) errs.push("Name is required.")
     if (!used.length) errs.push("Add at least one stream URL.")
     const profiles = used.map((s) => s.profile)
@@ -117,11 +132,12 @@ export function CameraFormSheet({
     setErrors(errs)
     if (errs.length) return
     const used = streams.filter((s) => s.source_url.trim() || s.existing)
-    const toIn = (s: StreamDraft): StreamIn => ({
+    const toIn = (s: StreamDraft): StreamAdd => ({
       profile: s.profile,
       source_url: s.source_url.trim(),
       record: s.record,
       rtsp_transport: s.rtsp_transport,
+      ...(camera && password && movesToNewHost(s) ? { password } : {}),
     })
 
     try {
@@ -132,7 +148,7 @@ export function CameraFormSheet({
     onOpenChange(false)
   }
 
-  const save = async (used: StreamDraft[], toIn: (s: StreamDraft) => StreamIn) => {
+  const save = async (used: StreamDraft[], toIn: (s: StreamDraft) => StreamAdd) => {
     let cameraId = camera?.id
     if (!camera) {
       cameraId = (await create.mutateAsync({
@@ -183,7 +199,13 @@ export function CameraFormSheet({
             const o = original.get(s.profile)!
             return o.source_url !== s.source_url.trim() || o.record !== s.record || o.rtsp_transport !== s.rtsp_transport
           })
-          .map((s) => ({ profile: s.profile, body: { source_url: s.source_url.trim(), record: s.record, rtsp_transport: s.rtsp_transport } })),
+          .map((s) => ({
+            profile: s.profile,
+            body: {
+              source_url: s.source_url.trim(), record: s.record, rtsp_transport: s.rtsp_transport,
+              ...(password && movesToNewHost(s) ? { password } : {}),
+            },
+          })),
         remove: camera.streams.map((s) => s.profile).filter((p) => !keep.has(p)),
       })
     }
@@ -409,4 +431,13 @@ function DuplicateNameHint({ name, cameraId }: { name: string; cameraId?: number
       <span>Camera{ids.length === 1 ? "" : "s"} {ids.map((id) => `#${id}`).join(", ")} already use{ids.length === 1 ? "s" : ""} this name. Outside applications that ask by name will get an "ambiguous" answer.</span>
     </p>
   )
+}
+
+/** Lower-case host of a stream URL ("" when it isn't a URL). */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^\[|\]$/g, "").toLowerCase()
+  } catch {
+    return ""
+  }
 }

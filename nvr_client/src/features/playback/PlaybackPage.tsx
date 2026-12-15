@@ -431,6 +431,11 @@ export function PlaybackPage() {
               <span className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-sm bg-muted ring-1 ring-border" /> no recording
               </span>
+              {!!timeline.data?.offline_seconds && (
+                <span className="flex items-center gap-1.5 text-warning">
+                  <span className="size-2.5 rounded-sm bg-warning/40" /> storage offline
+                </span>
+              )}
               {timeline.data && (
                 <span>
                   Coverage {timeline.data.coverage_percent.toFixed(1)}% · {formatBytes(timeline.data.total_size_bytes)}
@@ -443,6 +448,7 @@ export function PlaybackPage() {
           ) : (
             <Timeline
               segments={segments}
+              offline={timeline.data?.offline ?? []}
               viewStart={viewStart}
               viewEnd={viewEnd}
               bounds={[dayStart, dayEnd]}

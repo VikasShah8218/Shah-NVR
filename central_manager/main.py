@@ -71,6 +71,7 @@ from app.recordings.router import router as recordings_router
 from app.recordings.services import retention_tick
 from database.config import TORTOISE_ORM
 from settings.settings import settings
+from utilities.text_guard import refuse_bad_text
 from utilities.common import run_periodic
 
 logging.basicConfig(
@@ -144,7 +145,8 @@ async def lifespan(app: FastAPI):
 
 
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
-app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, dependencies=[Depends(guard)],
+app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan,
+              dependencies=[Depends(guard), Depends(refuse_bad_text)],  # F-045: bad text refused before any route
               **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 app.add_middleware(AuditMiddleware)
 

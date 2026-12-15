@@ -90,7 +90,7 @@ import type {
   ScheduleIn,
   ScheduleUpdate,
   SiteTime,
-  StreamIn,
+  StreamAdd,
   StorageVolume,
   StreamUpdate,
   Timeline,
@@ -975,7 +975,7 @@ export const useSyncStreams = () =>
   useCentralMutation(
     async (
       api,
-      { id, add, update, remove }: { id: number; add: StreamIn[]; update: { profile: string; body: StreamUpdate }[]; remove: string[] },
+      { id, add, update, remove }: { id: number; add: StreamAdd[]; update: { profile: string; body: StreamUpdate }[]; remove: string[] },
     ) => {
       for (const body of add)
         await unwrap(api.POST("/api/v1/cameras/{camera_id}/streams", { params: { path: { camera_id: id } }, body }))

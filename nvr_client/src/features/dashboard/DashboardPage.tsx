@@ -31,6 +31,17 @@ function buildNodeAlerts(nodes: MediaNode[]): Alert[] {
       alerts.push({ level: r.diskPercent >= 95 ? "danger" : "warning", title: `${n.name}: disk ${formatPercent(r.diskPercent)} full`, detail: `${formatBytes(r.diskFree)} free`, to: `/nodes/${n.id}` })
     for (const v of r.volumesOffline)
       alerts.push({ level: "danger", title: `${n.name}: storage ${v.state === "ERROR" ? "error" : "offline"}`, detail: `${v.path}${v.state_detail ? ` · ${v.state_detail}` : ""}`, to: `/nodes/${n.id}` })
+    if (n.offline_recordings_bytes > 0)
+      alerts.push({ level: "danger", title: `${n.name}: ${formatBytes(n.offline_recordings_bytes)} of recordings can't be played`, detail: "They are on storage that is offline; they play again when it is back.", to: `/nodes/${n.id}` })
+    // F-032: what the storage really keeps at today's write rate vs the cameras' retention
+    const days = n.storage_days_estimate, want = n.storage_retention_days
+    if (days != null && want != null && days < want)
+      alerts.push({
+        level: days < 1 ? "danger" : "warning",
+        title: `${n.name}: storage holds about ${days < 1 ? "less than 1 day" : `${days.toFixed(1)} days`}`,
+        detail: `Retention is set to ${want} days (${formatBytes(n.storage_write_bytes_per_day)} recorded per day). Add storage or raise a cap.`,
+        to: `/nodes/${n.id}`,
+      })
     if (r.allFull)
       alerts.push({ level: "warning", title: `${n.name}: all storage full`, detail: "The oldest recordings are being overwritten. Add storage or raise a cap.", to: `/nodes/${n.id}` })
     else if (r.quota != null && r.storagePercent != null && r.storagePercent >= 85)

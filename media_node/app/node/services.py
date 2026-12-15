@@ -73,7 +73,10 @@ async def register() -> bool:
         nodeauth.state.key = None  # another central / database: the old key is for another node id
     runtime.node_id = data["node_id"]
     await KeyValue.set_value(KV_NODE_ID, runtime.node_id)
-    await nodeauth.save_key(data.get("node_key"), data.get("key_version"))
+    if data.get("node_key"):
+        await nodeauth.save_key(data["node_key"], data.get("key_version"))
+    else:
+        await nodeauth.drop_key()
     nodeauth.state.need_register = False
     logger.info("Registered with central as node_id=%s (state=%s); clients reach this node at %s",
                 runtime.node_id, data["state"], settings.public_host)

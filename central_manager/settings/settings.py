@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     BACKFILL_MAX_LOOKBACK_HOURS: int = 24
     MAX_MOVES_PER_CYCLE: int = 20
     STREAM_STATUS_STALE_SECONDS: int = 60
+    # Camera networks (comma-separated CIDR, e.g. "192.168.1.0/24,10.20.0.0/16") a stream or ONVIF address may point
+    # at; empty = any address (docs/TEST_REPORT_FIX_PLAN.md C, test report F-024). A saved camera password is never
+    # sent to a new stream host either way: that needs the password again.
+    CAMERA_ALLOWED_NETS: str = ""
 
     # Recording / playback
     DEFAULT_RETENTION_DAYS: int = 7

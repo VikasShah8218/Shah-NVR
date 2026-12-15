@@ -91,6 +91,16 @@ authHTTPExclude:
 """
 
 
+def _origins() -> str:
+    """Browser origins for HLS / WebRTC: the node's CORS list ("*" only on an open dev node; test report F-064)."""
+    import json
+
+    from app.nodeauth import service as nodeauth
+
+    origins = nodeauth.cors_origins()
+    return json.dumps(origins if origins or nodeauth.secured() else ["*"])  # open node, empty list: as before
+
+
 def render_config() -> str:
     """mediamtx.yml for this node. Anything not set here uses MediaMTX defaults.
     Cameras (paths) are NOT in the file; the agent adds them at runtime via the API."""
@@ -125,11 +135,12 @@ hlsAlwaysRemux: false
 hlsSegmentCount: {settings.HLS_SEGMENT_COUNT}
 hlsSegmentDuration: {_duration(settings.HLS_SEGMENT_SECONDS)}
 hlsPartDuration: {_duration(settings.HLS_PART_SECONDS)}
-hlsAllowOrigins: ["*"]
+hlsAllowOrigins: {_origins()}
 
 webrtc: true
 webrtcAddress: :{settings.WEBRTC_PORT}
 webrtcLocalUDPAddress: :{settings.WEBRTC_UDP_PORT}
+webrtcAllowOrigins: {_origins()}
 {f"webrtcLocalTCPAddress: :{settings.WEBRTC_TCP_PORT}" if settings.WEBRTC_TCP_PORT else "# webrtcLocalTCPAddress: off (WEBRTC_TCP_PORT=0)"}
 # Always offer the advertised LAN address as an ICE candidate (browsers on other PCs connect to it).
 webrtcAdditionalHosts: ["{settings.public_host}"]

@@ -269,6 +269,13 @@ class NodeOut(BaseModel):
     auth: dict[str, Any] | None = None
     # short-lived token for this node's own pages (status, logs, segments); None while NODE_AUTH is off
     node_token: str | None = None
+    # Storage outlook (docs/TEST_REPORT_FIX_PLAN.md D, F-032), recomputed every 10 min: bytes recorded in the last 24 h,
+    # days the usable volumes hold at that rate (None = unknown), the longest retention of its recording cameras, and
+    # indexed footage on volumes that are unavailable now. Clients warn when days_estimate < retention_days.
+    storage_write_bytes_per_day: int = 0
+    storage_days_estimate: float | None = None
+    storage_retention_days: int | None = None
+    offline_recordings_bytes: int = 0
 
 
 class NodeUpdate(BaseModel):
