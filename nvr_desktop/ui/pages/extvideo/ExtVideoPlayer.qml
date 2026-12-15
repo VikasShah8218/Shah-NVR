@@ -17,6 +17,7 @@ Rectangle {
     property real startAt: 0     // seconds to seek to once the file plays (resume / large view hand-over)
     property string label: ""
     property bool large: false
+    property var store: ExtVideoDetail  // the store that gives a fresh link after an error (FieldDetail reuses this player)
     readonly property alias player: video.player
     readonly property real position: lastPos
     property real lastPos: 0
@@ -69,7 +70,7 @@ Rectangle {
                             if (root.startAt > 1)
                                 video.player.seekAbsolute(root.startAt)
                         } else if (st === "error") {
-                            ExtVideoDetail.refreshLink(root.lastPos)  // once; a second error stays on screen
+                            root.store.refreshLink(root.lastPos)  // once; a second error stays on screen
                         }
                     }
                 }

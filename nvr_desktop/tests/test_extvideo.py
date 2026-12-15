@@ -446,3 +446,86 @@ def test_store_download_progress(sync, tmp_path, monkeypatch):
         assert ctx.successes[-1].startswith("Saved ")
     finally:
         srv.close()
+
+
+# ---------------------------------------------------------------- Video Analytics (docs/DESKTOP_PARITY_PLAN.md D1)
+def test_va_helpers_match_the_web():
+    from app.features.extvideo import va
+
+    files = [{"id": "a", "scope": "participant", "status": "completed", "duration_seconds": 900},
+             {"id": "b", "scope": "room_composite", "status": "completed", "duration_seconds": 300},
+             {"id": "c", "scope": "room_composite", "status": "error", "duration_seconds": 5000}]
+    assert va.main_file(va.ready_files(files))["id"] == "b"  # the composite, even if shorter
+    jobs = [{"id": 2, "item_id": "b", "status": "running", "detections": 4},
+            {"id": 1, "item_id": "b", "status": "failed", "last_error": "x"}]
+    assert va.latest_jobs(jobs)["b"]["id"] == 2
+    ch = va.send_choices({"files": files, "alert": {"district_name": "Indore", "landmark": "Rajwada"}}, jobs)
+    assert [f["chosen"] for f in ch["files"]] == [False, True] and ch["files"][1]["sent"] == "VA Analysing · 4"
+    assert ch["district"] == "Indore" and ch["landmark"] == "Rajwada"
+    row = va.job_row(jobs[1], "05 Dec 11:05")
+    assert row["canRetry"] and not row["canStop"] and row["errorText"] == "x" and row["badge"] == "VA Failed"
+    assert va.job_row(jobs[0])["canStop"] and va.job_row(jobs[0])["active"]
+    assert va.send_body(["b"], ["anpr"], "match", " 12 ", "", False) == {
+        "item_ids": ["b"], "modes": ["anpr"], "backfill_type": "match", "generated_by": "SATARK", "rerun": False,
+        "district": "12"}
+    assert va.send_body(["b"], ["frs"], "blacklist", "Indore", " Gate 2 ", True)["district_name"] == "Indore"
+
+
+class VaApi(FakeApi):
+    def __init__(self):
+        super().__init__()
+        self.va = {"enabled": True, "jobs": [{"id": 3, "item_id": "ev_1", "status": "running", "modes": ["anpr"],
+                                              "detections": 2, "created_at": "2026-12-05T11:00:00Z"}]}
+
+    def extvideo_va(self, cid):
+        self.calls.append(("va", cid))
+        return self.va
+
+    def extvideo_va_send(self, cid, body):
+        self.calls.append(("va_send", cid, body))
+        return [{"id": 4}]
+
+    def extvideo_va_retry(self, job_id):
+        self.calls.append(("va_retry", job_id))
+        return {}
+
+    def extvideo_va_stop(self, job_id):
+        self.calls.append(("va_stop", job_id))
+        return {}
+
+
+def test_va_store_send_retry_stop(sync):
+    api = VaApi()
+    ctx = Ctx(api)
+    det = ExtVideoDetailStore(ctx, ExtVideoStore(ctx))
+    det.open(5)
+    det.refresh()
+    assert ("va", 5) in api.calls and det.vaKnown and det.vaEnabled and det.vaJobs[0]["badge"] == "VA Analysing · 2"
+    assert det._poller._timer.interval() == ev.DETAIL_ACTIVE_SECONDS * 1000  # a running VA job: fast poll
+    det.sendVa(["ev_1"], ["anpr", "frs"], "match", "Indore", "", False)
+    assert ("va_send", 5, {"item_ids": ["ev_1"], "modes": ["anpr", "frs"], "backfill_type": "match",
+                           "generated_by": "SATARK", "rerun": False, "district_name": "Indore"}) in api.calls
+    assert ctx.successes[-1] == "1 file sent to Video Analytics"
+    det.retryVa(3)
+    det.stopVa(3)
+    assert ("va_retry", 3) in api.calls and ("va_stop", 3) in api.calls
+    det.sendVa([], ["anpr"], "match", "", "", False)
+    assert ctx.errors[-1].startswith("Choose at least one file")
+    api.va = {"enabled": True, "jobs": []}
+    det.refresh()
+    assert det._poller._timer.interval() == ev.DETAIL_IDLE_SECONDS * 1000
+    det.close()
+    assert not det.vaKnown
+
+
+def test_va_actions_need_manage(sync):
+    api = VaApi()
+    ctx = Ctx(api, perms=[8])
+    det = ExtVideoDetailStore(ctx, ExtVideoStore(ctx))
+    det.open(5)
+    det.refresh()
+    assert det.vaJobs and not det.canManage
+    det.sendVa(["ev_1"], ["anpr"], "match", "", "", False)
+    det.retryVa(3)
+    det.stopVa(3)
+    assert not [c for c in api.calls if c[0].startswith("va_")]

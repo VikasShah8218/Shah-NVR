@@ -135,6 +135,9 @@ Sheet {
         }
     }
 
+    // Video Analytics (ENS recordings -> VA)
+    ExtVideoVaPanel { visible: ExtVideoDetail.detail.id !== undefined }
+
     // participants
     AppText {
         visible: ExtVideoDetail.participants.length > 0
