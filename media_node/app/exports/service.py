@@ -50,10 +50,20 @@ async def capabilities() -> dict:
     return {"cpu": ["libx264", "libx265"], "gpu": sorted(encoders), "gpu_available": bool(encoders)}
 
 
+def _source(job: dict, output: Path) -> list[str]:
+    """FFmpeg input. Central hands over the playlist (links to the nodes with a media token): written next to the
+    output and read as a local file, so the export never calls central (which needs a sign-in once AUTH_ENABLED is
+    on: docs/EVIDENCE_EXPORT_PLAN.md E0). Older central: its playlist URL, as before."""
+    if job.get("playlist"):
+        local = output.parent / "source.m3u8"
+        local.write_text(job["playlist"], encoding="utf-8")
+        return ["-protocol_whitelist", "file,http,https,tcp,tls,crypto", "-i", str(local)]
+    return ["-i", urljoin(settings.CENTRAL_URL.rstrip("/") + "/", job["source_url"].lstrip("/"))]
+
+
 async def _command(job: dict, output: Path) -> tuple[list[str], str]:
     options = job["options"]
-    source = urljoin(settings.CENTRAL_URL.rstrip("/") + "/", job["source_url"].lstrip("/"))
-    command = [settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "warning", "-y", "-i", source,
+    command = [settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "warning", "-y", *_source(job, output),
                "-ss", f"{float(job.get('trim_start_seconds') or 0):.3f}",
                "-t", f"{float(job.get('max_output_seconds') or 0.1):.3f}",
                "-map", "0:v:0", "-map", "0:a?", "-dn", "-sn"]
@@ -196,6 +206,7 @@ async def export_tick() -> None:
             encoder, recorded = await _run(job, partial)
         if not partial.exists() or partial.stat().st_size == 0:
             raise RuntimeError("FFmpeg produced no output")
+        (job_dir / "source.m3u8").unlink(missing_ok=True)  # it holds a media token: not kept next to the file
         await central.export_progress(job_id, runtime.node_id, "FINALIZING", 99)
         recorded = await _probe(partial)
         os.replace(partial, final)

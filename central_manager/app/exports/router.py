@@ -7,11 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
 from app.auth import scope
-from app.auth.principal import current
+from app.auth.principal import current, local_admin
 from app.extapi import media
 from app.cameras.models import Camera, CameraStream
 from app.exports.schemas import ClaimIn, ClaimedExportOut, CompleteIn, ExportCreate, ExportOut, FailIn, ProgressIn, ProgressOut
 from app.nodes.models import MediaNode, NodeState
+from app.playback.router import rec_ttl
+from app.playback.utils import build_vod_playlist
 from app.recordings.models import ExportJob, ExportMode, ExportState
 from app.recordings.utils import compute_gaps, find_segments
 from settings.settings import settings
@@ -156,7 +158,12 @@ async def claim_export(body: ClaimIn):
     await job.save()
     query = urlencode({"profile": job.profile, "start": job.start_time.isoformat(),
                        "end": job.end_time.isoformat(), "access": "lan"})
-    return {"id": job.id, "source_url": f"/api/v1/playback/{camera.id}/index.m3u8?{query}",
+    # E0 (docs/EVIDENCE_EXPORT_PLAN.md): FFmpeg on the node used to open source_url on central with no sign-in,
+    # which is refused (401) once AUTH_ENABLED is on. Hand over the playlist itself; its links to the nodes carry a
+    # media token (MEDIA_AUTH), so nothing on central is fetched during the export.
+    token = media.internal_token(local_admin(), "rec", camera.id, ttl=rec_ttl(job.start_time, job.end_time))
+    playlist = build_vod_playlist(segments, segment_nodes, job.start_time, job.end_time, "lan", token=token)
+    return {"id": job.id, "source_url": f"/api/v1/playback/{camera.id}/index.m3u8?{query}", "playlist": playlist,
             "camera_id": camera.id, "camera_name": camera.name, "profile": job.profile,
             "start_time": job.start_time, "end_time": job.end_time, "mode": job.mode,
             "options": job.options, "output_name": job.output_name,

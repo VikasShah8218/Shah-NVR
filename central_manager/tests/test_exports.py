@@ -76,3 +76,29 @@ def test_original_export_rejects_encoder_change():
         assert exc.value.status_code == 409
         assert exc.value.detail["code"] == "incompatible_segments"
     run(body)
+
+
+def test_claim_hands_over_the_playlist_with_a_media_token(monkeypatch):
+    """E0 (docs/EVIDENCE_EXPORT_PLAN.md): with sign-in on, the node's FFmpeg can't open central's playlist URL (401).
+    The claim carries the playlist itself; its links go straight to the node and carry a media token."""
+    from app.exports.router import claim_export
+    from app.exports.schemas import ClaimIn
+    from settings.settings import settings
+
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    monkeypatch.setattr(settings, "MEDIA_AUTH", True)
+    monkeypatch.setattr(settings, "MEDIA_TOKEN_SECRET", "x" * 40, raising=False)
+
+    async def body():
+        camera, node, now = await fixture()
+        await RecordingSegment.filter(camera=camera).update(parts=[60000] * 5)  # 1-min parts cover the chunk
+        await create_export(ExportCreate(camera_id=camera.id, start_time=now - timedelta(minutes=9),
+                                         end_time=now - timedelta(minutes=6), mode="original"))
+        claimed = await claim_export(ClaimIn(node_id=node.id))
+        playlist = claimed["playlist"]
+        assert playlist and playlist.startswith("#EXTM3U")
+        links = [line for line in playlist.splitlines() if line and not line.startswith("#")]
+        assert links and all(link.startswith("http://node:") and "t=" in link for link in links)
+        assert "/api/v1/playback/" not in playlist  # nothing on central is fetched during the export
+        assert claimed["source_url"].startswith(f"/api/v1/playback/{camera.id}/index.m3u8?")  # older nodes
+    run(body)

@@ -4397,6 +4397,8 @@ export interface components {
             id: string;
             /** Source Url */
             source_url: string;
+            /** Playlist */
+            playlist?: string | null;
             /** Camera Id */
             camera_id: number;
             /** Camera Name */

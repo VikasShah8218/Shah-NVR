@@ -15372,6 +15372,17 @@
             "type": "string",
             "title": "Source Url"
           },
+          "playlist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playlist"
+          },
           "camera_id": {
             "type": "integer",
             "title": "Camera Id"
