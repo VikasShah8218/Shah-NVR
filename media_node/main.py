@@ -39,6 +39,7 @@ from app.recordings.backfill import backfill_tick
 from app.events.router import router as events_router
 from app.events.services import event_tick
 from app.exports.router import router as exports_router
+from app.exports.assemble import package_tick
 from app.exports.service import export_cleanup_tick, export_tick
 from app.extvideo.router import router as extvideo_router
 from app.field.router import router as field_router
@@ -98,6 +99,7 @@ async def lifespan(app: FastAPI):
                 ("backfill", settings.BACKFILL_INTERVAL_SECONDS, backfill_tick),
                 ("exports", settings.EXPORT_INTERVAL_SECONDS, export_tick),
                 ("export-cleanup", 3600, export_cleanup_tick),
+                ("export-packages", 10, package_tick),  # evidence packages: build the ZIP (E1)
                 ("media-sticky", 10, media_sticky_prune),
                 ("extvideo-download", settings.EXTVIDEO_INTERVAL_SECONDS, extvideo_download_tick),
                 ("extvideo-cleanup", 600, extvideo_cleanup_tick),

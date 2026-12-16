@@ -172,6 +172,16 @@ PageScroll {
             onClicked: exportDialog.openDefault()
         }
         AppButton {
+            // several cameras over hours / days, one ZIP with hashes (Exports page, EVIDENCE_EXPORT_PLAN E1)
+            visible: Auth.allowed["3"] === true
+            text: "Evidence export"
+            iconName: "file-archive"
+            variant: "outline"
+            tip: "Several cameras over hours or days, one ZIP with hashes"
+            onClicked: Router.go("exports", 0, Playback.cameraId > 0
+                ? { new: true, camera: Playback.cameraId, cameraName: Playback.cameraName } : { new: true })
+        }
+        AppButton {
             visible: !Sync.active
             text: "VLC URL"
             iconName: "copy"

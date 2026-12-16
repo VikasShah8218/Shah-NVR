@@ -311,6 +311,48 @@ Item {
             QMetaObject.invokeMethod(sheet, "close")
             settle()
 
+            # Exports (docs/EVIDENCE_EXPORT_PLAN.md E1): package list, one package in the sheet, the evidence dialog
+            from tests.test_exports_page import package as export_package
+            from app.features.exports import format as export_fmt
+            xs = stores["Exports"]
+            xs.fetch = lambda *a, **k: None
+            xs._set_loading(False)
+            xs._apply([export_fmt.package_row(export_package()),
+                       export_fmt.package_row(export_package(state="READY", id="p2", reference="<b>not html</b>",
+                                                             zip_size_bytes=3 * 1024 ** 3))], 2)
+            router.go("exports")
+            settle()
+            assert visible("nav-exports") and any_visible("packageRow"), texts()
+            for want in ("FIR 02/2026", "Exporting", "Ready", "<b>not html</b>", "3.0 GB"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "exports.png"))
+            sheet = window.findChild(QObject, "packageSheet")
+            xs._open_id = "p2"
+            xs._detail = export_package(state="READY", id="p2", zip_size_bytes=3 * 1024 ** 3, zip_sha256="ab" * 32,
+                                        expires_at="2026-12-19T10:00:00Z", zip_name="x.zip")
+            xs.detailChanged.emit()
+            QMetaObject.invokeMethod(sheet, "open")
+            settle()
+            for want in ("Download ZIP (3.0 GB)", "ab" * 32, "Gate", "Lobby", "1 failed", "Kept until"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            QTest.qWait(400)  # the drawer slides in
+            assert visible("packageDownload")
+            assert window.grabWindow().save(str(output / "exports-sheet.png"))
+            QMetaObject.invokeMethod(sheet, "close")
+            settle()
+            dialog = window.findChild(QObject, "evidenceDialog")
+            QMetaObject.invokeMethod(dialog, "openWith", Q_ARG("QVariant", [{"id": 1, "name": "Gate"}]))
+            xs._estimate = {"parts": 2, "bytes": 1024 ** 3, "recorded_seconds": 7000, "cameras": [
+                {"camera_id": 1, "name": "Gate", "recorded": True, "parts": 2, "bytes": 1024 ** 3, "gaps": [{"seconds": 200}]}]}
+            xs.dialogChanged.emit()
+            settle()
+            assert visible("evidenceReference") and visible("evidenceCreate"), texts()
+            for want in ("Cameras (1/16)", "2 files", "Gate"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "exports-dialog.png"))
+            QMetaObject.invokeMethod(dialog, "close")
+            settle()
+
             # External videos (docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md): status tiles, meetings,
             # the meeting panel with files / participants, the player bar and the large view.
             from app.features.extvideo.format import collection_row

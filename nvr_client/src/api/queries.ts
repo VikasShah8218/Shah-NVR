@@ -7,6 +7,10 @@ import type { Paged } from "@/lib/pager"
 import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
+  ExportPackage,
+  ExportPackageDetail,
+  PackageCreate,
+  PackageEstimate,
   CameraEventsApply,
   ExtVideoCollectionDetail,
   ExtVideoCollectionPage,
@@ -479,6 +483,64 @@ export function useCancelExport() {
   return useMutation({
     mutationFn: ({ id }: { id: string; cameraId: number }) => cancelExport(url, id),
     onSuccess: (_job, values) => { qc.invalidateQueries({ queryKey: [url, "exports", values.cameraId] }); toast.success("Export cancelled") },
+    onError: (error: Error) => toast.error(error.message),
+  })
+}
+
+// ---------------------------------------------------------------- evidence export packages (EVIDENCE_EXPORT_PLAN E1)
+const PACKAGE_ACTIVE = new Set(["QUEUED", "RUNNING", "ASSEMBLING"])
+
+export function useExportPackages(page = { limit: 25, offset: 0 }) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "export-packages", page],
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<Paged<ExportPackage>>(api.GET("/api/v1/export-packages", { params: { query: page } })),
+    refetchInterval: (q) => (q.state.data?.items.some((p) => PACKAGE_ACTIVE.has(p.state)) ? 3_000 : 15_000),
+  })
+}
+
+export function useExportPackage(id: string | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "export-packages", "one", id],
+    enabled: id != null,
+    queryFn: () => unwrap<ExportPackageDetail>(api.GET("/api/v1/export-packages/{package_id}",
+      { params: { path: { package_id: id! } } })),
+    refetchInterval: (q) => (q.state.data && PACKAGE_ACTIVE.has(q.state.data.state) ? 3_000 : false),
+  })
+}
+
+export function useEstimatePackage() {
+  const { api } = useCentral()
+  return useMutation({
+    mutationFn: (body: PackageCreate) => unwrap<PackageEstimate>(api.POST("/api/v1/export-packages/estimate", { body })),
+    onError: (error: Error) => toast.error(error.message),
+  })
+}
+
+export function useCreatePackage() {
+  const { url, api } = useCentral()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: PackageCreate) => unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages", { body })),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: [url, "export-packages"] }); toast.success("Evidence export queued") },
+    onError: (error: Error) => toast.error(error.message),
+  })
+}
+
+export function usePackageAction() {
+  const { url, api } = useCentral()
+  const qc = useQueryClient()
+  const done = { cancel: "Package cancelled", retry: "Failed parts queued again", accept: "Building the ZIP from the parts that worked" }
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "cancel" | "retry" | "accept" }) => {
+      const params = { params: { path: { package_id: id } } }
+      if (action === "cancel") return unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages/{package_id}/cancel", params))
+      if (action === "retry") return unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages/{package_id}/retry", params))
+      return unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages/{package_id}/accept", params))
+    },
+    onSuccess: (_d, v) => { qc.invalidateQueries({ queryKey: [url, "export-packages"] }); toast.success(done[v.action]) },
     onError: (error: Error) => toast.error(error.message),
   })
 }

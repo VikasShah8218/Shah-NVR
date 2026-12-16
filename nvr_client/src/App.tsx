@@ -20,6 +20,7 @@ const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").th
 const LivePage = lazy(() => import("@/features/live/LivePage").then((m) => ({ default: m.LivePage })))
 const NodeDetailPage = lazy(() => import("@/features/nodes/NodeDetailPage").then((m) => ({ default: m.NodeDetailPage })))
 const NodesPage = lazy(() => import("@/features/nodes/NodesPage").then((m) => ({ default: m.NodesPage })))
+const ExportsPage = lazy(() => import("@/features/exports/ExportsPage").then((m) => ({ default: m.ExportsPage })))
 const PlaybackPage = lazy(() => import("@/features/playback/PlaybackPage").then((m) => ({ default: m.PlaybackPage })))
 const AccessPage = lazy(() => import("@/features/access/AccessPage").then((m) => ({ default: m.AccessPage })))
 const ApiClientsPage = lazy(() => import("@/features/apiclients/ApiClientsPage").then((m) => ({ default: m.ApiClientsPage })))
@@ -47,6 +48,7 @@ export default function App() {
                   <Route index element={<HomeRoute perms={[Perm.DASHBOARD]}><DashboardPage /></HomeRoute>} />
                   <Route path="live" element={<RequirePerm any={[Perm.LIVE]}><LivePage /></RequirePerm>} />
                   <Route path="playback" element={<RequirePerm any={[Perm.PLAYBACK]}><PlaybackPage /></RequirePerm>} />
+                  <Route path="exports" element={<RequirePerm any={[Perm.EXPORT]}><ExportsPage /></RequirePerm>} />
                   <Route path="events" element={<RequirePerm any={[Perm.PLAYBACK]}><EventsPage /></RequirePerm>} />
                   <Route path="cameras" element={<RequirePerm any={CAMERA_READ}><CamerasPage /></RequirePerm>} />
                   <Route path="cameras/:id" element={<RequirePerm any={CAMERA_READ}><CameraDetailPage /></RequirePerm>} />

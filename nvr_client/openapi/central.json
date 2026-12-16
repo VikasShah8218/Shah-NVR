@@ -10723,6 +10723,370 @@
         }
       }
     },
+    "/api/v1/export-packages/estimate": {
+      "post": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "What a package would contain (nothing is queued)",
+        "operationId": "estimate_api_v1_export_packages_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-packages": {
+      "post": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Queue an evidence export package",
+        "operationId": "create_package_api_v1_export_packages_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Evidence export packages, newest first (paged)",
+        "operationId": "list_packages_api_v1_export_packages_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PackageOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-packages/{package_id}": {
+      "get": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Get Package",
+        "operationId": "get_package_api_v1_export_packages__package_id__get",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-packages/{package_id}/cancel": {
+      "post": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Cancel Package",
+        "operationId": "cancel_package_api_v1_export_packages__package_id__cancel_post",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-packages/{package_id}/retry": {
+      "post": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Queue the failed parts again",
+        "operationId": "retry_package_api_v1_export_packages__package_id__retry_post",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-packages/{package_id}/accept": {
+      "post": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Build the ZIP from the parts that worked (the failed ones are listed in the manifest)",
+        "operationId": "accept_package_api_v1_export_packages__package_id__accept_post",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-packages/{package_id}/download": {
+      "get": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "The ZIP, from the node that built it (signed link)",
+        "operationId": "download_package_api_v1_export_packages__package_id__download_get",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          },
+          {
+            "name": "access",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(lan|public)$",
+              "default": "lan",
+              "title": "Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/nodes/register": {
       "post": {
         "tags": [
@@ -11410,6 +11774,198 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/app__exports__schemas__FailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/export-packages/claim": {
+      "post": {
+        "tags": [
+          "Internal: Exports"
+        ],
+        "summary": "Claim Package",
+        "operationId": "claim_package_internal_v1_export_packages_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PackageClaimOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Claim Package Internal V1 Export Packages Claim Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/export-packages/{package_id}/progress": {
+      "post": {
+        "tags": [
+          "Internal: Exports"
+        ],
+        "summary": "Package Progress",
+        "operationId": "package_progress_internal_v1_export_packages__package_id__progress_post",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageProgressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/export-packages/{package_id}/complete": {
+      "post": {
+        "tags": [
+          "Internal: Exports"
+        ],
+        "summary": "Package Complete",
+        "operationId": "package_complete_internal_v1_export_packages__package_id__complete_post",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageCompleteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/export-packages/{package_id}/fail": {
+      "post": {
+        "tags": [
+          "Internal: Exports"
+        ],
+        "summary": "Package Fail",
+        "operationId": "package_fail_internal_v1_export_packages__package_id__fail_post",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageFailIn"
               }
             }
           }
@@ -15383,6 +15939,18 @@
             ],
             "title": "Playlist"
           },
+          "package_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Id"
+          },
           "camera_id": {
             "type": "integer",
             "title": "Camera Id"
@@ -16948,6 +17516,83 @@
           "values"
         ],
         "title": "EncoderWrite"
+      },
+      "EstimateCameraOut": {
+        "properties": {
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          },
+          "parts": {
+            "type": "integer",
+            "title": "Parts"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "recorded_seconds": {
+            "type": "number",
+            "title": "Recorded Seconds"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/PackageGapOut"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_id",
+          "name",
+          "recorded",
+          "parts",
+          "bytes",
+          "recorded_seconds",
+          "gaps"
+        ],
+        "title": "EstimateCameraOut"
+      },
+      "EstimateOut": {
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/EstimateCameraOut"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "parts": {
+            "type": "integer",
+            "title": "Parts"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "recorded_seconds": {
+            "type": "number",
+            "title": "Recorded Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cameras",
+          "parts",
+          "bytes",
+          "recorded_seconds"
+        ],
+        "title": "EstimateOut"
       },
       "EventCreate": {
         "properties": {
@@ -23373,6 +24018,821 @@
         "type": "object",
         "title": "OnvifServerUpdate"
       },
+      "PackageCameraOut": {
+        "properties": {
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "parts_total": {
+            "type": "integer",
+            "title": "Parts Total"
+          },
+          "parts_done": {
+            "type": "integer",
+            "title": "Parts Done"
+          },
+          "parts_failed": {
+            "type": "integer",
+            "title": "Parts Failed"
+          },
+          "recorded_seconds": {
+            "type": "number",
+            "title": "Recorded Seconds"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "gap_seconds": {
+            "type": "number",
+            "title": "Gap Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_id",
+          "name",
+          "folder",
+          "parts_total",
+          "parts_done",
+          "parts_failed",
+          "recorded_seconds",
+          "bytes",
+          "gap_seconds"
+        ],
+        "title": "PackageCameraOut"
+      },
+      "PackageClaimIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "PackageClaimIn"
+      },
+      "PackageClaimOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "zip_name": {
+            "type": "string",
+            "title": "Zip Name"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PackageFileOut"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "manifest": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Manifest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zip_name",
+          "files",
+          "manifest"
+        ],
+        "title": "PackageClaimOut"
+      },
+      "PackageCompleteIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "size_bytes",
+          "sha256"
+        ],
+        "title": "PackageCompleteIn"
+      },
+      "PackageCreate": {
+        "properties": {
+          "camera_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Camera Ids"
+          },
+          "profile": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$",
+            "title": "Profile",
+            "default": "main"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ExportMode",
+            "default": "original"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Free text, e.g. \"SIA-K FIR 02/2026, letter 7240-43\""
+          },
+          "video_codec": {
+            "type": "string",
+            "enum": [
+              "h264",
+              "h265"
+            ],
+            "title": "Video Codec",
+            "default": "h264"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "high",
+              "balanced",
+              "small"
+            ],
+            "title": "Quality",
+            "default": "balanced"
+          },
+          "processor": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "cpu",
+              "gpu"
+            ],
+            "title": "Processor",
+            "default": "auto"
+          },
+          "max_height": {
+            "type": "integer",
+            "enum": [
+              0,
+              360,
+              480,
+              720,
+              1080,
+              1440,
+              2160
+            ],
+            "title": "Max Height",
+            "default": 0
+          },
+          "max_fps": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Max Fps",
+            "default": 0
+          },
+          "include_audio": {
+            "type": "boolean",
+            "title": "Include Audio",
+            "default": true
+          },
+          "audio_bitrate_kbps": {
+            "type": "integer",
+            "enum": [
+              64,
+              96,
+              128,
+              160,
+              192,
+              256
+            ],
+            "title": "Audio Bitrate Kbps",
+            "default": 128
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_ids",
+          "start_time",
+          "end_time"
+        ],
+        "title": "PackageCreate",
+        "description": "An evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1): several cameras x a long range."
+      },
+      "PackageDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "camera_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Camera Ids"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ExportMode"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PackageState"
+          },
+          "percent": {
+            "type": "number",
+            "title": "Percent"
+          },
+          "parts_total": {
+            "type": "integer",
+            "title": "Parts Total"
+          },
+          "parts_done": {
+            "type": "integer",
+            "title": "Parts Done"
+          },
+          "parts_failed": {
+            "type": "integer",
+            "title": "Parts Failed"
+          },
+          "estimated_bytes": {
+            "type": "integer",
+            "title": "Estimated Bytes"
+          },
+          "zip_name": {
+            "type": "string",
+            "title": "Zip Name"
+          },
+          "zip_size_bytes": {
+            "type": "integer",
+            "title": "Zip Size Bytes"
+          },
+          "zip_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip Sha256"
+          },
+          "assembler_node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembler Node Id"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/PackageCameraOut"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "failed_parts": {
+            "items": {
+              "$ref": "#/components/schemas/PackagePartOut"
+            },
+            "type": "array",
+            "title": "Failed Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "created_by",
+          "camera_ids",
+          "profile",
+          "start_time",
+          "end_time",
+          "mode",
+          "state",
+          "percent",
+          "parts_total",
+          "parts_done",
+          "parts_failed",
+          "estimated_bytes",
+          "zip_name",
+          "zip_size_bytes",
+          "zip_sha256",
+          "assembler_node_id",
+          "error_message",
+          "created_at",
+          "finished_at",
+          "expires_at",
+          "cameras",
+          "failed_parts"
+        ],
+        "title": "PackageDetailOut"
+      },
+      "PackageFailIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "message"
+        ],
+        "title": "PackageFailIn"
+      },
+      "PackageFileOut": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "local": {
+            "type": "boolean",
+            "title": "Local"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "path",
+          "local",
+          "url",
+          "size_bytes",
+          "sha256"
+        ],
+        "title": "PackageFileOut"
+      },
+      "PackageGapOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "seconds"
+        ],
+        "title": "PackageGapOut"
+      },
+      "PackageOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "camera_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Camera Ids"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ExportMode"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PackageState"
+          },
+          "percent": {
+            "type": "number",
+            "title": "Percent"
+          },
+          "parts_total": {
+            "type": "integer",
+            "title": "Parts Total"
+          },
+          "parts_done": {
+            "type": "integer",
+            "title": "Parts Done"
+          },
+          "parts_failed": {
+            "type": "integer",
+            "title": "Parts Failed"
+          },
+          "estimated_bytes": {
+            "type": "integer",
+            "title": "Estimated Bytes"
+          },
+          "zip_name": {
+            "type": "string",
+            "title": "Zip Name"
+          },
+          "zip_size_bytes": {
+            "type": "integer",
+            "title": "Zip Size Bytes"
+          },
+          "zip_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip Sha256"
+          },
+          "assembler_node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembler Node Id"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "created_by",
+          "camera_ids",
+          "profile",
+          "start_time",
+          "end_time",
+          "mode",
+          "state",
+          "percent",
+          "parts_total",
+          "parts_done",
+          "parts_failed",
+          "estimated_bytes",
+          "zip_name",
+          "zip_size_bytes",
+          "zip_sha256",
+          "assembler_node_id",
+          "error_message",
+          "created_at",
+          "finished_at",
+          "expires_at"
+        ],
+        "title": "PackageOut"
+      },
+      "PackagePartOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Time"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "progress_percent": {
+            "type": "number",
+            "title": "Progress Percent"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "camera_id",
+          "path",
+          "start_time",
+          "end_time",
+          "node_id",
+          "state",
+          "progress_percent",
+          "size_bytes",
+          "sha256",
+          "error_message"
+        ],
+        "title": "PackagePartOut"
+      },
+      "PackageProgressIn": {
+        "properties": {
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "progress_percent": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "progress_percent"
+        ],
+        "title": "PackageProgressIn"
+      },
+      "PackageState": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "PARTIAL",
+          "ASSEMBLING",
+          "READY",
+          "FAILED",
+          "CANCELLED",
+          "EXPIRED"
+        ],
+        "title": "PackageState",
+        "description": "Evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1): QUEUED -> RUNNING (parts) -> ASSEMBLING (one node\nzips them) -> READY. PARTIAL = some parts failed (retry them, or accept and assemble the rest)."
+      },
       "Page_AssignmentHistoryOut_": {
         "properties": {
           "items": {
@@ -23713,6 +25173,37 @@
           "offset"
         ],
         "title": "Page[LocationOut]"
+      },
+      "Page_PackageOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PackageOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[PackageOut]"
       },
       "PlacementIn": {
         "properties": {

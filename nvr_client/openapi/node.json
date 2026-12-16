@@ -1243,6 +1243,48 @@
         }
       }
     },
+    "/api/v1/exports/packages/{package_id}/zip": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Package Zip",
+        "description": "An evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1). Range requests resume a big download.",
+        "operationId": "package_zip_api_v1_exports_packages__package_id__zip_get",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exports/{job_id}/file": {
       "get": {
         "tags": [

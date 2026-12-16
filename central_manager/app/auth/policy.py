@@ -132,6 +132,16 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/exports/{job_id}"): any_of(P.EXPORT),
     ("POST", "/api/v1/exports/{job_id}/cancel"): any_of(P.EXPORT),
     ("GET", "/api/v1/exports/{job_id}/download"): any_of(P.EXPORT, query_token=True, audit="export.download"),
+    # evidence export packages (docs/EVIDENCE_EXPORT_PLAN.md E1); the create writes its own audit with the reference
+    ("POST", "/api/v1/export-packages/estimate"): any_of(P.EXPORT, audit_changes=False),
+    ("POST", "/api/v1/export-packages"): any_of(P.EXPORT, audit_changes=False),
+    ("GET", "/api/v1/export-packages"): any_of(P.EXPORT),
+    ("GET", "/api/v1/export-packages/{package_id}"): any_of(P.EXPORT),
+    ("POST", "/api/v1/export-packages/{package_id}/cancel"): any_of(P.EXPORT),
+    ("POST", "/api/v1/export-packages/{package_id}/retry"): any_of(P.EXPORT),
+    ("POST", "/api/v1/export-packages/{package_id}/accept"): any_of(P.EXPORT),
+    ("GET", "/api/v1/export-packages/{package_id}/download"): any_of(P.EXPORT, query_token=True,
+                                                                      audit="export.package.download"),
     # ---------------------------------------------------------------- nodes
     ("GET", "/api/v1/nodes"): any_of(P.NODES_MANAGE, P.DASHBOARD, P.ASSIGNMENTS),
     ("GET", "/api/v1/nodes/{node_id}"): any_of(P.NODES_MANAGE, P.DASHBOARD),

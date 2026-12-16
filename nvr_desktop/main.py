@@ -108,6 +108,7 @@ def build_app():
     from app.features.onvif.store import DiscoverStore
     from app.features.encoder.store import EncoderStore
     from app.features.events.store import EventsStore
+    from app.features.exports.store import ExportsStore
     from app.features.extvideo.store import ExtVideoDetailStore, ExtVideoStore
     from app.features.field.store import FieldDetailStore, FieldStore
     from app.features.playback.bookmarks_store import BookmarksStore
@@ -183,6 +184,7 @@ def build_app():
         "PtzWs": PtzWsStore(ctx, cameras, nodes),
         "Playback": playback,
         "Sync": sync,
+        "Exports": ExportsStore(ctx, nodes),  # evidence export packages (EVIDENCE_EXPORT_PLAN E1)
         "Bookmarks": bookmarks,
         "Events": EventsStore(ctx, playback, bookmarks),
         "SettingsPage": SettingsStore(ctx),

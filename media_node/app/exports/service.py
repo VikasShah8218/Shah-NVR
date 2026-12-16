@@ -217,7 +217,7 @@ async def export_tick() -> None:
                     digest.update(block)
             return digest.hexdigest()
         digest = await asyncio.to_thread(checksum)
-        metadata = {"name": job["output_name"], "created": time.time()}
+        metadata = {"name": job["output_name"], "created": time.time(), "package_id": job.get("package_id")}
         (job_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
         await central.export_complete(job_id, runtime.node_id, final.stat().st_size, digest, encoder, recorded)
         logger.info("Export %s ready (%s bytes, %s)", job_id, final.stat().st_size, encoder)
@@ -239,10 +239,27 @@ async def export_tick() -> None:
             pass
 
 
+def _is_package_part(path: Path) -> bool:
+    try:
+        return bool(json.loads((path / "metadata.json").read_text(encoding="utf-8")).get("package_id"))
+    except (OSError, ValueError):
+        return False
+
+
 async def export_cleanup_tick() -> None:
+    """Single exports after EXPORT_FILE_TTL_HOURS; evidence package parts wait for their ZIP (removed when it is
+    built) up to EXPORT_PACKAGE_PART_MAX_HOURS; package ZIPs (pkg-*) after EXPORT_PACKAGE_TTL_HOURS."""
     if not EXPORT_DIR.exists():
         return
-    cutoff = time.time() - settings.EXPORT_FILE_TTL_HOURS * 3600
+    now = time.time()
     for path in EXPORT_DIR.iterdir():
-        if path.is_dir() and path.stat().st_mtime < cutoff:
+        if not path.is_dir():
+            continue
+        if path.name.startswith("pkg-"):
+            hours = settings.EXPORT_PACKAGE_TTL_HOURS
+        elif _is_package_part(path):
+            hours = settings.EXPORT_PACKAGE_PART_MAX_HOURS
+        else:
+            hours = settings.EXPORT_FILE_TTL_HOURS
+        if path.stat().st_mtime < now - hours * 3600:
             shutil.rmtree(path, ignore_errors=True)
