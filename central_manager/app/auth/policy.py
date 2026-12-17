@@ -133,6 +133,7 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/exports/{job_id}/cancel"): any_of(P.EXPORT),
     ("GET", "/api/v1/exports/{job_id}/download"): any_of(P.EXPORT, query_token=True, audit="export.download"),
     # evidence export packages (docs/EVIDENCE_EXPORT_PLAN.md E1); the create writes its own audit with the reference
+    ("GET", "/api/v1/export-packages/public-key"): PUBLIC,  # E2: a public key is public; receivers compare it
     ("POST", "/api/v1/export-packages/estimate"): any_of(P.EXPORT, audit_changes=False),
     ("POST", "/api/v1/export-packages"): any_of(P.EXPORT, audit_changes=False),
     ("GET", "/api/v1/export-packages"): any_of(P.EXPORT),

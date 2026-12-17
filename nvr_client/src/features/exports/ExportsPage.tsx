@@ -1,8 +1,8 @@
-import { Ban, Check, Download, FileArchive, Plus, RotateCw } from "lucide-react"
+import { Ban, Check, Download, FileArchive, Plus, RotateCw, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { useSearchParams } from "react-router"
 import { packageDownloadUrl } from "@/api/client"
-import { useExportPackage, useExportPackages, useNodes, usePackageAction } from "@/api/queries"
+import { useEvidenceKey, useExportPackage, useExportPackages, useNodes, usePackageAction } from "@/api/queries"
 import { ConfirmDialog, EmptyState, ErrorState, Loading, PageHeader } from "@/components/common"
 import { Pager } from "@/components/Pager"
 import { Badge } from "@/components/ui/badge"
@@ -55,14 +55,26 @@ export function ExportsPage() {
   const preset = params.get("camera")
   const [creating, setCreating] = useState(params.get("new") === "1")
   const rows = q.data?.items ?? []
+  const key = useEvidenceKey()
 
   return (
     <div>
       <PageHeader
         title="Exports"
-        description="Evidence exports: several cameras over hours or days, packed in one ZIP with a manifest of SHA-256 hashes. Quick clips of one camera are on the Playback page."
+        description="Several cameras over hours or days in one signed ZIP (manifest with SHA-256 hashes, signature, verify tool). Quick clips of one camera are on the Playback page."
         actions={<Button onClick={() => setCreating(true)}><Plus className="size-4" /> Evidence export</Button>}
       />
+      {key.data && (
+        <p className="mb-3 flex items-start gap-2 text-xs text-muted-foreground" data-testid="key-fingerprint">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            Packages are signed by this NVR. Signing key fingerprint:{" "}
+            <span className="font-mono text-foreground">{key.data.fingerprint}</span>. Give it to receivers: they check a
+            package with <span className="font-mono">python verify_export.py &lt;zip&gt; --fingerprint "…"</span> (the
+            tool is inside every ZIP).
+          </span>
+        </p>
+      )}
       {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : rows.length === 0 ? (
         <EmptyState icon={FileArchive} title="No evidence exports yet">
           Choose cameras and a period; each camera gets a folder with one file per hour.

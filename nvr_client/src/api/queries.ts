@@ -7,6 +7,7 @@ import type { Paged } from "@/lib/pager"
 import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
+  EvidenceKey,
   ExportPackage,
   ExportPackageDetail,
   PackageCreate,
@@ -508,6 +509,16 @@ export function useExportPackage(id: string | null) {
     queryFn: () => unwrap<ExportPackageDetail>(api.GET("/api/v1/export-packages/{package_id}",
       { params: { path: { package_id: id! } } })),
     refetchInterval: (q) => (q.state.data && PACKAGE_ACTIVE.has(q.state.data.state) ? 3_000 : false),
+  })
+}
+
+/** The key central signs evidence packages with (E2); public, so receivers can compare fingerprints. */
+export function useEvidenceKey() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "export-packages", "public-key"],
+    staleTime: 3_600_000,
+    queryFn: () => unwrap<EvidenceKey>(api.GET("/api/v1/export-packages/public-key")),
   })
 }
 

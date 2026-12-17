@@ -2898,6 +2898,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/export-packages/public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Key
+         * @description The key evidence packages are signed with: receivers compare its fingerprint with the one in a package.
+         */
+        get: operations["public_key_api_v1_export_packages_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/export-packages/estimate": {
         parameters: {
             query?: never;
@@ -5328,6 +5348,15 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** EvidenceKeyOut */
+        EvidenceKeyOut: {
+            /** Algorithm */
+            algorithm: string;
+            /** Public Key Pem */
+            public_key_pem: string;
+            /** Fingerprint */
+            fingerprint: string;
+        };
         /** ExportCreate */
         ExportCreate: {
             /** Camera Id */
@@ -7327,6 +7356,10 @@ export interface components {
             manifest: {
                 [key: string]: unknown;
             };
+            /** Signature */
+            signature?: string | null;
+            /** Public Key Pem */
+            public_key_pem?: string | null;
         };
         /** PackageCompleteIn */
         PackageCompleteIn: {
@@ -15686,6 +15719,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_key_api_v1_export_packages_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceKeyOut"];
                 };
             };
         };

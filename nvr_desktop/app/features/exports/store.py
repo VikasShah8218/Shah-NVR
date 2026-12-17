@@ -9,8 +9,9 @@ Needs the EXPORT permission (the server checks each camera's scope too).
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from app.core.api import node as node_api
 from app.core.auth.permissions import Perm
@@ -20,6 +21,7 @@ from app.core.paged_store import PagedStore
 from app.core.poller import Poller
 from app.core.tasks import run_task
 from app.features.exports import format as fmt
+from app.features.exports import verify_export
 
 FAST, SLOW = 3, 15
 
@@ -30,6 +32,9 @@ class ExportsStore(PagedStore):
     dialogChanged = Signal()
     downloadChanged = Signal()
     created = Signal(str)
+    keyChanged = Signal()
+    verifyChanged = Signal()
+    _verify_progress = Signal(int)
     _progress = Signal(int)
 
     def __init__(self, ctx: AppContext, nodes=None, parent=None):
@@ -47,10 +52,18 @@ class ExportsStore(PagedStore):
         # download of the open package's ZIP
         self._dl_pct = -1
         self._progress.connect(self._on_progress)
+        # E2: this NVR's signing key, and the "Verify a package" result
+        self._fingerprint = ""
+        self._verify: dict = {}
+        self._verify_pct = -1
+        self._verify_progress.connect(self._on_verify_progress)
         ctx.centralChanged.connect(self._clear)
 
     def _clear(self) -> None:
         self.close()
+        self._fingerprint, self._verify = "", {}
+        self.keyChanged.emit()
+        self.verifyChanged.emit()
         self._apply([], 0)
 
     def _load(self, limit: int, offset: int):
@@ -66,6 +79,7 @@ class ExportsStore(PagedStore):
         self._active = max(0, self._active + (1 if active else -1))
         if self._active and not self._list_poller.active:
             self._list_poller.start()
+            self.loadKey()
         elif not self._active:
             self._list_poller.stop()
             self._detail_poller.stop()
@@ -161,6 +175,56 @@ class ExportsStore(PagedStore):
         if self._dl_pct >= 0:
             self._dl_pct = pct
             self.downloadChanged.emit()
+
+    # ------------------------------------------------------------------ E2: signing key + verify a package
+    @Slot()
+    def loadKey(self) -> None:
+        def ok(key: dict) -> None:
+            self._fingerprint = str((key or {}).get("fingerprint") or "")
+            self.keyChanged.emit()
+
+        self.fetch("evidence-key", self.api.evidence_public_key, ok, track_error=False)
+
+    @Slot(str)
+    def verifyPackage(self, url: str) -> None:
+        """A ZIP, or manifest.json inside an unpacked package folder (FileDialog URL or a plain path)."""
+        if self._verify_pct >= 0 or not url:
+            return
+        path = Path(QUrl(url).toLocalFile() if url.startswith("file:") else url)
+        if path.name.lower() == "manifest.json":
+            path = path.parent
+        expected, last = self._fingerprint or None, [-1]
+        self._verify, self._verify_pct = {}, 0
+        self.verifyChanged.emit()
+
+        def progress(done: int, total: int) -> None:  # worker thread
+            pct = int(done * 100 / total) if total else 0
+            if pct != last[0]:
+                last[0] = pct
+                self._verify_progress.emit(pct)
+
+        def done(result) -> None:
+            self._verify_pct = -1
+            self._verify = fmt.verify_view(result, str(path), expected)
+            self.verifyChanged.emit()
+
+        def failed(exc: Exception) -> None:
+            self._verify_pct = -1
+            self._verify = fmt.verify_error(str(path), exc)
+            self.verifyChanged.emit()
+
+        run_task(lambda: verify_export.verify(path, expected_fingerprint=expected, progress=progress), done, failed)
+
+    @Slot()
+    def clearVerify(self) -> None:
+        self._verify = {}
+        self.verifyChanged.emit()
+
+    @Slot(int)
+    def _on_verify_progress(self, pct: int) -> None:
+        if self._verify_pct >= 0:
+            self._verify_pct = pct
+            self.verifyChanged.emit()
 
     # ------------------------------------------------------------------ the dialog
     @Slot("QVariantList")
@@ -269,3 +333,6 @@ class ExportsStore(PagedStore):
     modes = Property("QVariantList", lambda self: fmt.MODES, constant=True)
     qualities = Property("QVariantList", lambda self: fmt.QUALITIES, constant=True)
     maxCameras = Property(int, lambda self: fmt.MAX_CAMERAS, constant=True)
+    keyFingerprint = Property(str, lambda self: self._fingerprint, notify=keyChanged)
+    verifyResult = Property("QVariant", lambda self: self._verify, notify=verifyChanged)
+    verifyPct = Property(int, lambda self: self._verify_pct, notify=verifyChanged)

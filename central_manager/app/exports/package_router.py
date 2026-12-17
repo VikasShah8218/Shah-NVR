@@ -11,8 +11,8 @@ from fastapi.responses import RedirectResponse
 from app.audit.services import record
 from app.auth import scope
 from app.auth.principal import current, local_admin
-from app.exports import packages
-from app.exports.package_schemas import (EstimateOut, PackageClaimIn, PackageClaimOut, PackageCompleteIn,
+from app.exports import evidence, packages
+from app.exports.package_schemas import (EstimateOut, EvidenceKeyOut, PackageClaimIn, PackageClaimOut, PackageCompleteIn,
                                          PackageCreate, PackageDetailOut, PackageFailIn, PackageOut,
                                          PackageProgressIn)
 from app.extapi import media
@@ -43,7 +43,7 @@ async def _get(package_id: UUID) -> ExportPackage:
 async def _parts(package: ExportPackage) -> list[dict]:
     return await ExportJob.filter(package_id=package.id).order_by("camera_id", "start_time").values(
         "id", "camera_id", "part_path", "start_time", "end_time", "node_id", "state", "progress_percent",
-        "output_size_bytes", "output_sha256", "error_message", "gap_seconds")
+        "output_size_bytes", "output_sha256", "error_message", "gap_seconds", "finished_at", "encoder")
 
 
 def _out(package: ExportPackage, parts: list[dict]) -> dict:
@@ -75,6 +75,13 @@ def _detail(package: ExportPackage, parts: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------- operators
+
+@router.get("/public-key", response_model=EvidenceKeyOut)
+async def public_key():
+    """The key evidence packages are signed with: receivers compare its fingerprint with the one in a package."""
+    return {"algorithm": evidence.ALGORITHM, "public_key_pem": evidence.public_key_pem(),
+            "fingerprint": evidence.fingerprint()}
+
 
 @router.post("/estimate", response_model=EstimateOut, summary="What a package would contain (nothing is queued)")
 async def estimate(body: PackageCreate):
@@ -177,15 +184,32 @@ async def download_package(package_id: UUID, access: str = Query("lan", pattern=
 
 # ---------------------------------------------------------------- nodes (assembly)
 
-def _manifest(package: ExportPackage, parts: list[dict], node: MediaNode) -> dict:
-    """manifest.json (E1: the facts; E2 signs it). Times in UTC ISO 8601; the server's time zone is noted."""
+def _iso(value) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _custody(package: ExportPackage, ready: list[dict], node: MediaNode, node_names: dict[int, str], now) -> list[dict]:
+    """Who / what handled the footage, in time order: created, each part exported (node), assembly started."""
+    steps = [{"step": "created", "at": _iso(package.created_at), "by": package.created_by,
+              "detail": f"reference: {package.reference or '-'}"}]
+    steps += [{"step": "part_exported", "at": _iso(p["finished_at"]), "by": f"node {node_names.get(p['node_id'], '?')}",
+               "detail": p["part_path"]} for p in sorted(ready, key=lambda p: (p["finished_at"] is None, p["finished_at"] or now))]
+    steps.append({"step": "assembly_started", "at": _iso(now), "by": f"node {node.name}",
+                  "detail": "files copied into one ZIP; SHA-256 of every file checked against this manifest"})
+    return steps
+
+
+def _manifest(package: ExportPackage, parts: list[dict], node: MediaNode,
+              node_names: dict[int, str] | None = None) -> dict:
+    """manifest.json: the facts, signed by central (E2). Times in UTC ISO 8601; the server's time zone is noted."""
     ready = [p for p in parts if p["state"] == ExportState.READY]
     failed = [p for p in parts if p["state"] in packages.PART_BAD]
-    tz = utcnow().astimezone().strftime("%z")
+    now = utcnow()
+    tz = now.astimezone().strftime("%z")
     return {
         "format": "shah-nvr-evidence-export/1",
         "package": {"id": str(package.id), "reference": package.reference, "created_by": package.created_by,
-                    "created_at": package.created_at.isoformat(), "assembled_at": utcnow().isoformat(),
+                    "created_at": package.created_at.isoformat(), "assembled_at": now.isoformat(),
                     "assembled_by_node": node.name, "product": VERSION, "server_utc_offset": tz,
                     "profile": package.profile, "mode": package.mode.value, "options": package.options,
                     "requested_start": package.start_time.isoformat(),
@@ -195,10 +219,14 @@ def _manifest(package: ExportPackage, parts: list[dict], node: MediaNode) -> dic
                     for c in package.summary.get("cameras") or []],
         "files": [{"path": p["part_path"], "camera_id": p["camera_id"], "start": p["start_time"].isoformat(),
                    "end": p["end_time"].isoformat(), "size_bytes": p["output_size_bytes"],
-                   "sha256": p["output_sha256"], "gap_seconds": p["gap_seconds"]} for p in ready],
+                   "sha256": p["output_sha256"], "gap_seconds": p["gap_seconds"],
+                   "encoder": p.get("encoder") or ("copy" if package.mode.value == "original" else None)} for p in ready],
         "missing_parts": [{"path": p["part_path"], "camera_id": p["camera_id"], "start": p["start_time"].isoformat(),
                            "end": p["end_time"].isoformat(), "state": p["state"],
                            "error": p["error_message"]} for p in failed],
+        "custody": _custody(package, ready, node, node_names or {}, now),
+        "signature": {"algorithm": evidence.ALGORITHM, "key_fingerprint": evidence.fingerprint(),
+                      "signed_by": "central", "files": ["manifest.sig", "public_key.pem"]},
     }
 
 
@@ -215,6 +243,7 @@ async def claim_package(body: PackageClaimIn):
     node = await MediaNode.get(id=body.node_id)
     parts = await _parts(package)
     nodes = {n.id: n for n in await MediaNode.filter(id__in={p["node_id"] for p in parts if p["node_id"]})}
+    manifest = _manifest(package, parts, node, {i: n.name for i, n in nodes.items()})
     files = []
     for p in parts:
         if p["state"] != ExportState.READY:
@@ -229,8 +258,8 @@ async def claim_package(body: PackageClaimIn):
                       "size_bytes": p["output_size_bytes"], "sha256": p["output_sha256"]})
     package.lease_expires_at, package.attempt_count = now + packages.LEASE, package.attempt_count + 1
     await package.save()
-    return {"id": package.id, "zip_name": package.zip_name, "files": files,
-            "manifest": _manifest(package, parts, node)}
+    return {"id": package.id, "zip_name": package.zip_name, "files": files, "manifest": manifest,
+            "signature": evidence.sign(manifest), "public_key_pem": evidence.public_key_pem()}
 
 
 async def _assembling(package_id: UUID, node_id: int) -> ExportPackage:

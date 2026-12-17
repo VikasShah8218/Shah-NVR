@@ -101,6 +101,12 @@ class FakeApi:
     def auth_headers(self):
         return {}
 
+    def evidence_public_key(self):
+        self.calls.append(("key",))
+        return {"algorithm": "Ed25519", "public_key_pem": "x", "fingerprint": self.fingerprint}
+
+    fingerprint = "AAAA BBBB"
+
 
 class Ctx(QObject):
     centralChanged = Signal()
@@ -246,3 +252,78 @@ def test_central_api_paths():
 def test_page_is_registered():
     assert "exports" in PAGES and PAGE_PERMS["exports"] == (Perm.EXPORT,)
     assert NAV_ORDER.index("exports") == NAV_ORDER.index("playback") + 1
+
+
+# ------------------------------------------------------------------ E2: verify a package
+def _signed_package(folder, key):
+    """A small package folder like the node builds (manifest + sig + key + one file)."""
+    import base64
+    import hashlib
+    import json
+
+    from cryptography.hazmat.primitives import serialization
+    from app.features.exports import verify_export
+
+    folder.mkdir()
+    (folder / "Gate").mkdir()
+    data = b"video" * 1000
+    (folder / "Gate" / "a.mp4").write_bytes(data)
+    manifest = {"format": verify_export.FORMAT, "package": {"id": "p1", "reference": "FIR 02/2026", "created_by": "op",
+                "requested_start": "s", "requested_end": "e"},
+                "files": [{"path": "Gate/a.mp4", "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}]}
+    pem = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    (folder / "manifest.sig").write_bytes(base64.b64encode(key.sign(verify_export.canonical(manifest))))
+    (folder / "public_key.pem").write_bytes(pem)
+    return verify_export.fingerprint(pem)
+
+
+def test_verify_package_uses_this_nvrs_key(sync, monkeypatch, tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    folder = tmp_path / "pkg"
+    fp = _signed_package(folder, Ed25519PrivateKey.generate())
+    monkeypatch.setattr(ex, "run_task", lambda fn, ok, err: ok(fn()))
+    api = FakeApi()
+    api.fingerprint = fp
+    s = ExportsStore(Ctx(api))
+    s.loadKey()
+    assert s.keyFingerprint == fp
+    s.verifyPackage((folder / "manifest.json").as_uri())  # manifest.json picked -> its folder is checked
+    r = s.verifyResult
+    assert r["valid"] and r["title"] == "VALID" and "this NVR" in r["note"] and s.verifyPct == -1
+    assert any(f["label"] == "Reference" and f["value"] == "FIR 02/2026" for f in r["facts"])
+    # the same package against another NVR's key: not valid
+    api.fingerprint = "0000 1111"
+    s.loadKey()
+    s.verifyPackage(str(folder))
+    assert not s.verifyResult["valid"] and any("different key" in p for p in s.verifyResult["problems"])
+    (folder / "Gate" / "a.mp4").write_bytes(b"changed")
+    s.loadKey()
+    s.verifyPackage(str(folder))
+    assert not s.verifyResult["valid"]
+    s.clearVerify()
+    assert s.verifyResult == {}
+
+
+def test_verify_unreadable_input(sync, monkeypatch, tmp_path):
+    monkeypatch.setattr(ex, "run_task", lambda fn, ok, err: _call(fn, ok, err))
+    s = ExportsStore(Ctx(FakeApi()))
+    s.verifyPackage(str(tmp_path / "missing.zip"))
+    assert s.verifyResult["title"] == "NOT VALID" and "Cannot read" in s.verifyResult["note"]
+
+
+def _call(fn, ok, err):
+    try:
+        result = fn()
+    except Exception as exc:  # noqa: BLE001
+        err(exc)
+        return
+    ok(result)
+
+
+def test_central_public_key_path():
+    with respx.mock:
+        respx.get(f"{BASE}/api/v1/export-packages/public-key").mock(
+            return_value=httpx.Response(200, json={"algorithm": "Ed25519", "public_key_pem": "k", "fingerprint": "F"}))
+        assert CentralApi(BASE).evidence_public_key()["fingerprint"] == "F"

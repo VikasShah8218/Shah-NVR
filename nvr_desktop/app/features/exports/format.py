@@ -120,3 +120,30 @@ def package_body(camera_ids: list[int], start_ms: float, end_ms: float, mode: st
             "mode": mode if mode in ("original", "compressed") else "original", "reference": reference.strip() or None,
             "quality": quality if quality in ("high", "balanced", "small") else "balanced", "video_codec": "h264",
             "processor": "auto", "max_height": 0, "max_fps": 0, "include_audio": True, "audio_bitrate_kbps": 128}
+
+
+def verify_view(result, path: str, expected_fingerprint: str | None) -> dict:
+    """The "Verify a package" panel, from verify_export.Result."""
+    if result.valid:
+        note = ("Signed with this NVR's key." if expected_fingerprint
+                else "Signature valid. This NVR's key is unknown here: compare the fingerprint with the published one.")
+    else:
+        note = "The package was changed, is incomplete, or was not signed by this NVR."
+    return {"path": path, "valid": bool(result.valid), "title": "VALID" if result.valid else "NOT VALID", "note": note,
+            "facts": [x for x in [
+                {"label": "Reference", "value": result.reference or "-"},
+                {"label": "Created by", "value": result.created_by or "-"},
+                {"label": "Period", "value": result.period},
+                {"label": "Files", "value": f"{result.files_checked} of {result.files_listed} checked"
+                                            + (f" · {result.missing_parts} part(s) not in the package"
+                                               if result.missing_parts else "")},
+                {"label": "Signature", "value": "valid" if result.signature_ok else "NOT valid"},
+                {"label": "Key", "value": result.fingerprint},
+            ] if x["value"]] if result.package_id or result.files_listed else [],
+            "problems": list(result.problems[:50]) + ([f"… and {len(result.problems) - 50} more"]
+                                                       if len(result.problems) > 50 else [])}
+
+
+def verify_error(path: str, exc: Exception) -> dict:
+    return {"path": path, "valid": False, "title": "NOT VALID", "note": f"Cannot read the package: {exc}",
+            "facts": [], "problems": []}

@@ -432,6 +432,10 @@ class CentralApi:
             raise ValueError(action)
         return self._request("POST", f"/api/v1/export-packages/{quote(package_id, safe='')}/{action}")
 
+    def evidence_public_key(self) -> dict:
+        """{algorithm, public_key_pem, fingerprint}: the key central signs evidence packages with (E2)."""
+        return self._request("GET", "/api/v1/export-packages/public-key")
+
     def export_package_download_url(self, package_id: str, access: str = "lan") -> str:
         return (f"{self.base_url}/api/v1/export-packages/{quote(package_id, safe='')}/download?"
                 f"{urlencode({'access': access})}")

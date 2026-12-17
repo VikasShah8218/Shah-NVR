@@ -10723,6 +10723,28 @@
         }
       }
     },
+    "/api/v1/export-packages/public-key": {
+      "get": {
+        "tags": [
+          "Evidence export"
+        ],
+        "summary": "Public Key",
+        "description": "The key evidence packages are signed with: receivers compare its fingerprint with the one in a package.",
+        "operationId": "public_key_api_v1_export_packages_public_key_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceKeyOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/export-packages/estimate": {
       "post": {
         "tags": [
@@ -18073,6 +18095,29 @@
         ],
         "title": "EventsApplyOut"
       },
+      "EvidenceKeyOut": {
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "title": "Algorithm"
+          },
+          "public_key_pem": {
+            "type": "string",
+            "title": "Public Key Pem"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "algorithm",
+          "public_key_pem",
+          "fingerprint"
+        ],
+        "title": "EvidenceKeyOut"
+      },
       "ExportCreate": {
         "properties": {
           "camera_id": {
@@ -24106,6 +24151,28 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Manifest"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "public_key_pem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key Pem"
           }
         },
         "type": "object",

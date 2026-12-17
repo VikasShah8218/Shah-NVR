@@ -352,6 +352,23 @@ Item {
             assert window.grabWindow().save(str(output / "exports-dialog.png"))
             QMetaObject.invokeMethod(dialog, "close")
             settle()
+            # E2: this NVR's key fingerprint and the "Verify a package" result
+            xs._fingerprint = "AB12 " * 15 + "CD34"
+            xs.keyChanged.emit()
+            verify_dialog = window.findChild(QObject, "verifyDialog")
+            QMetaObject.invokeMethod(verify_dialog, "open")
+            xs._verify = {"path": "D:/evidence/FIR_02-2026.zip", "valid": False, "title": "NOT VALID",
+                          "note": "The package was changed, is incomplete, or was not signed by this NVR.",
+                          "facts": [{"label": "Reference", "value": "FIR 02/2026"}, {"label": "Files", "value": "11 of 12 checked"}],
+                          "problems": ["SHA-256 differs (file changed): Gate/2026-07-17_1400-1500.mp4"]}
+            xs.verifyChanged.emit()
+            settle()
+            assert visible("keyFingerprint") and visible("verifyPackage") and visible("verifyTitle"), texts()
+            for want in ("NOT VALID", "11 of 12 checked", "SHA-256 differs", "Signing key fingerprint: AB12"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "exports-verify.png"))
+            QMetaObject.invokeMethod(verify_dialog, "close")
+            settle()
 
             # External videos (docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md): status tiles, meetings,
             # the meeting panel with files / participants, the player bar and the large view.

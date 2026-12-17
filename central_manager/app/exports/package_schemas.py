@@ -137,7 +137,15 @@ class PackageClaimOut(BaseModel):
     id: UUID
     zip_name: str
     files: list[PackageFileOut]
-    manifest: dict  # written as manifest.json (E2 adds the signature)
+    manifest: dict  # written as manifest.json
+    signature: str | None = None  # E2: base64 Ed25519 of the canonical manifest -> manifest.sig
+    public_key_pem: str | None = None  # -> public_key.pem
+
+
+class EvidenceKeyOut(BaseModel):
+    algorithm: str
+    public_key_pem: str
+    fingerprint: str
 
 
 class PackageProgressIn(BaseModel):

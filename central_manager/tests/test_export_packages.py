@@ -1,16 +1,21 @@
 """Evidence export packages (docs/EVIDENCE_EXPORT_PLAN.md E1)."""
 
 import asyncio
+import base64
+import sys
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
 from fastapi import HTTPException
 from tortoise import Tortoise
 
 from app.auth.principal import local_admin
 from app.cameras.models import Camera, CameraStream
-from app.exports import packages
+from app.exports import evidence, packages
 from app.exports.package_router import (accept_package, cancel_package, claim_package, package_complete,
                                         retry_package)
 from app.exports.package_schemas import PackageClaimIn, PackageCompleteIn
@@ -20,6 +25,9 @@ from app.nodes.models import MediaNode
 from app.recordings.models import ExportJob, ExportMode, ExportPackage, ExportState, PackageState, RecordingSegment
 from database.config import APP_MODELS
 from settings.settings import settings
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import verify_export  # noqa: E402  (the receivers' tool: same canonical form and fingerprint)
 
 
 def run(coro_fn):
@@ -125,6 +133,17 @@ def test_package_flow_parts_then_assembly(monkeypatch):
         manifest = claim["manifest"]
         assert manifest["package"]["reference"] == "SIA-K FIR 02/2026" and len(manifest["files"]) == 3
         assert {c["name"] for c in manifest["cameras"]} == {"Gate", "Lobby"}
+        # E2: custody steps, and central's Ed25519 signature over the canonical manifest
+        steps = [c["step"] for c in manifest["custody"]]
+        assert steps[0] == "created" and steps.count("part_exported") == 3 and steps[-1] == "assembly_started"
+        assert {c["by"] for c in manifest["custody"] if c["step"] == "part_exported"} == {"node n1", "node n2"}
+        assert all(f["encoder"] == "copy" for f in manifest["files"])
+        assert manifest["signature"]["key_fingerprint"] == evidence.fingerprint()
+        assert verify_export.fingerprint(claim["public_key_pem"]) == evidence.fingerprint()
+        key = serialization.load_pem_public_key(claim["public_key_pem"].encode())
+        key.verify(base64.b64decode(claim["signature"]), verify_export.canonical(manifest))
+        with pytest.raises(InvalidSignature):
+            key.verify(base64.b64decode(claim["signature"]), verify_export.canonical({**manifest, "files": []}))
         assert await claim_package(PackageClaimIn(node_id=n1.id)) is None  # leased
         await package_complete(pkg.id, PackageCompleteIn(node_id=n1.id, size_bytes=2400, sha256="c" * 64))
         pkg = await ExportPackage.get(id=pkg.id)
@@ -168,3 +187,24 @@ def test_no_recording_is_refused():
                                   end=BASE + timedelta(hours=1), mode=ExportMode.ORIGINAL, options={})
         assert exc.value.status_code == 409
     run(body)
+
+
+def test_signing_key_is_created_once_and_kept(tmp_path, monkeypatch):
+    path = tmp_path / "keys" / "evidence.pem"
+    monkeypatch.setattr(settings, "EVIDENCE_SIGNING_KEY_FILE", str(path))
+    evidence.reset_for_tests()
+    first = evidence.fingerprint()
+    assert path.exists() and b"PRIVATE KEY" in path.read_bytes()
+    evidence.reset_for_tests()
+    assert evidence.fingerprint() == first  # loaded again, not replaced
+    assert evidence.canonical({"b": 1, "a": "é"}) == verify_export.canonical({"b": 1, "a": "é"}) == '{"a":"é","b":1}'.encode()
+    assert "PUBLIC KEY" in evidence.public_key_pem() and len(first.split()) == 16
+
+
+def test_public_key_route_is_open():
+    from app.auth.policy import POLICY
+    from app.exports.package_router import public_key
+
+    assert POLICY[("GET", "/api/v1/export-packages/public-key")].public
+    out = asyncio.run(public_key())
+    assert out["algorithm"] == "Ed25519" and out["fingerprint"] == evidence.fingerprint()

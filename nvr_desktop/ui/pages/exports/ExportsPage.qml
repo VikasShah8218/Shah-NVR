@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import App
 import "../../theme"
@@ -32,10 +33,21 @@ PageScroll {
 
     PageHeader {
         title: "Exports"
-        description: "Evidence exports: several cameras over hours or days, packed in one ZIP with a manifest of SHA-256 "
-            + "hashes. Quick clips of one camera are on the Playback page."
+        description: "Several cameras over hours or days in one signed ZIP. Quick clips are on Playback."
         AppButton { text: "Refresh"; variant: "outline"; iconName: "refresh-cw"; onClicked: Exports.refresh() }
+        AppButton { objectName: "verifyPackage"; text: "Verify a package…"; variant: "outline"; iconName: "shield-check"
+                    onClicked: verifyPicker.open() }
         AppButton { objectName: "evidenceNew"; text: "Evidence export"; iconName: "plus"; onClicked: dialog.openWith([]) }
+    }
+
+    AppText {
+        objectName: "keyFingerprint"
+        visible: Exports.keyFingerprint !== ""
+        Layout.fillWidth: true
+        variant: "small"
+        wrapMode: Text.WordWrap; elide: Text.ElideNone
+        text: "Packages are signed by this NVR. Signing key fingerprint: " + Exports.keyFingerprint
+            + " (give it to receivers so they can check packages with the verify_export tool in each ZIP)."
     }
 
     LoadingState { visible: Exports.loading && Exports.error === "" && Exports.listModel.count === 0 }
@@ -94,6 +106,66 @@ PageScroll {
     }
 
     EvidenceExportDialog { id: dialog }
+
+    FileDialog {
+        id: verifyPicker
+        title: "Verify an evidence package (the ZIP, or manifest.json of an unpacked one)"
+        nameFilters: ["Evidence packages (*.zip manifest.json)", "All files (*)"]
+        onAccepted: { Exports.verifyPackage(selectedFile.toString()); verifyDialog.open() }
+    }
+
+    AppDialog {
+        id: verifyDialog
+        objectName: "verifyDialog"
+        readonly property var r: Exports.verifyResult || ({})
+        title: "Verify evidence package"
+        description: r.path || ""
+        width: Math.min(640, parent ? parent.width - 40 : 640)
+        onClosed: Exports.clearVerify()
+
+        ColumnLayout {
+            visible: Exports.verifyPct >= 0
+            Layout.fillWidth: true
+            AppText { text: "Checking SHA-256 of every file… " + Exports.verifyPct + "%" }
+            UsageBar { percent: Exports.verifyPct; warnAt: 101; dangerAt: 101; Layout.fillWidth: true }
+        }
+        ColumnLayout {
+            visible: Exports.verifyPct < 0 && verifyDialog.r.title !== undefined
+            Layout.fillWidth: true
+            spacing: 8
+            RowLayout {
+                spacing: 8
+                Icon { name: verifyDialog.r.valid ? "shield-check" : "shield-alert"; size: 22
+                       color: verifyDialog.r.valid ? Theme.success : Theme.danger }
+                AppText { objectName: "verifyTitle"; text: verifyDialog.r.title || ""; font.pixelSize: 20; font.weight: Font.DemiBold
+                          color: verifyDialog.r.valid ? Theme.success : Theme.danger }
+            }
+            AppText { text: verifyDialog.r.note || ""; wrapMode: Text.WordWrap; elide: Text.ElideNone; Layout.fillWidth: true }
+            GridLayout {
+                columns: 2; columnSpacing: 16; rowSpacing: 4; Layout.fillWidth: true
+                Repeater {
+                    model: verifyDialog.r.facts || []
+                    delegate: AppText { required property var modelData; required property int index
+                                        text: modelData.label; variant: "muted"; Layout.row: index; Layout.column: 0 }
+                }
+                Repeater {
+                    model: verifyDialog.r.facts || []
+                    delegate: AppText { required property var modelData; required property int index
+                                        text: modelData.value; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
+                                        elide: Text.ElideNone; Layout.row: index; Layout.column: 1; Layout.fillWidth: true }
+                }
+            }
+            Repeater {
+                model: verifyDialog.r.problems || []
+                delegate: AppText { required property var modelData; text: "• " + modelData; color: Theme.danger
+                                    textFormat: Text.PlainText; wrapMode: Text.WordWrap; elide: Text.ElideNone; Layout.fillWidth: true }
+            }
+        }
+        footer: [
+            Item { Layout.fillWidth: true },
+            AppButton { text: "Close"; variant: "outline"; onClicked: verifyDialog.close() }
+        ]
+    }
 
     // ------------------------------------------------------------------ one package
     Sheet {
