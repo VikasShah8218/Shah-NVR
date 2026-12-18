@@ -2898,6 +2898,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/export-packages/public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Key
+         * @description The key evidence packages are signed with: receivers compare its fingerprint with the one in a package.
+         */
+        get: operations["public_key_api_v1_export_packages_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a package would contain (nothing is queued) */
+        post: operations["estimate_api_v1_export_packages_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evidence export packages, newest first (paged) */
+        get: operations["list_packages_api_v1_export_packages_get"];
+        put?: never;
+        /** Queue an evidence export package */
+        post: operations["create_package_api_v1_export_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages/{package_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Package */
+        get: operations["get_package_api_v1_export_packages__package_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages/{package_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Package */
+        post: operations["cancel_package_api_v1_export_packages__package_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages/{package_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue the failed parts again */
+        post: operations["retry_package_api_v1_export_packages__package_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages/{package_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build the ZIP from the parts that worked (the failed ones are listed in the manifest) */
+        post: operations["accept_package_api_v1_export_packages__package_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export-packages/{package_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The ZIP, from the node that built it (signed link) */
+        get: operations["download_package_api_v1_export_packages__package_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/nodes/register": {
         parameters: {
             query?: never;
@@ -3159,6 +3299,74 @@ export interface paths {
         put?: never;
         /** Export Fail */
         post: operations["export_fail_internal_v1_exports__job_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/export-packages/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim Package */
+        post: operations["claim_package_internal_v1_export_packages_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/export-packages/{package_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Package Progress */
+        post: operations["package_progress_internal_v1_export_packages__package_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/export-packages/{package_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Package Complete */
+        post: operations["package_complete_internal_v1_export_packages__package_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/export-packages/{package_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Package Fail */
+        post: operations["package_fail_internal_v1_export_packages__package_id__fail_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4397,6 +4605,10 @@ export interface components {
             id: string;
             /** Source Url */
             source_url: string;
+            /** Playlist */
+            playlist?: string | null;
+            /** Package Id */
+            package_id?: string | null;
             /** Camera Id */
             camera_id: number;
             /** Camera Name */
@@ -4918,6 +5130,34 @@ export interface components {
             /** Restore From */
             restore_from?: string | null;
         };
+        /** EstimateCameraOut */
+        EstimateCameraOut: {
+            /** Camera Id */
+            camera_id: number;
+            /** Name */
+            name: string;
+            /** Recorded */
+            recorded: boolean;
+            /** Parts */
+            parts: number;
+            /** Bytes */
+            bytes: number;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+            /** Gaps */
+            gaps: components["schemas"]["PackageGapOut"][];
+        };
+        /** EstimateOut */
+        EstimateOut: {
+            /** Cameras */
+            cameras: components["schemas"]["EstimateCameraOut"][];
+            /** Parts */
+            parts: number;
+            /** Bytes */
+            bytes: number;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+        };
         /**
          * EventCreate
          * @description Mark an event on a camera. Default: a moment, now. `ongoing` starts an event that is ended later
@@ -5107,6 +5347,15 @@ export interface components {
         EventsApplyOut: {
             /** Updated */
             updated: number;
+        };
+        /** EvidenceKeyOut */
+        EvidenceKeyOut: {
+            /** Algorithm */
+            algorithm: string;
+            /** Public Key Pem */
+            public_key_pem: string;
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** ExportCreate */
         ExportCreate: {
@@ -7066,6 +7315,337 @@ export interface components {
             /** Location */
             location?: string | null;
         };
+        /** PackageCameraOut */
+        PackageCameraOut: {
+            /** Camera Id */
+            camera_id: number;
+            /** Name */
+            name: string;
+            /** Folder */
+            folder: string;
+            /** Parts Total */
+            parts_total: number;
+            /** Parts Done */
+            parts_done: number;
+            /** Parts Failed */
+            parts_failed: number;
+            /** Recorded Seconds */
+            recorded_seconds: number;
+            /** Bytes */
+            bytes: number;
+            /** Gap Seconds */
+            gap_seconds: number;
+        };
+        /** PackageClaimIn */
+        PackageClaimIn: {
+            /** Node Id */
+            node_id: number;
+        };
+        /** PackageClaimOut */
+        PackageClaimOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Zip Name */
+            zip_name: string;
+            /** Files */
+            files: components["schemas"]["PackageFileOut"][];
+            /** Manifest */
+            manifest: {
+                [key: string]: unknown;
+            };
+            /** Signature */
+            signature?: string | null;
+            /** Public Key Pem */
+            public_key_pem?: string | null;
+        };
+        /** PackageCompleteIn */
+        PackageCompleteIn: {
+            /** Node Id */
+            node_id: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+        };
+        /**
+         * PackageCreate
+         * @description An evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1): several cameras x a long range.
+         */
+        PackageCreate: {
+            /** Camera Ids */
+            camera_ids: number[];
+            /**
+             * Profile
+             * @default main
+             */
+            profile: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** @default original */
+            mode: components["schemas"]["ExportMode"];
+            /**
+             * Reference
+             * @description Free text, e.g. "SIA-K FIR 02/2026, letter 7240-43"
+             */
+            reference?: string | null;
+            /**
+             * Video Codec
+             * @default h264
+             * @enum {string}
+             */
+            video_codec: "h264" | "h265";
+            /**
+             * Quality
+             * @default balanced
+             * @enum {string}
+             */
+            quality: "high" | "balanced" | "small";
+            /**
+             * Processor
+             * @default auto
+             * @enum {string}
+             */
+            processor: "auto" | "cpu" | "gpu";
+            /**
+             * Max Height
+             * @default 0
+             * @enum {integer}
+             */
+            max_height: 0 | 360 | 480 | 720 | 1080 | 1440 | 2160;
+            /**
+             * Max Fps
+             * @default 0
+             */
+            max_fps: number;
+            /**
+             * Include Audio
+             * @default true
+             */
+            include_audio: boolean;
+            /**
+             * Audio Bitrate Kbps
+             * @default 128
+             * @enum {integer}
+             */
+            audio_bitrate_kbps: 64 | 96 | 128 | 160 | 192 | 256;
+        };
+        /** PackageDetailOut */
+        PackageDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string | null;
+            /** Created By */
+            created_by: string;
+            /** Camera Ids */
+            camera_ids: number[];
+            /** Profile */
+            profile: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            mode: components["schemas"]["ExportMode"];
+            state: components["schemas"]["PackageState"];
+            /** Percent */
+            percent: number;
+            /** Parts Total */
+            parts_total: number;
+            /** Parts Done */
+            parts_done: number;
+            /** Parts Failed */
+            parts_failed: number;
+            /** Estimated Bytes */
+            estimated_bytes: number;
+            /** Zip Name */
+            zip_name: string;
+            /** Zip Size Bytes */
+            zip_size_bytes: number;
+            /** Zip Sha256 */
+            zip_sha256: string | null;
+            /** Assembler Node Id */
+            assembler_node_id: number | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Cameras */
+            cameras: components["schemas"]["PackageCameraOut"][];
+            /** Failed Parts */
+            failed_parts: components["schemas"]["PackagePartOut"][];
+        };
+        /** PackageFailIn */
+        PackageFailIn: {
+            /** Node Id */
+            node_id: number;
+            /** Message */
+            message: string;
+        };
+        /** PackageFileOut */
+        PackageFileOut: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Path */
+            path: string;
+            /** Local */
+            local: boolean;
+            /** Url */
+            url: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string | null;
+        };
+        /** PackageGapOut */
+        PackageGapOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /** PackageOut */
+        PackageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string | null;
+            /** Created By */
+            created_by: string;
+            /** Camera Ids */
+            camera_ids: number[];
+            /** Profile */
+            profile: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            mode: components["schemas"]["ExportMode"];
+            state: components["schemas"]["PackageState"];
+            /** Percent */
+            percent: number;
+            /** Parts Total */
+            parts_total: number;
+            /** Parts Done */
+            parts_done: number;
+            /** Parts Failed */
+            parts_failed: number;
+            /** Estimated Bytes */
+            estimated_bytes: number;
+            /** Zip Name */
+            zip_name: string;
+            /** Zip Size Bytes */
+            zip_size_bytes: number;
+            /** Zip Sha256 */
+            zip_sha256: string | null;
+            /** Assembler Node Id */
+            assembler_node_id: number | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** PackagePartOut */
+        PackagePartOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Camera Id */
+            camera_id: number;
+            /** Path */
+            path: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Node Id */
+            node_id: number | null;
+            /** State */
+            state: string;
+            /** Progress Percent */
+            progress_percent: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string | null;
+            /** Error Message */
+            error_message: string | null;
+        };
+        /** PackageProgressIn */
+        PackageProgressIn: {
+            /** Node Id */
+            node_id: number;
+            /** Progress Percent */
+            progress_percent: number;
+        };
+        /**
+         * PackageState
+         * @description Evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1): QUEUED -> RUNNING (parts) -> ASSEMBLING (one node
+         *     zips them) -> READY. PARTIAL = some parts failed (retry them, or accept and assemble the rest).
+         * @enum {string}
+         */
+        PackageState: "QUEUED" | "RUNNING" | "PARTIAL" | "ASSEMBLING" | "READY" | "FAILED" | "CANCELLED" | "EXPIRED";
         /** Page[AssignmentHistoryOut] */
         Page_AssignmentHistoryOut_: {
             /** Items */
@@ -7180,6 +7760,17 @@ export interface components {
         Page_LocationOut_: {
             /** Items */
             items: components["schemas"]["LocationOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[PackageOut] */
+        Page_PackageOut_: {
+            /** Items */
+            items: components["schemas"]["PackageOut"][];
             /** Total */
             total: number;
             /** Limit */
@@ -15132,6 +15723,283 @@ export interface operations {
             };
         };
     };
+    public_key_api_v1_export_packages_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceKeyOut"];
+                };
+            };
+        };
+    };
+    estimate_api_v1_export_packages_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_packages_api_v1_export_packages_get: {
+        parameters: {
+            query?: {
+                /** @description Rows per page */
+                limit?: number;
+                /** @description Rows to skip */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PackageOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_package_api_v1_export_packages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_package_api_v1_export_packages__package_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_package_api_v1_export_packages__package_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_package_api_v1_export_packages__package_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_package_api_v1_export_packages__package_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_package_api_v1_export_packages__package_id__download_get: {
+        parameters: {
+            query?: {
+                access?: string;
+            };
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_node_internal_v1_nodes_register_post: {
         parameters: {
             query?: never;
@@ -15608,6 +16476,140 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["app__exports__schemas__FailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_package_internal_v1_export_packages_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageClaimOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    package_progress_internal_v1_export_packages__package_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    package_complete_internal_v1_export_packages__package_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageCompleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    package_fail_internal_v1_export_packages__package_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageFailIn"];
             };
         };
         responses: {

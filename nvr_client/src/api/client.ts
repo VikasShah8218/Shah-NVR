@@ -191,5 +191,7 @@ export const createExport = (centralUrl: string, body: ExportCreate) =>
   exportFetch<ExportJob>(centralUrl, "/api/v1/exports", { method: "POST", body: JSON.stringify(body) })
 export const cancelExport = (centralUrl: string, id: string) =>
   exportFetch<ExportJob>(centralUrl, `/api/v1/exports/${id}/cancel`, { method: "POST" })
+export const packageDownloadUrl = (centralUrl: string, id: string, access: "lan" | "public") =>
+  `${centralUrl.replace(/\/+$/, "")}/api/v1/export-packages/${id}/download?${withToken(centralUrl, new URLSearchParams({ access }))}`
 export const exportDownloadUrl = (centralUrl: string, id: string, access: "lan" | "public") =>
   `${centralUrl.replace(/\/+$/, "")}/api/v1/exports/${id}/download?${withToken(centralUrl, new URLSearchParams({ access }))}`

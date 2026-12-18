@@ -413,6 +413,33 @@ class CentralApi:
     def export_download_url(self, export_id: str, access: str = "lan") -> str:
         return f"{self.base_url}/api/v1/exports/{export_id}/download?{urlencode({'access': access})}"
 
+    # ------------------------------------------------------------------ evidence export packages (EVIDENCE_EXPORT_PLAN E1)
+    def export_packages(self, limit: int = 25, offset: int = 0) -> tuple[list[dict], int]:
+        body = self._request("GET", "/api/v1/export-packages", params={"limit": limit, "offset": offset})
+        return body["items"], body["total"]
+
+    def export_package(self, package_id: str) -> dict:
+        return self._request("GET", f"/api/v1/export-packages/{quote(package_id, safe='')}")
+
+    def export_package_estimate(self, body: dict) -> dict:
+        return self._request("POST", "/api/v1/export-packages/estimate", json=body)
+
+    def export_package_create(self, body: dict) -> dict:
+        return self._request("POST", "/api/v1/export-packages", json=body)
+
+    def export_package_action(self, package_id: str, action: str) -> dict:
+        if action not in ("cancel", "retry", "accept"):
+            raise ValueError(action)
+        return self._request("POST", f"/api/v1/export-packages/{quote(package_id, safe='')}/{action}")
+
+    def evidence_public_key(self) -> dict:
+        """{algorithm, public_key_pem, fingerprint}: the key central signs evidence packages with (E2)."""
+        return self._request("GET", "/api/v1/export-packages/public-key")
+
+    def export_package_download_url(self, package_id: str, access: str = "lan") -> str:
+        return (f"{self.base_url}/api/v1/export-packages/{quote(package_id, safe='')}/download?"
+                f"{urlencode({'access': access})}")
+
     def auth_headers(self) -> dict:
         """Authorization header for a download made outside this client (worker thread: may refresh first)."""
         token = self.auth.valid_token() if self.auth else None

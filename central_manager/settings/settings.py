@@ -64,6 +64,14 @@ class Settings(BaseSettings):
     PLAYBACK_MAX_HOURS: int = 24
     EXPORT_MAX_HOURS: int = 4
     EXPORT_FILE_TTL_HOURS: int = 24
+    # Evidence export packages (docs/EVIDENCE_EXPORT_PLAN.md E1): many cameras x days, cut into parts, one ZIP.
+    EXPORT_PACKAGE_MAX_CAMERAS: int = 16
+    EXPORT_PACKAGE_MAX_HOURS: int = 168  # per camera (7 days)
+    EXPORT_PART_MINUTES: int = 60
+    EXPORT_PACKAGE_TTL_HOURS: int = 72  # the ZIP is kept this long after it is ready
+    # Evidence packages are signed (Ed25519) with this key; created on first use. Keep a backup: receivers check
+    # packages against its fingerprint. Empty = data/evidence_key.pem next to main.py.
+    EVIDENCE_SIGNING_KEY_FILE: str = ""
 
     # ---------------- Authentication (docs/AUTH_INTEGRATION_PLAN.md)
     # Off = open API like before (every request runs as a built-in local admin). On = a valid Auth Server

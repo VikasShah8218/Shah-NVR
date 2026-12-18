@@ -41,6 +41,56 @@ class ExportMode(str, Enum):
     COMPRESSED = "compressed"
 
 
+class PackageState(str, Enum):
+    """Evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1): QUEUED -> RUNNING (parts) -> ASSEMBLING (one node
+    zips them) -> READY. PARTIAL = some parts failed (retry them, or accept and assemble the rest)."""
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    PARTIAL = "PARTIAL"
+    ASSEMBLING = "ASSEMBLING"
+    READY = "READY"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
+
+
+class ExportPackage(Model):
+    """Many cameras x a long range, exported as 1 h parts (normal ExportJobs) and zipped on one node.
+    docs/EVIDENCE_EXPORT_PLAN.md E1. No case management: one free-text `reference` (e.g. "SIA-K FIR 02/2026")."""
+    id = fields.UUIDField(primary_key=True)
+    reference = fields.CharField(max_length=200, null=True)
+    created_by = fields.CharField(max_length=128, default="")  # display name / username
+    created_by_id = fields.CharField(max_length=128, default="")  # user id (audit subject)
+    camera_ids = fields.JSONField(default=list)
+    profile = fields.CharField(max_length=32, default="main")
+    start_time = fields.DatetimeField()
+    end_time = fields.DatetimeField()
+    mode = fields.CharEnumField(ExportMode, max_length=16)
+    options = fields.JSONField(default=dict)
+    state = fields.CharEnumField(PackageState, max_length=16, default=PackageState.QUEUED)
+    accept_partial = fields.BooleanField(default=False)
+    # per camera: name, recorded seconds, gaps, estimated bytes (filled when queued; the manifest's camera list)
+    summary = fields.JSONField(default=dict)
+    assembler_node = fields.ForeignKeyField("models.MediaNode", related_name="export_packages", null=True,
+                                            on_delete=fields.SET_NULL)
+    lease_expires_at = fields.DatetimeField(null=True)
+    attempt_count = fields.IntField(default=0)
+    progress_percent = fields.FloatField(default=0)  # assembly
+    zip_name = fields.CharField(max_length=200, default="")
+    zip_size_bytes = fields.BigIntField(default=0)
+    zip_sha256 = fields.CharField(max_length=64, null=True)
+    error_message = fields.CharField(max_length=512, null=True)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    finished_at = fields.DatetimeField(null=True)
+    expires_at = fields.DatetimeField(null=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "export_packages"
+        indexes = (("state", "created_at"),)
+        ordering = ["-created_at"]
+
+
 class ExportJob(Model):
     id = fields.UUIDField(primary_key=True)
     camera = fields.ForeignKeyField("models.Camera", related_name="export_jobs", on_delete=fields.CASCADE)
@@ -71,6 +121,9 @@ class ExportJob(Model):
     # reference (e.g. Preksha's alert id) that makes the request idempotent.
     api_client = fields.ForeignKeyField("models.ApiClient", related_name="clips", null=True, on_delete=fields.SET_NULL)
     external_ref = fields.CharField(max_length=128, null=True)
+    # A part of an evidence export package (E1): its place in the ZIP ("Front_Door/2026-07-17_1400-1500.mp4").
+    package = fields.ForeignKeyField("models.ExportPackage", related_name="parts", null=True, on_delete=fields.CASCADE)
+    part_path = fields.CharField(max_length=256, null=True)
 
     class Meta:
         table = "export_jobs"

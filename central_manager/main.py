@@ -64,6 +64,8 @@ from app.onvif.router import router as onvif_router
 from app.onvif.encoder_router import router as encoder_router
 from app.onvif.ptz_router import router as ptz_router
 from app.playback.router import router as playback_router
+from app.exports.package_router import internal_router as export_packages_internal_router
+from app.exports.package_router import router as export_packages_router
 from app.exports.router import internal_router as exports_internal_router
 from app.exports.router import router as exports_router
 from app.recordings.router import internal_router as recordings_internal_router
@@ -199,10 +201,12 @@ for r in (
     ptz_router,
     backfill_router,
     exports_router,
+    export_packages_router,
     nodes_internal_router,
     recordings_internal_router,
     backfill_internal_router,
     exports_internal_router,
+    export_packages_internal_router,
     extvideo_internal_router,
     events_internal_router,
 ):

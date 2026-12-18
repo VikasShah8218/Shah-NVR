@@ -146,6 +146,22 @@ class CentralClient:
             "node_id": node_id, "code": code, "message": message[:512],
         })
 
+    # ---------------------------------------------------------------- evidence export packages (E1)
+    async def package_claim(self, node_id: int) -> dict | None:
+        return await self._request("POST", "/internal/v1/export-packages/claim", json={"node_id": node_id})
+
+    async def package_progress(self, package_id: str, node_id: int, progress: float) -> dict:
+        return await self._request("POST", f"/internal/v1/export-packages/{package_id}/progress",
+                                   json={"node_id": node_id, "progress_percent": progress})
+
+    async def package_complete(self, package_id: str, node_id: int, size: int, sha256: str) -> None:
+        await self._request("POST", f"/internal/v1/export-packages/{package_id}/complete",
+                            json={"node_id": node_id, "size_bytes": size, "sha256": sha256})
+
+    async def package_fail(self, package_id: str, node_id: int, message: str) -> None:
+        await self._request("POST", f"/internal/v1/export-packages/{package_id}/fail",
+                            json={"node_id": node_id, "message": message[:512]})
+
     # ---------------------------------------------------------------- External Video Store
     async def extvideo_claim(self, node_id: int, free_bytes: int | None) -> dict | None:
         return await self._request("POST", "/internal/v1/extvideo/claim", json={"node_id": node_id,

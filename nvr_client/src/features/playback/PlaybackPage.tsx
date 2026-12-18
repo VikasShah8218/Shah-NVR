@@ -1,8 +1,8 @@
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
-import { BookmarkPlus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Crosshair, Download, FileVideo, Film, Plus, Star, X } from "lucide-react"
+import { BookmarkPlus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Crosshair, Download, FileVideo, Film, Plus, Star, X, FileArchive } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { exportDownloadUrl, mediaFileUrl, playbackAudioUrl, playbackUrl } from "@/api/client"
 import { useBookmarks, useCamera, useCameraOptions, useCamerasById, useCancelExport, useEvents, useExports, useMediaToken, useNodes, useTimeline, useTimelines } from "@/api/queries"
@@ -393,6 +393,11 @@ export function PlaybackPage() {
           {can(Perm.EXPORT) && (
             <Button className="w-full sm:w-auto" onClick={() => setExportOpen(true)} disabled={cameraId == null || segments.length === 0}>
               <FileVideo className="size-4" /> Export
+            </Button>
+          )}
+          {can(Perm.EXPORT) && (
+            <Button variant="outline" className="w-full sm:w-auto" asChild title="Several cameras over hours or days, one ZIP with hashes">
+              <Link to={`/exports?new=1${cameraId != null ? `&camera=${cameraId}` : ""}`}><FileArchive className="size-4" /> Evidence export</Link>
             </Button>
           )}
           <Button variant="outline" className="w-full sm:w-auto" onClick={copyVlc} disabled={!src}>

@@ -5,6 +5,7 @@ python-mpv==1.0.8
 httpx==0.28.1
 pydantic==2.14.0
 pydantic-settings==2.15.0
+cryptography>=42  # Exports: verify evidence packages (Ed25519 signature)
 
 # development / tests
 pytest==9.1.1

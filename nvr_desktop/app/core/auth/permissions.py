@@ -51,6 +51,7 @@ PAGE_PERMS: dict[str, tuple[int, ...]] = {
     "dashboard": (Perm.DASHBOARD,),
     "live": (Perm.LIVE,),
     "playback": (Perm.PLAYBACK,),
+    "exports": (Perm.EXPORT,),
     "events": (Perm.PLAYBACK,),
     "cameras": CAMERA_READ,
     "camera": CAMERA_READ,
@@ -70,7 +71,7 @@ PAGE_PERMS: dict[str, tuple[int, ...]] = {
 }
 
 # Sidebar order: the start page is the first of these the user may open.
-NAV_ORDER = ("dashboard", "live", "playback", "events", "cameras", "groups", "locations", "schedules", "discover", "nodes", "assignments", "access",
+NAV_ORDER = ("dashboard", "live", "playback", "exports", "events", "cameras", "groups", "locations", "schedules", "discover", "nodes", "assignments", "access",
              "apiclients", "extvideo", "field", "audit", "settings")
 
 
