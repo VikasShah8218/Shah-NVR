@@ -8,13 +8,36 @@ import "../../components"
 PageScroll {
     id: root
 
-    PageHeader { title: "Settings"; description: "Stored on this computer only." }
+    // Integrations tab (server settings, docs/DESKTOP_PARITY_PLAN.md D2): perm 28, 23, 26 or 27 (the server's read rule)
+    readonly property bool integrations: Auth.allowed["28"] === true || Auth.allowed["23"] === true
+        || Auth.allowed["26"] === true || Auth.allowed["27"] === true
+    property string tab: "app"
+    readonly property bool appTab: !integrations || tab === "app"
+
+    PageHeader {
+        title: "Settings"
+        description: root.integrations ? "This computer's options, and the server's integration settings."
+            : "Stored on this computer only."
+    }
+    AppTabs {
+        objectName: "settingsTabs"
+        visible: root.integrations
+        options: [{ value: "app", label: "This app" }, { value: "integrations", label: "Integrations" }]
+        current: root.tab
+        onPicked: v => root.tab = v
+    }
+    Loader {
+        active: root.integrations && root.tab === "integrations"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: IntegrationsTab {}
+    }
 
     // signed-in user (docs/DESKTOP_AUTH_PLAN.md §8): who, roles, what they may do, which cameras
     Card {
         id: account
         objectName: "accountCard"
-        visible: Auth.enabled && Auth.state === "signed_in"
+        visible: root.appTab && Auth.enabled && Auth.state === "signed_in"
         Layout.fillWidth: true
         Layout.maximumWidth: 820
         padding: 24
@@ -60,6 +83,7 @@ PageScroll {
     }
 
     Card {
+        visible: root.appTab
         Layout.fillWidth: true
         Layout.maximumWidth: 820
         padding: 24
@@ -119,6 +143,7 @@ PageScroll {
     }
 
     Card {
+        visible: root.appTab
         Layout.fillWidth: true
         Layout.maximumWidth: 820
         padding: 24
@@ -237,6 +262,7 @@ PageScroll {
     }
 
     AppButton {
+        visible: root.appTab
         text: "Reset to defaults"
         variant: "outline"
         iconName: "rotate-ccw"

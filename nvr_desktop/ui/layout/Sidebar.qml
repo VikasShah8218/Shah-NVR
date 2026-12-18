@@ -22,7 +22,9 @@ Rectangle {
         { page: "nodes", label: "Media Nodes", icon: "server" },
         { page: "assignments", label: "Assignments", icon: "arrow-left-right" },
         { page: "access", label: "Access", icon: "key-round" },
+        { page: "apiclients", label: "API clients", icon: "plug" },
         { page: "extvideo", label: "External videos", icon: "film" },
+        { page: "field", label: "Field streams", icon: "smartphone" },
         { page: "audit", label: "Audit log", icon: "scroll-text" },
         { page: "settings", label: "Settings", icon: "settings" }
     ]

@@ -87,6 +87,7 @@ def build_app():
     from app.core.toasts import ToastBus
     from app.core.utils import Utils
     from app.features.access.store import AccessStore
+    from app.features.apiclients.store import ApiClientsStore
     from app.features.assignments.store import AssignmentsStore
     from app.features.audit.store import AuditStore
     from app.features.cameras.detail_store import CameraDetailStore
@@ -108,10 +109,12 @@ def build_app():
     from app.features.encoder.store import EncoderStore
     from app.features.events.store import EventsStore
     from app.features.extvideo.store import ExtVideoDetailStore, ExtVideoStore
+    from app.features.field.store import FieldDetailStore, FieldStore
     from app.features.playback.bookmarks_store import BookmarksStore
     from app.features.playback.store import PlaybackStore
     from app.features.playback.sync_store import SyncStore
     from app.features.schedules.store import SchedulesStore
+    from app.features.settings.integrations_store import IntegrationsStore
     from app.features.settings.store import SettingsStore
     from app.video import register_video_types
     from app.video.player import set_source_signer
@@ -144,6 +147,7 @@ def build_app():
     bookmarks = BookmarksStore(ctx, playback)
     sync = SyncStore(ctx, cameras, nodes, playback)  # synchronized multi-camera playback
     ext_videos = ExtVideoStore(ctx)  # External videos (ENS meeting recordings)
+    field = FieldStore(ctx)  # Field streams (phones / drones / body cams)
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -182,10 +186,14 @@ def build_app():
         "Bookmarks": bookmarks,
         "Events": EventsStore(ctx, playback, bookmarks),
         "SettingsPage": SettingsStore(ctx),
+        "Integrations": IntegrationsStore(ctx),  # Settings -> Integrations (server settings)
         "Access": AccessStore(ctx),
+        "ApiClients": ApiClientsStore(ctx),  # outside applications of the external API
         "AuditLog": AuditStore(ctx),
         "ExtVideos": ext_videos,
         "ExtVideoDetail": ExtVideoDetailStore(ctx, ext_videos),
+        "Field": field,
+        "FieldDetail": FieldDetailStore(ctx, field),
     }
     for name, instance in singletons.items():
         qmlRegisterSingletonInstance(type(instance), "App", 1, 0, name, instance)

@@ -388,6 +388,11 @@ PageScroll {
                             color: Theme.warning
                             variant: "small"
                         }
+                        AppText {
+                            visible: Sync.ended && Sync.waitingFor === ""
+                            text: "End of recording"
+                            variant: "small"
+                        }
                         Item { Layout.fillWidth: true }
                         AppSelect {
                             objectName: "syncLayout"

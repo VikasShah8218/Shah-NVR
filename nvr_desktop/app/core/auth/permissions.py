@@ -62,14 +62,16 @@ PAGE_PERMS: dict[str, tuple[int, ...]] = {
     "node": (Perm.NODES_MANAGE,),
     "assignments": (Perm.ASSIGNMENTS,),
     "access": (Perm.ACCESS_MANAGE,),
+    "apiclients": (Perm.ACCESS_MANAGE,),  # outside applications of the external API (the same as the web route)
     "extvideo": (Perm.EXTVIDEO_VIEW, Perm.EXTVIDEO_MANAGE),  # External videos (ENS recordings)
+    "field": (Perm.FIELD_VIEW, Perm.FIELD_MANAGE),  # Field streams (phones / drones pushing video), as the web route
     "audit": (Perm.AUDIT_VIEW,),
     "settings": (),
 }
 
 # Sidebar order: the start page is the first of these the user may open.
 NAV_ORDER = ("dashboard", "live", "playback", "events", "cameras", "groups", "locations", "schedules", "discover", "nodes", "assignments", "access",
-             "extvideo", "audit", "settings")
+             "apiclients", "extvideo", "field", "audit", "settings")
 
 
 def allows(is_admin: bool, permissions, any_of=()) -> bool:
