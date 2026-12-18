@@ -19,13 +19,16 @@ import { PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/branding"
 import { readStored, useSettings, writeStored } from "@/lib/settings"
 import { fmtTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
+import { LicenseBanner } from "@/features/license/LicenseBanner"
+import { useFeatures } from "@/lib/features"
 import { NAV } from "./nav"
 
 const COLLAPSE_KEY = "shah-nvr.sidebar"
 
 export function AppLayout() {
   const { can } = useAuth()
-  const nav = NAV.filter((item) => can(...item.perms))
+  const { has } = useFeatures()
+  const nav = NAV.filter((item) => can(...item.perms) && has(item.feature))
   const PRIMARY_MOBILE = nav.slice(0, 4)
   const SECONDARY_MOBILE = nav.slice(4)
   const [collapsed, setCollapsed] = useState(() => readStored(COLLAPSE_KEY, { collapsed: false }).collapsed)
@@ -90,6 +93,7 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setMobileMenu(true)} />
+        <LicenseBanner />
         <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:p-5 lg:pb-5">
           <Suspense fallback={<Loading />}>
             <Outlet />

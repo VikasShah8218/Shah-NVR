@@ -36,6 +36,8 @@ from app.auth.provider import check_provider_setting, create_provider, set_provi
 from app.auth.router import router as auth_router
 from app.groups.router import router as groups_router
 from app.hierarchy.router import router as hierarchy_router
+from app.license import service as license_service
+from app.license.router import router as license_router
 from app.extapi import media as media_links
 from app.nodeauth import service as node_auth
 from app.extapi.admin_router import media_router as media_token_router
@@ -105,6 +107,7 @@ def _security_warnings() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=settings.db_url.startswith("sqlite")):
+        await license_service.startup()  # docs/LICENSING_PLAN.md: trial / key / legacy grace, before any job runs
         tasks = [
             asyncio.create_task(run_periodic("node-health", settings.HEALTH_INTERVAL_SECONDS, node_health_tick)),
             asyncio.create_task(run_periodic("scheduler", settings.SCHEDULER_INTERVAL_SECONDS, scheduler_tick)),
@@ -118,6 +121,7 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("field-hooks", 5, field_hook_tick)),
             asyncio.create_task(run_periodic("runtime-settings", 30, runtime_settings.refresh_tick)),
             asyncio.create_task(run_periodic("event-log-prune", 600, event_bus.prune_tick)),
+            asyncio.create_task(run_periodic("license-clock", 600, license_service.clock_tick)),
         ]
         await event_bus.start()  # real-time events for API clients (42_EXTERNAL_EVENTS_SSE_PLAN.md)
         await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
@@ -171,6 +175,7 @@ app.add_middleware(
 
 for r in (
     auth_router,
+    license_router,
     access_router,
     audit_router,
     cameras_router,

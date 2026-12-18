@@ -21,3 +21,23 @@ def _evidence_key(tmp_path, monkeypatch):
     evidence.reset_for_tests()
     yield
     evidence.reset_for_tests()
+
+
+@pytest.fixture(autouse=True)
+def _license(request):
+    """Every existing test runs as a Large, never-expiring license (docs/LICENSING_PLAN.md L2), so licensing changes
+    nothing for them. tests/test_license.py marks itself `real_license` to test the real rules."""
+    from app.license import service
+
+    if request.node.get_closest_marker("real_license"):
+        service.set_override(None)
+    else:
+        service.set_override(service.large_unlimited())
+    service.reset_for_tests()
+    yield
+    service.set_override(None)
+    service.reset_for_tests()
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_license: test the real license rules (no Large override)")

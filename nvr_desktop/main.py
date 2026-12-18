@@ -117,6 +117,7 @@ def build_app():
     from app.features.schedules.store import SchedulesStore
     from app.features.settings.integrations_store import IntegrationsStore
     from app.features.settings.store import SettingsStore
+    from app.features.license.store import LicenseStore
     from app.video import register_video_types
     from app.video.player import set_source_signer
 
@@ -189,6 +190,7 @@ def build_app():
         "Events": EventsStore(ctx, playback, bookmarks),
         "SettingsPage": SettingsStore(ctx),
         "Integrations": IntegrationsStore(ctx),  # Settings -> Integrations (server settings)
+        "License": LicenseStore(ctx),  # Settings -> License + banner + licensed pages (LICENSING_PLAN L5)
         "Access": AccessStore(ctx),
         "ApiClients": ApiClientsStore(ctx),  # outside applications of the external API
         "AuditLog": AuditStore(ctx),
@@ -210,7 +212,7 @@ def build_app():
 
 def _open_start_page(auth, router) -> None:
     """After sign-in: another user starts on their start page; the same user keeps their page if still allowed."""
-    if auth.user_switched() or not auth.can(*PAGE_PERMS.get(router.page, ())):
+    if auth.user_switched() or not auth.can(*PAGE_PERMS.get(router.page, ())) or not auth._pages().get(router.page, True):
         router.reset(auth.start_page())
 
 

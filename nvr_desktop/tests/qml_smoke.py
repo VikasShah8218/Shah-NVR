@@ -370,6 +370,24 @@ Item {
             QMetaObject.invokeMethod(verify_dialog, "close")
             settle()
 
+            # License (docs/LICENSING_PLAN.md L5): Settings -> License, the banner, unlicensed pages hidden
+            from tests.test_license_page import lic as license_data
+            lics = stores["License"]
+            lics.fetch = lambda *a, **k: None
+            lics._set(license_data(state="expiring", message="The license ends in 12 days", days_left=12))
+            router.go("settings", 0, {"tab": "license"})
+            settle()
+            assert visible("licenseTab") and visible("licenseBanner") and visible("licenseActivate"), texts()
+            for want in ("Small", "AB12-CD34", "23 / 32", "1 / 1", "Ending soon", "The license ends in 12 days",
+                         "#4242"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert not visible("nav-exports") and not visible("nav-extvideo") and visible("nav-events"), "licensed nav"
+            assert window.grabWindow().save(str(output / "license.png"))
+            lics._set(license_data(state="active", tier="Large",
+                                   enabled=[f["key"] for f in license_data()["features"]]))
+            settle()
+            assert not visible("licenseBanner") and visible("nav-exports"), "Large: banner gone, pages back"
+
             # External videos (docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md): status tiles, meetings,
             # the meeting panel with files / participants, the player bar and the large view.
             from app.features.extvideo.format import collection_row
