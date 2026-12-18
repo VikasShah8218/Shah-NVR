@@ -87,3 +87,7 @@ class TimelineOut(BaseModel):
     total_size_bytes: int
     segments: list[SegmentOut]
     gaps: list[GapOut]
+    # Recorded, but on a storage volume that is unavailable now (playback can't serve it until it is back); not in
+    # coverage_percent, not in gaps (docs/TEST_REPORT_FIX_PLAN.md D, F-032)
+    offline_seconds: float = 0
+    offline: list[GapOut] = []

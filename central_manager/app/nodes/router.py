@@ -14,6 +14,7 @@ from app.assignments.models import CameraAssignment
 from app.cameras.models import CameraStream
 from app.cameras.utils import build_source_url
 from app.eventstream import producers as live
+from app.nodes import outlook
 from app.nodes import volumes as vol
 from app.nodes.models import MediaNode, NodeState, StorageVolume
 from app.nodes.schemas import (
@@ -61,7 +62,8 @@ async def _node_out(node: MediaNode) -> NodeOut:
     count = await CameraAssignment.filter(node_id=node.id).count()
     volumes = await vol.node_volumes(node.id)
     fields = {k: getattr(node, k) for k in NodeOut.model_fields
-              if k not in ("assigned_cameras", "volumes", "media_auth", "auth", "node_token")}
+              if k not in ("assigned_cameras", "volumes", "media_auth", "auth", "node_token")
+              and k not in outlook.FIELDS}
     if volumes:  # the cap lives on the volumes now
         fields["storage_quota_bytes"] = total_quota([v.quota_bytes for v in volumes])
     reported = (node.metrics or {}).get("media_auth") or None
@@ -76,7 +78,7 @@ async def _node_out(node: MediaNode) -> NodeOut:
     may = who.has(Perm.NODES_MANAGE)  # node pages (logs, segments) are for node admins
     token = nodeauth.node_token(node, media_links.user_subject(who)) if may and not node.key_revoked else None
     return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count,
-                   media_auth=media_auth, auth=auth, node_token=token)
+                   media_auth=media_auth, auth=auth, node_token=token, **await outlook.outlook(node.id, volumes))
 
 
 # ================================================================ public API

@@ -42,7 +42,7 @@ async def backfill_scheduler_tick() -> None:
         )
         if end <= start:
             continue
-        gaps = compute_gaps(await find_segments(camera.id, camera.backfill_profile, start, end), start, end)
+        gaps = compute_gaps(await find_segments(camera.id, camera.backfill_profile, start, end, playable_only=False), start, end)
         if not gaps:
             continue
         # Recover newest footage first. Queue only one bounded job; the next cycle

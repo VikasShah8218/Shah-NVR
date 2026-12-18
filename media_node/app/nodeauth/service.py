@@ -7,6 +7,9 @@
 * NODE_AUTH: off = nothing checked; log = checked and logged, let through; enforce = refused (401).
 * Fail closed (docs/SECURITY_HARDENING_PLAN.md P1): with MEDIA_AUTH on, the effective mode is enforce, except
   NODE_AUTH=log inside its NODE_AUTH_LOG_UNTIL window (max 7 days).
+* Also when central gave this node a key (docs/TEST_REPORT_FIX_PLAN.md B, test report F-028): central hands out keys
+  only while it checks nodes itself, so a secured central never leaves an open node behind because MEDIA_AUTH was
+  forgotten here. A register answer without a key (central's node auth is off) drops the key again.
 """
 
 from __future__ import annotations
@@ -64,10 +67,15 @@ def log_window_ok(today: date | None = None) -> bool:
     return today <= until <= today + timedelta(days=7)
 
 
+def secured() -> bool:
+    """A secured site: MEDIA_AUTH on here, or central checks nodes (it gave us a key)."""
+    return bool(settings.MEDIA_AUTH or state.key)
+
+
 def mode() -> str:
-    """Effective mode: never weaker than enforce on a secured site (MEDIA_AUTH on)."""
+    """Effective mode: never weaker than enforce on a secured site."""
     m = configured_mode()
-    if settings.MEDIA_AUTH and m != "enforce" and not (m == "log" and log_window_ok()):
+    if secured() and m != "enforce" and not (m == "log" and log_window_ok()):
         return "enforce"
     return m
 
@@ -76,10 +84,30 @@ def active() -> bool:
     return mode() != "off"
 
 
+def cors_origins() -> list[str]:
+    """Browser origins allowed to read this node (API, HLS, WebRTC). On a secured site "*" is ignored (test report
+    F-064: any web page an operator opened could read the node); list the web app instead."""
+    listed = [o.strip().rstrip("/") for o in (settings.CORS_ORIGINS or "").split(",") if o.strip()]
+    return [o for o in listed if o != "*"] if secured() else listed
+
+
+def cors_allows(origin: str) -> bool:
+    allowed = cors_origins()
+    return "*" in allowed or origin.rstrip("/") in allowed
+
+
+def _cors_warning() -> None:
+    if secured() and "*" in [o.strip() for o in (settings.CORS_ORIGINS or "").split(",")]:
+        logger.error("SECURITY: CORS_ORIGINS=* is ignored on a secured node%s; list the web app origins, e.g. "
+                     "CORS_ORIGINS=http://192.168.1.3:5180 (browsers can't play this node's video until then)",
+                     "" if cors_origins() else " and nothing else is listed")
+
+
 def check_settings() -> None:
     raw = (settings.NODE_AUTH or "off").strip().lower()
     if raw not in MODES:
         raise RuntimeError(f"NODE_AUTH must be one of {', '.join(MODES)} (got {settings.NODE_AUTH!r})")
+    _cors_warning()
     if mode() != raw:
         logger.error("SECURITY: NODE_AUTH=%s with MEDIA_AUTH on: central's calls are checked as NODE_AUTH=enforce%s",
                      raw, "" if len(settings.NODE_ENROLL_SECRET) >= 32 else
@@ -116,6 +144,21 @@ async def save_key(key: str | None, version: int | None) -> None:
     state.key, state.key_version, state.need_register, state.central_error = key, version, False, None
     await KeyValue.set_value(KV_KEY, {"key": key, "version": version})
     logger.info("Node key received from central (version %s)", version)
+    if configured_mode() != "enforce" and mode() == "enforce":
+        logger.warning("SECURITY: central uses node authentication, so this node checks central's calls and its own "
+                       "pages as NODE_AUTH=enforce (NODE_AUTH=%s here)", configured_mode())
+        _cors_warning()
+
+
+async def drop_key() -> None:
+    """Central answered register without a key: its node authentication is off, so this node follows it."""
+    from app.node.models import KeyValue
+
+    if not state.key:
+        return
+    state.key, state.key_version = None, None
+    await KeyValue.filter(key=KV_KEY).delete()
+    logger.warning("Central sent no node key (its NODE_AUTH is off): the stored key is dropped")
 
 
 # ---------------------------------------------------------------- signatures (same as central's)
@@ -140,12 +183,15 @@ def enroll_sig(ts: int | str, body: bytes | None, nonce: str = "") -> str:
 
 def sign_request(request: httpx.Request, node_id: int | None) -> None:
     """httpx request hook of the central client."""
-    if not active():
+    path = request.url.raw_path.decode("latin-1")
+    is_register = path.split("?", 1)[0].endswith(REGISTER_PATH)
+    # Register is enroll-signed whenever this node has the enroll secret, even with NODE_AUTH off here: a central that
+    # checks nodes then hands out a key and this node follows it to enforce (TEST_REPORT_FIX_PLAN B).
+    if not active() and not (is_register and settings.NODE_ENROLL_SECRET):
         return
     ts, nonce = int(time.time()), secrets.token_hex(8)
-    path = request.url.raw_path.decode("latin-1")
     body = request.content
-    if path.split("?", 1)[0].endswith(REGISTER_PATH):
+    if is_register:
         if settings.NODE_ENROLL_SECRET:
             request.headers.update({H_TS: str(ts), H_NONCE: nonce, H_ENROLL: enroll_sig(ts, body, nonce)})
         if state.key and node_id is not None:  # P3: proves we are that node, so central accepts a new address

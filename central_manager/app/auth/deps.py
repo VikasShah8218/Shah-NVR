@@ -117,6 +117,13 @@ def _mark(request: Request, principal: Principal, action: str, camera_id: int | 
     request.state.audit = {"principal": principal, "action": action, "camera_id": camera_id, "status": status}
 
 
+def audit_note(request: Request, **detail) -> None:
+    """Extra facts for this request's audit event (e.g. a stream's old and new host). Never secrets."""
+    mark = getattr(request.state, "audit", None)
+    if isinstance(mark, dict):
+        mark.setdefault("detail", {}).update(detail)
+
+
 class AuditMiddleware:
     """Writes the audit event marked by the guard, with the outcome (ok / denied / failed + HTTP status)."""
 
@@ -144,5 +151,6 @@ class AuditMiddleware:
                 client = scope.get("client")
                 await record(mark["principal"], mark["action"], method=scope["method"], path=scope["path"],
                              camera_id=mark["camera_id"], status=status,
-                             detail={"http_status": code} if code >= 400 else None,
+                             detail={**(mark.get("detail") or {}), **({"http_status": code} if code >= 400 else {})}
+                             or None,
                              ip=client[0] if client else None)

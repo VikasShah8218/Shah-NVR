@@ -106,3 +106,15 @@ def test_all_full_and_offline_storage_alerts():
     assert "node-1: storage error" in titles and "Access denied" in titles["node-1: storage error"]["detail"]
     node["volumes"][1]["state"] = "FULL"
     assert "node-1: all storage full" in {a["title"] for a in build_node_alerts([node])}
+
+
+def test_storage_outlook_alerts():
+    """F-032 (TEST_REPORT_FIX_PLAN D): storage that keeps fewer days than the retention, footage on offline storage."""
+    node = make_node(storage_days_estimate=0.9, storage_retention_days=7, storage_write_bytes_per_day=95 * 10**9,
+                     offline_recordings_bytes=474 * 10**9)
+    alerts = {a["title"]: a for a in build_node_alerts([node])}
+    days = alerts["node-1: storage holds about less than 1 day"]
+    assert days["level"] == "danger" and "Retention is set to 7 days" in days["detail"]
+    assert any(t.endswith("of recordings can't be played") for t in alerts)
+    ok = make_node(storage_days_estimate=9.5, storage_retention_days=7)
+    assert not any("storage holds" in a["title"] for a in build_node_alerts([ok]))

@@ -6843,6 +6843,20 @@ export interface components {
             } | null;
             /** Node Token */
             node_token?: string | null;
+            /**
+             * Storage Write Bytes Per Day
+             * @default 0
+             */
+            storage_write_bytes_per_day: number;
+            /** Storage Days Estimate */
+            storage_days_estimate?: number | null;
+            /** Storage Retention Days */
+            storage_retention_days?: number | null;
+            /**
+             * Offline Recordings Bytes
+             * @default 0
+             */
+            offline_recordings_bytes: number;
         };
         /** NodeRegisterIn */
         NodeRegisterIn: {
@@ -7877,6 +7891,32 @@ export interface components {
              */
             chosen: boolean;
         };
+        /** StreamAdd */
+        StreamAdd: {
+            /**
+             * Profile
+             * @default main
+             * @example main
+             */
+            profile: string;
+            /**
+             * Source Url
+             * @example rtsp://192.168.1.64:554/Streaming/Channels/101
+             */
+            source_url: string;
+            /**
+             * Record
+             * @default true
+             */
+            record: boolean;
+            /**
+             * Rtsp Transport
+             * @default tcp
+             */
+            rtsp_transport: string;
+            /** Password */
+            password?: string | null;
+        };
         /** StreamAssignment */
         StreamAssignment: {
             /** Profile */
@@ -8008,6 +8048,8 @@ export interface components {
             record?: boolean | null;
             /** Rtsp Transport */
             rtsp_transport?: string | null;
+            /** Password */
+            password?: string | null;
         };
         /** SubjectRole */
         SubjectRole: {
@@ -8106,6 +8148,16 @@ export interface components {
             segments: components["schemas"]["SegmentOut"][];
             /** Gaps */
             gaps: components["schemas"]["GapOut"][];
+            /**
+             * Offline Seconds
+             * @default 0
+             */
+            offline_seconds: number;
+            /**
+             * Offline
+             * @default []
+             */
+            offline: components["schemas"]["GapOut"][];
         };
         /** TokensOut */
         TokensOut: {
@@ -9003,7 +9055,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StreamIn"];
+                "application/json": components["schemas"]["StreamAdd"];
             };
         };
         responses: {

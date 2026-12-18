@@ -95,3 +95,31 @@ def test_event_recording_fields():
     assert "Before: 0–60 s, after: 0–600 s." in validate(form(events={"pre": 61, "post": 30, "marking": True}))
     assert "Before: 0–60 s, after: 0–600 s." in validate(form(events={"pre": -1, "post": 30, "marking": True}))
     assert "event_pre_seconds" not in create_body(form())  # no event section: left to the server's defaults
+
+
+# ---------------------------------------------------------------- F-024: password for a new stream host
+
+def _orig(has_password=True):
+    return {"has_password": has_password, "onvif_host": "192.168.1.250",
+            "streams": [{"profile": "main", "source_url": "rtsp://192.168.1.241/a", "record": True, "rtsp_transport": "tcp"}]}
+
+
+def _diff(url):
+    return {"add": [], "update": [{"profile": "main", "body": {"source_url": url, "record": True, "rtsp_transport": "tcp"}}],
+            "remove": []}
+
+
+def test_password_needed_for_a_new_stream_host():
+    import pytest
+
+    from app.features.cameras import forms as f
+
+    same = f.with_password_for_new_hosts(_orig(), _diff("rtsp://192.168.1.241:8554/b"), None)
+    assert "password" not in same["update"][0]["body"]
+    assert "password" not in f.with_password_for_new_hosts(_orig(), _diff("rtsp://192.168.1.250/x"), None)["update"][0]["body"]
+    with pytest.raises(ValueError, match="10.9.9.9"):
+        f.with_password_for_new_hosts(_orig(), _diff("rtsp://10.9.9.9/x"), None)
+    out = f.with_password_for_new_hosts(_orig(), _diff("rtsp://10.9.9.9/x"), "pw")
+    assert out["update"][0]["body"]["password"] == "pw"
+    assert "password" not in f.with_password_for_new_hosts(_orig(), _diff("rtsp://u:p@10.9.9.9/x"), None)["update"][0]["body"]
+    assert "password" not in f.with_password_for_new_hosts(_orig(False), _diff("rtsp://10.9.9.9/x"), None)["update"][0]["body"]
