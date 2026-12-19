@@ -70,6 +70,23 @@ PAGE_PERMS: dict[str, tuple[int, ...]] = {
     "settings": (),
 }
 
+# Pages that need a licensed feature (docs/LICENSING_PLAN.md L5); the same as the web NAV `feature`.
+PAGE_FEATURES: dict[str, str] = {
+    "exports": "EVIDENCE",
+    "events": "EVENTS",
+    "locations": "HIERARCHY",
+    "apiclients": "EXTERNAL_API",
+    "extvideo": "ESSI",
+    "field": "ESSI",
+}
+
+
+def licensed(page: str, features) -> bool:
+    """features None = not known yet (or an older central): every page shows, the server still refuses."""
+    need = PAGE_FEATURES.get(page)
+    return need is None or features is None or need in features
+
+
 # Sidebar order: the start page is the first of these the user may open.
 NAV_ORDER = ("dashboard", "live", "playback", "exports", "events", "cameras", "groups", "locations", "schedules", "discover", "nodes", "assignments", "access",
              "apiclients", "extvideo", "field", "audit", "settings")
@@ -83,8 +100,8 @@ def allows(is_admin: bool, permissions, any_of=()) -> bool:
     return any(int(p) in have for p in any_of)
 
 
-def start_page(is_admin: bool, permissions) -> str:
-    return next(p for p in NAV_ORDER if allows(is_admin, permissions, PAGE_PERMS[p]))
+def start_page(is_admin: bool, permissions, features=None) -> str:
+    return next(p for p in NAV_ORDER if allows(is_admin, permissions, PAGE_PERMS[p]) and licensed(p, features))
 
 
 def summary_text(summary: dict | None, is_admin: bool = False) -> str:

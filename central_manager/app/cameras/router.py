@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from tortoise.expressions import Q, Subquery
 
+from app.license.service import check_camera_slot
 from app.eventstream import producers as live
 from app.assignments.models import CameraAssignment
 from app.cameras.models import Camera, CameraStream, StreamStatus
@@ -188,6 +189,8 @@ async def update_camera(camera_id: int, body: CameraUpdate):
             raise RequestValidationError([{"type": "string_bad_character", "loc": ["body", *hit], "msg": MESSAGE,
                                            "input": None}])
         was_enabled = camera.enabled
+        if data.get("enabled") is True and not was_enabled and camera.kind != "mobile":
+            await check_camera_slot()  # docs/LICENSING_PLAN.md: switching a camera on uses a license slot
         await camera.update_from_dict(data).save()
         if data.get("enabled") is False:
             await CameraStream.filter(camera_id=camera.id).update(status=StreamStatus.DISABLED)

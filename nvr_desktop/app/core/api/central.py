@@ -436,6 +436,17 @@ class CentralApi:
         """{algorithm, public_key_pem, fingerprint}: the key central signs evidence packages with (E2)."""
         return self._request("GET", "/api/v1/export-packages/public-key")
 
+    # ------------------------------------------------------------------ license (docs/LICENSING_PLAN.md L5)
+    def license(self) -> dict:
+        """State, tier, limits + usage, features, machine code of this install."""
+        return self._request("GET", "/api/v1/license")
+
+    def license_activate(self, key: str) -> dict:
+        return self._request("POST", "/api/v1/license", json={"key": key})
+
+    def license_remove(self) -> dict:
+        return self._request("DELETE", "/api/v1/license")
+
     def export_package_download_url(self, package_id: str, access: str = "lan") -> str:
         return (f"{self.base_url}/api/v1/export-packages/{quote(package_id, safe='')}/download?"
                 f"{urlencode({'access': access})}")

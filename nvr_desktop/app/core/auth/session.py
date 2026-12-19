@@ -40,7 +40,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from app.core.api.errors import ApiError, raise_for_response
 from app.core.auth import oauth
 from app.core.auth.oauth import LoopbackListener, OAuthError, OidcConfig, Pkce
-from app.core.auth.permissions import ALL_PERMS, PAGE_PERMS, PERM_LABELS, allows, start_page, summary_text
+from app.core.auth.permissions import ALL_PERMS, PAGE_PERMS, PERM_LABELS, allows, licensed, start_page, summary_text
 from app.core.auth.secure_store import TokenStore
 from app.core.auth.secure_store import supported as secure_store_supported
 from app.core.tasks import run_task
@@ -609,11 +609,19 @@ class AuthSession(QObject):
         return {str(p): self.can(p) for p in ALL_PERMS}
 
     def _pages(self) -> dict:
-        return {page: self.can(*perms) for page, perms in PAGE_PERMS.items()}
+        features = getattr(self, "_features", None)
+        return {page: self.can(*perms) and licensed(page, features) for page, perms in PAGE_PERMS.items()}
+
+    def set_features(self, features) -> None:
+        """Licensed features from central's /license (app/features/license/store.py); None = unknown."""
+        features = frozenset(features) if features is not None else None
+        if features != getattr(self, "_features", None):
+            self._features = features
+            self.changed.emit()
 
     def start_page(self) -> str:
         user = self._user or {}
-        return start_page(bool(user.get("is_admin")), user.get("permissions") or [])
+        return start_page(bool(user.get("is_admin")), user.get("permissions") or [], getattr(self, "_features", None))
 
     def _scope_text(self) -> str:
         user = self._user or {}

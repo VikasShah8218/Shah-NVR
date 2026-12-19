@@ -54,6 +54,11 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
     ("PUT", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
     ("GET", "/api/v1/audit"): any_of(P.AUDIT_VIEW),
+    # license (docs/LICENSING_PLAN.md L3): everyone may see it (the apps hide unlicensed pages); changes are
+    # admin-only, checked in the router, which writes its own audit row
+    ("GET", "/api/v1/license"): SIGNED_IN,
+    ("POST", "/api/v1/license"): Rule(audit_changes=False),
+    ("DELETE", "/api/v1/license"): Rule(audit_changes=False),
     # ---------------------------------------------------------------- cameras
     ("POST", "/api/v1/cameras"): any_of(P.CAMERAS_MANAGE),
     ("GET", "/api/v1/cameras"): CAMERA_READ,

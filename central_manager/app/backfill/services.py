@@ -15,6 +15,10 @@ logger = logging.getLogger("central.backfill")
 
 
 async def backfill_scheduler_tick() -> None:
+    from app.license import features, service as license
+
+    if not license.entitlements().has(features.BACKFILL):  # docs/LICENSING_PLAN.md: automatic backfill is licensed
+        return
     now = utcnow()
     cameras = await Camera.filter(backfill_mode="automatic", backfill_capability="supported")
     for camera in cameras:

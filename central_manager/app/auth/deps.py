@@ -77,6 +77,7 @@ async def guard(request: Request) -> None:
         request.state.node_id = await check_internal(request)
         set_current(local_admin())
         return
+    _check_license(method, path)
     if rule.external:  # outside application (40_EXTERNAL_STREAM_API_PLAN.md): its API key, whatever AUTH_ENABLED says
         from app.extapi.services import authenticate_api_client
 
@@ -103,6 +104,17 @@ async def guard(request: Request) -> None:
         raise HTTPException(404, "Camera not found")
     if audit:
         _mark(request, principal, audit, camera_id, None)
+
+
+def _check_license(method: str, path: str) -> None:
+    """docs/LICENSING_PLAN.md L2: the route's licensed feature, and no changes while restricted. Runs with sign-in on
+    and off and for external callers too; node calls (internal) are never blocked."""
+    from app.license import features, service
+
+    feature = features.feature_for(method, path)
+    if feature is not None:
+        service.check_feature(feature)
+    service.check_restricted(method, path)
 
 
 def _camera_id(request: Request) -> int | None:

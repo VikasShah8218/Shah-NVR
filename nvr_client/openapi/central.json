@@ -164,6 +164,85 @@
         }
       }
     },
+    "/api/v1/license": {
+      "get": {
+        "tags": [
+          "license"
+        ],
+        "summary": "This install's license: state, tier, limits, usage, features",
+        "operationId": "get_license_api_v1_license_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "license"
+        ],
+        "summary": "Install a license key (applies at once, no restart)",
+        "operationId": "activate_api_v1_license_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "license"
+        ],
+        "summary": "Remove the installed key (back to trial or restricted)",
+        "operationId": "remove_api_v1_license_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/access/subjects": {
       "get": {
         "tags": [
@@ -12422,6 +12501,21 @@
   },
   "components": {
     "schemas": {
+      "ActivateIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "ActivateIn"
+      },
       "AlertCounts": {
         "properties": {
           "danger": {
@@ -19349,6 +19443,29 @@
         ],
         "title": "FailOut"
       },
+      "FeatureOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "enabled"
+        ],
+        "title": "FeatureOut"
+      },
       "FieldAnalyticsIn": {
         "properties": {
           "modes": {
@@ -22109,6 +22226,152 @@
         ],
         "title": "LevelOut"
       },
+      "LicenseOut": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "trial | active | expiring | grace | restricted | tampered"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "trial | key | legacy | none"
+          },
+          "tier": {
+            "type": "string",
+            "title": "Tier"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left",
+            "description": "None = never expires"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "serial": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial"
+          },
+          "machine_bound": {
+            "type": "boolean",
+            "title": "Machine Bound"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code",
+            "description": "this server's code, sent when ordering a machine-bound key"
+          },
+          "cameras_max": {
+            "type": "integer",
+            "title": "Cameras Max"
+          },
+          "cameras_used": {
+            "type": "integer",
+            "title": "Cameras Used"
+          },
+          "nodes_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodes Max",
+            "description": "None = unlimited"
+          },
+          "nodes_used": {
+            "type": "integer",
+            "title": "Nodes Used"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureOut"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "installed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed At"
+          },
+          "installed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed By"
+          },
+          "key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Hint",
+            "description": "first and last group of the installed key, never the whole key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "source",
+          "tier",
+          "machine_bound",
+          "machine_code",
+          "cameras_max",
+          "cameras_used",
+          "nodes_used",
+          "features",
+          "message"
+        ],
+        "title": "LicenseOut"
+      },
       "Link": {
         "type": "string",
         "enum": [
@@ -22936,6 +23199,19 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Scope"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features",
+            "default": []
+          },
+          "license_state": {
+            "type": "string",
+            "title": "License State",
+            "default": "active"
           }
         },
         "type": "object",

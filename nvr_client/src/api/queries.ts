@@ -8,6 +8,7 @@ import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
   EvidenceKey,
+  LicenseInfo,
   ExportPackage,
   ExportPackageDetail,
   PackageCreate,
@@ -522,6 +523,36 @@ export function useEvidenceKey() {
   })
 }
 
+// ---------------------------------------------------------------- license (docs/LICENSING_PLAN.md L4)
+
+export function useLicense() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "license"],
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+    retry: 1,
+    queryFn: () => unwrap<LicenseInfo>(api.GET("/api/v1/license")),
+  })
+}
+
+/** Install or remove the key; everything is refetched, so pages unlock at once (no reload). */
+export function useLicenseChange() {
+  const { url, api } = useCentral()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string | null) =>
+      key === null
+        ? unwrap<LicenseInfo>(api.DELETE("/api/v1/license"))
+        : unwrap<LicenseInfo>(api.POST("/api/v1/license", { body: { key } })),
+    onSuccess: (lic, key) => {
+      qc.setQueryData([url, "license"], lic)
+      void qc.invalidateQueries({ queryKey: [url] })
+      toast.success(key === null ? "License key removed" : `License installed: ${lic.tier}`)
+    },
+  })
+}
+
 export function useEstimatePackage() {
   const { api } = useCentral()
   return useMutation({
@@ -760,7 +791,14 @@ function useCentralMutation<TVars, TResult>(
       const text = typeof opts.success === "function" ? opts.success(result, vars) : opts.success
       if (text) toast.success(text)
     },
-    onError: (err: Error) => toast.error(opts.errorText ? opts.errorText(err) : err.message),
+    onError: (err: Error) => {
+      // the license changed under us (expired, removed): refresh it so pages hide / banners show
+      const code = err instanceof ApiError ? err.code : undefined
+      if (code === "feature_not_licensed" || code === "license_restricted" || code === "license_limit_reached") {
+        void qc.invalidateQueries({ queryKey: [url, "license"] })
+      }
+      toast.error(opts.errorText ? opts.errorText(err) : err.message)
+    },
   })
 }
 

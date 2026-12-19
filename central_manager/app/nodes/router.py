@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Request, status
 
+from app.license import service as license_service
 from app.extapi import media as media_links
 from app.extapi.services import revoked_subjects
 from app.audit.services import record
@@ -326,6 +327,9 @@ async def register_node(body: NodeRegisterIn, request: Request):
     if node is not None and node.key_revoked and nodeauth.active():
         nodeauth.refuse_revoked(node.id, request)  # enforce: 403; log: counted, let through without a key
         enrolled = False
+    if node is None and (why := await license_service.node_slot_error()):  # docs/LICENSING_PLAN.md: node limit
+        logger.warning("Node register %s refused: %s", body.name, why)
+        raise HTTPException(403, f"Node refused: {why}")
     if node is None:
         waits = nodeauth.active() and settings.NODE_ENROLL_APPROVAL
         node = await MediaNode.create(**data, state=NodeState.OFFLINE if waits else NodeState.READY,

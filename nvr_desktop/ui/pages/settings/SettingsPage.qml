@@ -11,8 +11,9 @@ PageScroll {
     // Integrations tab (server settings, docs/DESKTOP_PARITY_PLAN.md D2): perm 28, 23, 26 or 27 (the server's read rule)
     readonly property bool integrations: Auth.allowed["28"] === true || Auth.allowed["23"] === true
         || Auth.allowed["26"] === true || Auth.allowed["27"] === true
-    property string tab: "app"
-    readonly property bool appTab: !integrations || tab === "app"
+    // License tab (docs/LICENSING_PLAN.md L5) for everyone; Router.go("settings", 0, {tab: "license"}) opens it
+    property string tab: (Router.params ?? {}).tab === "license" ? "license" : "app"
+    readonly property bool appTab: tab === "app"
 
     PageHeader {
         title: "Settings"
@@ -21,10 +22,16 @@ PageScroll {
     }
     AppTabs {
         objectName: "settingsTabs"
-        visible: root.integrations
-        options: [{ value: "app", label: "This app" }, { value: "integrations", label: "Integrations" }]
+        options: [{ value: "app", label: "This app" }, { value: "license", label: "License" }]
+            .concat(root.integrations ? [{ value: "integrations", label: "Integrations" }] : [])
         current: root.tab
         onPicked: v => root.tab = v
+    }
+    Loader {
+        active: root.tab === "license"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: LicenseTab {}
     }
     Loader {
         active: root.integrations && root.tab === "integrations"
