@@ -9,6 +9,7 @@ from lxml import etree
 
 from app.node.utils import runtime
 from settings.settings import settings
+from utilities.version import BUILD
 
 SOAP = "http://www.w3.org/2003/05/soap-envelope"
 TDS = "http://www.onvif.org/ver10/device/wsdl"
@@ -105,7 +106,7 @@ def _device(operation: str) -> etree._Element:
     now = datetime.now(timezone.utc)
     if operation == "GetDeviceInformation":
         out = etree.Element(etree.QName(TDS, "GetDeviceInformationResponse"))
-        for key, value in (("Manufacturer", "Shah-NVR"), ("Model", "Media Node"), ("FirmwareVersion", "0.1.0"),
+        for key, value in (("Manufacturer", "Shah-NVR"), ("Model", "Media Node"), ("FirmwareVersion", BUILD.version),
                            ("SerialNumber", settings.NODE_NAME), ("HardwareId", settings.NODE_NAME)):
             _text(out, TDS, key, value)
         return out

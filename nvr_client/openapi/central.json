@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shah-NVR Central Manager",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/api/v1/auth/config": {
@@ -236,6 +236,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LicenseOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Version and commit of the running central manager",
+        "operationId": "get_version_api_v1_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
                 }
               }
             }
@@ -28801,6 +28822,50 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VersionOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "MAJOR.MINOR.PATCH, the same for every part of the product"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit",
+            "description": "first 7 characters; None when it cannot be found"
+          },
+          "built_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built At",
+            "description": "release bundles only"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "started_at"
+        ],
+        "title": "VersionOut"
       },
       "VolumeConfig": {
         "properties": {

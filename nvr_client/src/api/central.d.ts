@@ -125,6 +125,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version and commit of the running central manager */
+        get: operations["get_version_api_v1_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/subjects": {
         parameters: {
             query?: never;
@@ -9008,6 +9025,29 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VersionOut */
+        VersionOut: {
+            /**
+             * Version
+             * @description MAJOR.MINOR.PATCH, the same for every part of the product
+             */
+            version: string;
+            /**
+             * Commit
+             * @description first 7 characters; None when it cannot be found
+             */
+            commit?: string | null;
+            /**
+             * Built At
+             * @description release bundles only
+             */
+            built_at?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /**
          * VolumeConfig
          * @description What a node needs to know about one of its volumes (sent in every heartbeat response).
@@ -9442,6 +9482,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenseOut"];
+                };
+            };
+        };
+    };
+    get_version_api_v1_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
                 };
             };
         };

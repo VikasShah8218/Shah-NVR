@@ -268,6 +268,39 @@ PageScroll {
         }
     }
 
+    // docs/VERSIONING_PLAN.md V1
+    Card {
+        objectName: "aboutCard"
+        visible: root.appTab
+        Layout.fillWidth: true
+        Layout.maximumWidth: 820
+        padding: 24
+        spacing: 12
+
+        Component.onCompleted: About.refresh()
+
+        RowLayout {
+            Layout.fillWidth: true
+            AppText { text: "About"; font.pixelSize: Theme.textLg; font.weight: Font.Medium; Layout.fillWidth: true }
+            AppButton {
+                text: "Copy"
+                iconName: "copy"
+                variant: "outline"
+                size: "sm"
+                onClicked: Utils.copy(About.summary, "Version details copied")
+            }
+        }
+        SettingRow {
+            title: "Desktop app"
+            AppText { text: About.appVersion }
+        }
+        SettingRow {
+            title: "Server"
+            hint: About.serverStarted ? "Running since " + Fmt.dateTime(About.serverStarted) : ""
+            AppText { objectName: "serverVersion"; text: About.serverVersion }
+        }
+    }
+
     AppButton {
         visible: root.appTab
         text: "Reset to defaults"

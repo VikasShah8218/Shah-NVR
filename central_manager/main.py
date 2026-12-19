@@ -57,6 +57,7 @@ from app.runtime import service as runtime_settings
 from app.runtime.router import router as runtime_router
 from app.satark.router import router as satark_router
 from app.schedules.router import router as schedules_router
+from app.version.router import router as version_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
 from app.nodes.services import node_health_tick
@@ -77,6 +78,7 @@ from database.config import TORTOISE_ORM
 from settings.settings import settings
 from utilities.text_guard import refuse_bad_text
 from utilities.common import run_periodic
+from utilities.version import BUILD, log_version
 
 logging.basicConfig(
     level=settings.LOG_LEVEL,
@@ -106,6 +108,7 @@ def _security_warnings() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_version(logger, "Central manager")
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=settings.db_url.startswith("sqlite")):
         await license_service.startup()  # docs/LICENSING_PLAN.md: trial / key / legacy grace, before any job runs
         tasks = [
@@ -151,7 +154,7 @@ async def lifespan(app: FastAPI):
 
 
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
-app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan,
+app = FastAPI(title=settings.APP_NAME, version=BUILD.version, lifespan=lifespan,
               dependencies=[Depends(guard), Depends(refuse_bad_text)],  # F-045: bad text refused before any route
               **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 app.add_middleware(AuditMiddleware)
@@ -176,6 +179,7 @@ app.add_middleware(
 for r in (
     auth_router,
     license_router,
+    version_router,
     access_router,
     audit_router,
     cameras_router,

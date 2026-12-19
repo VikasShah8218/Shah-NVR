@@ -8,7 +8,7 @@ import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
   EvidenceKey,
-  LicenseInfo,
+  LicenseInfo, VersionInfo,
   ExportPackage,
   ExportPackageDetail,
   PackageCreate,
@@ -524,6 +524,17 @@ export function useEvidenceKey() {
 }
 
 // ---------------------------------------------------------------- license (docs/LICENSING_PLAN.md L4)
+
+/** Version of the running server (Settings → About). */
+export function useVersion() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "version"],
+    staleTime: 60_000,
+    retry: false,
+    queryFn: () => unwrap<VersionInfo>(api.GET("/api/v1/version")),
+  })
+}
 
 export function useLicense() {
   const { url, api } = useCentral()

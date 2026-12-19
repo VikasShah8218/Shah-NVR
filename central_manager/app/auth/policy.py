@@ -59,6 +59,7 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/license"): SIGNED_IN,
     ("POST", "/api/v1/license"): Rule(audit_changes=False),
     ("DELETE", "/api/v1/license"): Rule(audit_changes=False),
+    ("GET", "/api/v1/version"): SIGNED_IN,  # not public: strangers must not learn the version
     # ---------------------------------------------------------------- cameras
     ("POST", "/api/v1/cameras"): any_of(P.CAMERAS_MANAGE),
     ("GET", "/api/v1/cameras"): CAMERA_READ,

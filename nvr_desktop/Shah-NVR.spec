@@ -1,11 +1,24 @@
 # -*- mode: python ; coding: utf-8 -*-
+# The exe has no Git: freeze the version into BUILD.json next to the code (docs/VERSIONING_PLAN.md).
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, SPECPATH)
+from app.core.version import BUILD
+
+build_info = Path(SPECPATH) / 'build' / 'BUILD.json'
+build_info.parent.mkdir(exist_ok=True)
+build_info.write_text(json.dumps({'version': BUILD.version, 'commit': BUILD.commit,
+                                  'built_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}), encoding='utf-8')
 
 
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('ui', 'ui'), ('assets', 'assets')],
+    datas=[('ui', 'ui'), ('assets', 'assets'), ('branding.json', '.'), (str(build_info), '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

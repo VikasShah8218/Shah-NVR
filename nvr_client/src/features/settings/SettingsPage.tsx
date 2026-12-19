@@ -15,6 +15,7 @@ import { Perm, PERM_LABELS, summaryText } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
 import { type LiveProtocol, type NodeAccessPreference, useSettings } from "@/lib/settings"
 import { LicenseTab } from "@/features/license/LicenseTab"
+import { AboutCard } from "./AboutCard"
 import { IntegrationsTab } from "./IntegrationsTab"
 
 /** Who is signed in, their roles, camera scope and permissions (same as the desktop Settings → Account). */
@@ -228,6 +229,8 @@ function BrowserSettings() {
           </div>
         </CardContent>
       </Card>
+
+      <AboutCard />
 
       <Button variant="outline" onClick={() => { reset(); setUrl(import.meta.env.VITE_CENTRAL_URL ?? "http://localhost:8000"); qc.clear() }}>
         <RotateCcw className="size-4" /> Reset to defaults

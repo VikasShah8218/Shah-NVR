@@ -41,6 +41,7 @@ from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 
 from app.core.auth.permissions import PAGE_PERMS  # noqa: E402
 from app.core.branding import PRODUCT_LOGO_PATH, PRODUCT_NAME  # noqa: E402
+from app.core.version import log_version  # noqa: E402
 
 UI_DIR = BASE_DIR / "ui"
 ASSETS_DIR = BASE_DIR / "assets"
@@ -116,6 +117,7 @@ def build_app():
     from app.features.playback.sync_store import SyncStore
     from app.features.schedules.store import SchedulesStore
     from app.features.settings.integrations_store import IntegrationsStore
+    from app.features.settings.about_store import AboutStore
     from app.features.settings.store import SettingsStore
     from app.features.license.store import LicenseStore
     from app.video import register_video_types
@@ -191,6 +193,7 @@ def build_app():
         "SettingsPage": SettingsStore(ctx),
         "Integrations": IntegrationsStore(ctx),  # Settings -> Integrations (server settings)
         "License": LicenseStore(ctx),  # Settings -> License + banner + licensed pages (LICENSING_PLAN L5)
+        "About": AboutStore(ctx),  # Settings -> About + sidebar line (VERSIONING_PLAN V1)
         "Access": AccessStore(ctx),
         "ApiClients": ApiClientsStore(ctx),  # outside applications of the external API
         "AuditLog": AuditStore(ctx),
@@ -234,6 +237,7 @@ def save_window(window: QQuickWindow, prefs) -> None:
 
 
 def main() -> int:
+    log_version(logger, "Desktop app")
     from app.core.single_instance import SingleInstance  # docs/DESKTOP_AUTH_PLAN.md DD2
     if SingleInstance.notify_running():
         logger.info("Shah-NVR is already running: showing that window")

@@ -437,6 +437,10 @@ class CentralApi:
         return self._request("GET", "/api/v1/export-packages/public-key")
 
     # ------------------------------------------------------------------ license (docs/LICENSING_PLAN.md L5)
+    def version(self) -> dict:
+        """Version, commit and start time of the running central manager."""
+        return self._request("GET", "/api/v1/version")
+
     def license(self) -> dict:
         """State, tier, limits + usage, features, machine code of this install."""
         return self._request("GET", "/api/v1/license")

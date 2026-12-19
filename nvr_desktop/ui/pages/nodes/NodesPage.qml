@@ -112,7 +112,7 @@ PageScroll {
                         AppText { text: model.name; font.weight: Font.Medium; Layout.fillWidth: true }
                         StatusBadge { status: model.state }
                         AppText {
-                            text: "heartbeat " + Fmt.timeAgo(model.last_heartbeat_at) + " · v" + (model.version ?? "?")
+                            text: "heartbeat " + Fmt.timeAgo(model.last_heartbeat_at) + " · v" + (Fmt.version(model.version) || "?")
                                 + " · MediaMTX " + (model.mediamtx_version ?? "?")
                             variant: "small"
                             font.pixelSize: 11
