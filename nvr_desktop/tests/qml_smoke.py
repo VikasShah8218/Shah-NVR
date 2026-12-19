@@ -10,7 +10,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QSG_RHI_BACKEND"] = "software"
 os.environ["RENDER_MODE"] = "cpu"
 
-from PySide6.QtCore import QCoreApplication, QEvent, QMetaObject, QObject, QSettings, Qt, QUrl, qInstallMessageHandler
+from PySide6.QtCore import Q_ARG, QCoreApplication, QEvent, QMetaObject, QObject, QSettings, Qt, QUrl, qInstallMessageHandler
 from PySide6.QtQml import QQmlComponent
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 from PySide6.QtTest import QTest
@@ -191,6 +191,41 @@ Item {
                     assert pager is not None and pager.property("visible") and "Page 1 / 3" in texts(), texts()
                     assert window.grabWindow().save(str(output / "cameras-paged.png"))
                     cameras._apply([camera, manual], 2)
+                if page == "settings":
+                    # Settings -> Integrations (docs/DESKTOP_PARITY_PLAN.md D2)
+                    integ = stores["Integrations"]
+                    integ.fetch = lambda *a, **k: None  # no central in the smoke
+                    integ._data = {"edit_enabled": True, "lock_reason": None, "status": {
+                        "ens_key_set": True, "ens_key_fingerprint": "68f53d7f", "satark_auth_mode": "login",
+                        "satark_login_set": True, "gis_key_set": False, "va_account_set": True,
+                        "last_change_key": "ENS_DOWNLOAD_ORIGINS", "last_change_by": "admin",
+                        "last_change_at": "2026-12-14T10:00:00Z"}, "entries": [
+                        {"key": "EXTVIDEO_ENABLED", "group": "ens", "kind": "switch", "label": "Accept meeting recordings",
+                         "help": "Pause stops new downloads.", "env": True, "ui": None, "effective": True,
+                         "source": "env", "editable": True},
+                        {"key": "ENS_DOWNLOAD_ORIGINS", "group": "ens", "kind": "list", "item": "origin",
+                         "label": "ENS download addresses", "env": ["http://192.168.1.103:18260"],
+                         "ui": ["https://192.168.1.103:8445"], "effective": [], "source": "ui", "editable": True},
+                        {"key": "EXTVIDEO_CA_PEMS", "group": "ens", "kind": "certs", "label": "Trusted ENS certificates",
+                         "certs": [{"subject": "CN=ens-lan", "names": ["192.168.1.103"], "not_after": "2027-01-05T00:00:00Z",
+                                    "days_left": 21, "fingerprint": "ab" * 32, "self_signed": True}],
+                         "ui_pems": ["pem"], "editable": True},
+                        {"key": "VA_BASE_URL", "group": "va", "kind": "value", "item": "url", "label": "VA address",
+                         "env": "http://192.168.1.103:18080", "ui": None, "effective": "http://192.168.1.103:18080",
+                         "source": "env", "editable": True}]}
+                    integ.changed.emit()
+                    tabs = window.findChild(QObject, "settingsTabs")
+                    assert tabs is not None and tabs.property("visible"), "Integrations tab for admins"
+                    tabs.setProperty("current", "integrations")
+                    QMetaObject.invokeMethod(tabs, "picked", Q_ARG(str, "integrations"))
+                    settle()
+                    for want in ("Server integrations", "ENS key 68f53d7f", "GIS key not set", "ENS meeting recordings",
+                                 "Accept meeting recordings", "https://192.168.1.103:8445", "Video Analytics",
+                                 "Test login", "self-signed"):
+                        assert any(want in t for t in texts()), (want, texts())
+                    assert window.grabWindow().save(str(output / "settings-integrations.png"))
+                    QMetaObject.invokeMethod(tabs, "picked", Q_ARG(str, "app"))
+                    settle()
                 if page == "access":
                     assert "Viewer" in texts() and "2 groups · 1 camera" in texts(), texts()
                     access.select("role", "Viewer", "Viewer")
@@ -207,6 +242,151 @@ Item {
                     stores["Live"]._set_grid_total(40)  # 4 per page -> 10 grid pages
                     settle()
                     assert "10 pages" in texts() and window.findChild(QObject, "gridNext") is not None, texts()
+
+            # API clients (docs/DESKTOP_PARITY_PLAN.md D3): list, form, recent requests, the key shown once
+            ac = stores["ApiClients"]
+            ac.fetch = lambda *a, **k: None  # no central in the smoke
+            ac._clients, ac._known = [{"id": 3, "name": "Preksha", "description": None, "enabled": True,
+                                       "expires_at": None, "all_cameras": False,
+                                       "scopes": [{"kind": "group", "ref_id": 7, "label": "Anantnag"}],
+                                       "protocols": ["rtsp", "hls"], "allowed_ips": [], "link_ttl_seconds": 7200,
+                                       "access": "lan", "capabilities": ["view", "publish", "events"],
+                                       "field_options": {"gis": True}, "event_options": {}, "key_prefix": "ab12",
+                                       "request_count": 42, "created_at": "2026-12-01T10:00:00Z",
+                                       "created_by": "admin", "last_used_at": "2026-12-14T09:00:00Z",
+                                       "last_ip": "192.168.5.180"}], True
+            ac._dups = [{"name": "Gate", "ids": "#1, #9"}]
+            ac.listChanged.emit()
+            router.go("apiclients")
+            settle()
+            assert visible("nav-apiclients") and visible("apiClient-Preksha"), texts()
+            ac.select(3)
+            ac._usage = [{"at": "14 Dec 2026, 14:30:00", "action": "live", "ok": True, "camera": "camera #1",
+                          "ip": "192.168.5.180", "error": ""}]
+            ac.usageChanged.emit()
+            settle()
+            for want in ("API CLIENT · KEY SNX_AB12_…", "Protocols", "Push video (Field streams)", "Register on the GIS map",
+                         "Real-time events (SSE)", "Anantnag", "Recent requests", "camera #1",
+                         "1 camera name is used more than once"):
+                assert any(want in t for t in texts()), (want, texts())
+            assert window.grabWindow().save(str(output / "apiclients.png"))
+            ac._show_key("Preksha", "snx_ab12_SMOKEKEY")
+            settle()
+            assert window.findChild(QObject, "apiKeyDialog").property("visible") and "snx_ab12_SMOKEKEY" in texts()
+            assert window.grabWindow().save(str(output / "apiclients-key.png"))
+            QMetaObject.invokeMethod(window.findChild(QObject, "apiKeyDialog"), "close")
+            settle()
+            assert ac.newKey == "", "the key is forgotten when the dialog closes"
+
+            # Field streams (docs/DESKTOP_PARITY_PLAN.md D4): status tiles, list, one broadcast in the sheet
+            from tests.test_field import DETAIL as FIELD_DETAIL, ROW as FIELD_ROW
+            from app.features.field import format as field_fmt
+            fs, fd = stores["Field"], stores["FieldDetail"]
+            fs.fetch = lambda *a, **k: None
+            fd.fetch = lambda *a, **k: None
+            fs._status = {"enabled": True, "live": 1, "reconnecting": 0, "today": 3, "uploads_active": 1,
+                          "analytics_running": 0, "hook_failures": 2, "gis_enabled": True, "va_enabled": False,
+                          "va_login": False, "satark_enabled": True, "satark_auth_mode": "key",
+                          "satark_client": "satark", "publish_clients": 1}
+            fs.statusChanged.emit()
+            fs._apply([field_fmt.broadcast_row(FIELD_ROW)], 1)
+            router.go("field")
+            settle()
+            assert visible("nav-field") and any_visible("fieldRow"), texts()
+            for want in ("1 live", "1 uploading", "2 failed hand-offs", "Officer Rao", "Field app went silent", "GIS done"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "field.png"))
+            sheet = window.findChild(QObject, "fieldSheet")
+            fd.openBroadcast("fb_1")
+            fd._set_loading(False)
+            fd._b = FIELD_DETAIL
+            fd.broadcastChanged.emit()
+            QMetaObject.invokeMethod(sheet, "open")
+            settle()
+            for want in ("Report", "asked: anpr", "Blacklisted JK01 1234", "<b>not html</b>", "rao.mp4", "Uploading 25%",
+                         "Hand-offs", "VA down", "Connections (2)", "heartbeat lost"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert any_visible("fieldClipPlay") and visible("fieldDelete") and not visible("fieldEnd")
+            assert window.grabWindow().save(str(output / "field-sheet.png"))
+            QMetaObject.invokeMethod(sheet, "close")
+            settle()
+
+            # Exports (docs/EVIDENCE_EXPORT_PLAN.md E1): package list, one package in the sheet, the evidence dialog
+            from tests.test_exports_page import package as export_package
+            from app.features.exports import format as export_fmt
+            xs = stores["Exports"]
+            xs.fetch = lambda *a, **k: None
+            xs._set_loading(False)
+            xs._apply([export_fmt.package_row(export_package()),
+                       export_fmt.package_row(export_package(state="READY", id="p2", reference="<b>not html</b>",
+                                                             zip_size_bytes=3 * 1024 ** 3))], 2)
+            router.go("exports")
+            settle()
+            assert visible("nav-exports") and any_visible("packageRow"), texts()
+            for want in ("FIR 02/2026", "Exporting", "Ready", "<b>not html</b>", "3.0 GB"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "exports.png"))
+            sheet = window.findChild(QObject, "packageSheet")
+            xs._open_id = "p2"
+            xs._detail = export_package(state="READY", id="p2", zip_size_bytes=3 * 1024 ** 3, zip_sha256="ab" * 32,
+                                        expires_at="2026-12-19T10:00:00Z", zip_name="x.zip")
+            xs.detailChanged.emit()
+            QMetaObject.invokeMethod(sheet, "open")
+            settle()
+            for want in ("Download ZIP (3.0 GB)", "ab" * 32, "Gate", "Lobby", "1 failed", "Kept until"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            QTest.qWait(400)  # the drawer slides in
+            assert visible("packageDownload")
+            assert window.grabWindow().save(str(output / "exports-sheet.png"))
+            QMetaObject.invokeMethod(sheet, "close")
+            settle()
+            dialog = window.findChild(QObject, "evidenceDialog")
+            QMetaObject.invokeMethod(dialog, "openWith", Q_ARG("QVariant", [{"id": 1, "name": "Gate"}]))
+            xs._estimate = {"parts": 2, "bytes": 1024 ** 3, "recorded_seconds": 7000, "cameras": [
+                {"camera_id": 1, "name": "Gate", "recorded": True, "parts": 2, "bytes": 1024 ** 3, "gaps": [{"seconds": 200}]}]}
+            xs.dialogChanged.emit()
+            settle()
+            assert visible("evidenceReference") and visible("evidenceCreate"), texts()
+            for want in ("Cameras (1/16)", "2 files", "Gate"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "exports-dialog.png"))
+            QMetaObject.invokeMethod(dialog, "close")
+            settle()
+            # E2: this NVR's key fingerprint and the "Verify a package" result
+            xs._fingerprint = "AB12 " * 15 + "CD34"
+            xs.keyChanged.emit()
+            verify_dialog = window.findChild(QObject, "verifyDialog")
+            QMetaObject.invokeMethod(verify_dialog, "open")
+            xs._verify = {"path": "D:/evidence/FIR_02-2026.zip", "valid": False, "title": "NOT VALID",
+                          "note": "The package was changed, is incomplete, or was not signed by this NVR.",
+                          "facts": [{"label": "Reference", "value": "FIR 02/2026"}, {"label": "Files", "value": "11 of 12 checked"}],
+                          "problems": ["SHA-256 differs (file changed): Gate/2026-07-17_1400-1500.mp4"]}
+            xs.verifyChanged.emit()
+            settle()
+            assert visible("keyFingerprint") and visible("verifyPackage") and visible("verifyTitle"), texts()
+            for want in ("NOT VALID", "11 of 12 checked", "SHA-256 differs", "Signing key fingerprint: AB12"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert window.grabWindow().save(str(output / "exports-verify.png"))
+            QMetaObject.invokeMethod(verify_dialog, "close")
+            settle()
+
+            # License (docs/LICENSING_PLAN.md L5): Settings -> License, the banner, unlicensed pages hidden
+            from tests.test_license_page import lic as license_data
+            lics = stores["License"]
+            lics.fetch = lambda *a, **k: None
+            lics._set(license_data(state="expiring", message="The license ends in 12 days", days_left=12))
+            router.go("settings", 0, {"tab": "license"})
+            settle()
+            assert visible("licenseTab") and visible("licenseBanner") and visible("licenseActivate"), texts()
+            for want in ("Small", "AB12-CD34", "23 / 32", "1 / 1", "Ending soon", "The license ends in 12 days",
+                         "#4242"):
+                assert any(want in t for t in texts() if t), (want, texts())
+            assert not visible("nav-exports") and not visible("nav-extvideo") and visible("nav-events"), "licensed nav"
+            assert window.grabWindow().save(str(output / "license.png"))
+            lics._set(license_data(state="active", tier="Large",
+                                   enabled=[f["key"] for f in license_data()["features"]]))
+            settle()
+            assert not visible("licenseBanner") and visible("nav-exports"), "Large: banner gone, pages back"
 
             # External videos (docs/ESSI-Service-doc/32_EXTERNAL_VIDEO_DESKTOP_PLAN.md): status tiles, meetings,
             # the meeting panel with files / participants, the player bar and the large view.
@@ -251,6 +431,26 @@ Item {
             assert "Link expired" in texts() and "Simulated alert (test)" in texts(), texts()
             assert visible("extDeleteMeeting") and any_visible("extPlay"), "delete / play buttons"
             assert window.grabWindow().save(str(output / "extvideo-sheet.png"))
+            # Video Analytics panel + send dialog (docs/DESKTOP_PARITY_PLAN.md D1)
+            det._va = {"enabled": True, "jobs": [
+                {"id": 7, "item_id": "ev_1", "filename": "1.mkv", "process_id": "meeting_5_ab12cd34", "modes": ["anpr"],
+                 "status": "running", "remote_status": "processing", "detections": 3, "last_error": None,
+                 "created_at": "2026-12-05T11:10:00Z", "finished_at": None, "created_by": "admin"},
+                {"id": 6, "item_id": "ev_1", "filename": "1.mkv", "process_id": "meeting_5_00aa11bb", "modes": ["frs"],
+                 "status": "failed", "remote_status": None, "detections": None, "last_error": "VA refused the file",
+                 "created_at": "2026-12-05T11:05:00Z", "finished_at": None, "created_by": "admin"}]}
+            det.vaChanged.emit()
+            settle()
+            assert "VA Analysing · 3" in texts() and "VA refused the file" in texts(), texts()
+            assert visible("extVaSend"), "Send to VA button"
+            QMetaObject.invokeMethod(window.findChild(QObject, "extVaSend"), "clicked")
+            settle()
+            va_dialog = window.findChild(QObject, "extVaDialog")
+            assert va_dialog.property("visible") and va_dialog.property("chosenCount") == 1, "main recording chosen"
+            assert "Send 1 file" in texts() and "Number plates (ANPR)" in texts(), texts()
+            assert window.grabWindow().save(str(output / "extvideo-va.png"))
+            QMetaObject.invokeMethod(va_dialog, "close")
+            settle()
             det._refreshed = True  # no link refresh in the smoke (it would call central)
             det._playing_id, det._playing_url, det._playing_label = "ev_1", (output / "none.mp4").as_uri(), "Whole meeting"
             det._playing_seq += 1
@@ -338,7 +538,7 @@ Item {
 
             # Event recording (docs/DESKTOP_EVENT_RECORDING_PLAN.md): event marks on the timeline, Mark event, the
             # Bookmarks | Events tabs and the Events page.
-            from PySide6.QtCore import Q_ARG
+            pass  # Q_ARG imported at the top
             from app.features.events.store import event_row
             events = stores["Events"]
             ev_manual = {"id": 11, "camera_id": 1, "camera_name": "Gate", "type": "manual", "source": "user:admin",
@@ -640,7 +840,7 @@ Item {
 
             # Recording schedules (docs/DESKTOP_RECORDING_SCHEDULES_PLAN.md): the page, the editor with a real mouse
             # drag on the week grid, the camera form's Recording section and the group "Recording" dialog.
-            from PySide6.QtCore import Q_ARG, QPoint, QPointF
+            from PySide6.QtCore import QPoint, QPointF
             schedules = stores["Schedules"]
             office = {"id": 3, "name": "Office hours", "description": None, "camera_count": 1, "recording_now": False,
                       "next_change": "2026-11-17T08:00:00+05:30",
@@ -766,6 +966,11 @@ Item {
             settle()
             assert visible("accountCard") and "Live view" in texts() and "Playback" in texts(), texts()
             assert window.grabWindow().save(str(output / "settings-account.png"))
+            # About card + sidebar line (docs/VERSIONING_PLAN.md V1)
+            stores["About"]._set("1.0.0 (61c3017)", "2026-12-19T10:00:00Z")
+            settle()
+            assert visible("aboutCard") and visible("appVersion") and "1.0.0 (61c3017)" in texts(), texts()
+            assert texts().count(stores["About"].appVersion) >= 2, "app version in the sidebar and the About card"
             auth._end("")
             settle()
             assert visible("loginUser"), texts()

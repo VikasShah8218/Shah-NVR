@@ -209,6 +209,7 @@ class CamerasStore(PagedStore):
         place = forms.placement_of(form)
 
         def run():
+            forms.with_password_for_new_hosts(original, diff, body.get("password"))  # F-024: before anything is saved
             self.api.update_camera(camera_id, body)
             if place and placement_changed(original.get("location"), place):
                 self.api.set_placement(camera_id, place)

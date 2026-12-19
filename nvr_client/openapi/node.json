@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shah-NVR Media Node (node-1)",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/api/v1/ping": {
@@ -1237,6 +1237,48 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/packages/{package_id}/zip": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Package Zip",
+        "description": "An evidence export package (docs/EVIDENCE_EXPORT_PLAN.md E1). Range requests resume a big download.",
+        "operationId": "package_zip_api_v1_exports_packages__package_id__zip_get",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Package Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }

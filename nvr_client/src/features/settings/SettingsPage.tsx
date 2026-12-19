@@ -1,5 +1,6 @@
 import { CheckCircle2, Loader2, LogOut, RotateCcw, XCircle } from "lucide-react"
 import { useState } from "react"
+import { useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/common"
@@ -13,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Perm, PERM_LABELS, summaryText } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
 import { type LiveProtocol, type NodeAccessPreference, useSettings } from "@/lib/settings"
+import { LicenseTab } from "@/features/license/LicenseTab"
+import { AboutCard } from "./AboutCard"
 import { IntegrationsTab } from "./IntegrationsTab"
 
 /** Who is signed in, their roles, camera scope and permissions (same as the desktop Settings → Account). */
@@ -75,19 +78,22 @@ type TestState = { kind: "idle" } | { kind: "testing" } | { kind: "ok"; text: st
 export function SettingsPage() {
   const { can } = useAuth()
   const integrations = can(Perm.INTEGRATIONS_MANAGE) || can(Perm.NODES_MANAGE) || can(Perm.EXTVIDEO_MANAGE) || can(Perm.FIELD_MANAGE)
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get("tab") ?? "browser"
+  const tab = wanted === "license" || (wanted === "integrations" && integrations) ? wanted : "browser"
   return (
     <div className="max-w-3xl space-y-4">
       <PageHeader title="Settings" description={integrations ? "This browser's options, and the server's integration settings." : "Stored in this browser only."} />
-      {integrations ? (
-        <Tabs defaultValue="browser">
-          <TabsList>
-            <TabsTrigger value="browser">This browser</TabsTrigger>
-            <TabsTrigger value="integrations">Integrations</TabsTrigger>
-          </TabsList>
-          <TabsContent value="browser" className="mt-4"><BrowserSettings /></TabsContent>
-          <TabsContent value="integrations" className="mt-4"><IntegrationsTab /></TabsContent>
-        </Tabs>
-      ) : <BrowserSettings />}
+      <Tabs value={tab} onValueChange={(t) => setParams(t === "browser" ? {} : { tab: t }, { replace: true })}>
+        <TabsList>
+          <TabsTrigger value="browser">This browser</TabsTrigger>
+          <TabsTrigger value="license">License</TabsTrigger>
+          {integrations && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="browser" className="mt-4"><BrowserSettings /></TabsContent>
+        <TabsContent value="license" className="mt-4"><LicenseTab /></TabsContent>
+        {integrations && <TabsContent value="integrations" className="mt-4"><IntegrationsTab /></TabsContent>}
+      </Tabs>
     </div>
   )
 }
@@ -223,6 +229,8 @@ function BrowserSettings() {
           </div>
         </CardContent>
       </Card>
+
+      <AboutCard />
 
       <Button variant="outline" onClick={() => { reset(); setUrl(import.meta.env.VITE_CENTRAL_URL ?? "http://localhost:8000"); qc.clear() }}>
         <RotateCcw className="size-4" /> Reset to defaults

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { UsageMeter } from "@/components/UsageBar"
 import { formatBytes, formatMbps, formatPercent, ratio, timeAgo } from "@/lib/format"
+import { nodeVersionLabel } from "@/lib/version"
 import { NodeActions } from "./NodeActions"
 import { isNodeHealthy, nodeResources } from "./nodeUtils"
 
@@ -90,7 +91,7 @@ function NodeRow({ node, onOpen }: { node: MediaNode; onOpen: () => void }) {
           <StatusBadge status={node.state} />
         </div>
         <div className="mt-1 text-[11px] text-muted-foreground">
-          heartbeat {timeAgo(node.last_heartbeat_at)} · v{node.version ?? "?"} · MediaMTX {node.mediamtx_version ?? "?"}
+          heartbeat {timeAgo(node.last_heartbeat_at)} · v{nodeVersionLabel(node.version, "?")} · MediaMTX {node.mediamtx_version ?? "?"}
         </div>
       </TableCell>
       <TableCell className={stale ? "opacity-50" : ""}>

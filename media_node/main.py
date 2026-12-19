@@ -12,7 +12,7 @@ import logging
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from tortoise.contrib.fastapi import RegisterTortoise
 
@@ -24,6 +24,7 @@ from app.node.router import ping_router, router as node_router
 from app.nodeauth import service as nodeauth
 from fastapi.responses import JSONResponse
 from utilities.common import OutsideRoot
+from utilities.text_guard import refuse_bad_text
 from app.node.services import check_public_host, heartbeat_tick, load_local_state, register, stream_status_tick
 from app.node.utils import central
 from app.onvif.event_watch import events_supervisor_tick, stop_all as stop_camera_events
@@ -38,6 +39,7 @@ from app.recordings.backfill import backfill_tick
 from app.events.router import router as events_router
 from app.events.services import event_tick
 from app.exports.router import router as exports_router
+from app.exports.assemble import package_tick
 from app.exports.service import export_cleanup_tick, export_tick
 from app.extvideo.router import router as extvideo_router
 from app.field.router import router as field_router
@@ -49,6 +51,7 @@ from database.migrate import migrate
 from settings.settings import settings
 from utilities.common import run_periodic
 from utilities.logbuffer import log_buffer
+from utilities.version import BUILD, log_version
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 logging.basicConfig(level=settings.LOG_LEVEL, format=LOG_FORMAT)
@@ -64,6 +67,7 @@ async def media_sticky_prune() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_version(logger, "Media node")
     # Local SQLite state; tables are created automatically.
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=True):
         await migrate()  # bring an older local database up to date
@@ -97,6 +101,7 @@ async def lifespan(app: FastAPI):
                 ("backfill", settings.BACKFILL_INTERVAL_SECONDS, backfill_tick),
                 ("exports", settings.EXPORT_INTERVAL_SECONDS, export_tick),
                 ("export-cleanup", 3600, export_cleanup_tick),
+                ("export-packages", 10, package_tick),  # evidence packages: build the ZIP (E1)
                 ("media-sticky", 10, media_sticky_prune),
                 ("extvideo-download", settings.EXTVIDEO_INTERVAL_SECONDS, extvideo_download_tick),
                 ("extvideo-cleanup", 600, extvideo_cleanup_tick),
@@ -116,7 +121,8 @@ async def lifespan(app: FastAPI):
             await central.close()
 
 
-app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan,
+app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version=BUILD.version, lifespan=lifespan,
+              dependencies=[Depends(refuse_bad_text)],  # F-045: bad text refused before any route
               **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 
 
@@ -124,8 +130,15 @@ app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.
 async def _outside_root(request, exc):  # SECURITY_HARDENING_PLAN P8: a bad stored path is "not found", never served
     logger.error("Refused %s: %s", request.url.path, exc)
     return JSONResponse({"detail": "Not found"}, status_code=404)
-app.add_middleware(CORSMiddleware, allow_origins=[o.strip().rstrip("/") for o in settings.CORS_ORIGINS.split(",") if o.strip()],
-                   allow_methods=["GET"], allow_headers=["*"])
+class NodeCORSMiddleware(CORSMiddleware):
+    """CORS_ORIGINS, decided per request (nodeauth.cors_allows): "*" counts only on an open (dev) node, and the node
+    becomes secured when central hands it a key after start. Built without "*" so Starlette always asks."""
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        return nodeauth.cors_allows(origin)
+
+
+app.add_middleware(NodeCORSMiddleware, allow_origins=["runtime"], allow_methods=["GET"], allow_headers=["*"])
 app.include_router(ping_router)
 app.include_router(node_router)
 app.include_router(mediaauth_router)

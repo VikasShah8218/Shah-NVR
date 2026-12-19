@@ -69,6 +69,7 @@ class PlaybackStore(BaseStore):
         self._timeline: dict = {}
         self._ranges: list[dict] = []
         self._backfill_ranges: list[dict] = []
+        self._offline_ranges: list[dict] = []
         self._access = "lan"
         self._exports: list[dict] = []
         self._export_total = 0
@@ -207,6 +208,7 @@ class PlaybackStore(BaseStore):
             self._ranges = [{"a": a, "b": b} for a, b in merge_ranges(timeline["segments"])]
             backfilled = [s for s in timeline["segments"] if s.get("origin") == "CAMERA_SD"]
             self._backfill_ranges = [{"a": a, "b": b} for a, b in merge_ranges(backfilled)]
+            self._offline_ranges = [{"a": a, "b": b} for a, b in merge_ranges(timeline.get("offline") or [])]
             self.timelineChanged.emit()
             self.viewChanged.emit()  # the chunk list depends on the data too
 
@@ -276,6 +278,7 @@ class PlaybackStore(BaseStore):
 
     ranges = Property("QVariantList", lambda self: self._ranges, notify=timelineChanged)
     backfillRanges = Property("QVariantList", lambda self: self._backfill_ranges, notify=timelineChanged)
+    offlineRanges = Property("QVariantList", lambda self: self._offline_ranges, notify=timelineChanged)
     coverage = Property(float, lambda self: self._timeline.get("coverage_percent", 0.0), notify=timelineChanged)
     totalSize = Property(str, lambda self: format_bytes(self._timeline.get("total_size_bytes")), notify=timelineChanged)
     hasTimeline = Property(bool, lambda self: bool(self._timeline), notify=timelineChanged)
@@ -344,7 +347,7 @@ class PlaybackStore(BaseStore):
 
     def _stop_playback(self) -> None:
         self._play_from = self._playhead = 0.0
-        self._timeline, self._ranges, self._backfill_ranges = {}, [], []
+        self._timeline, self._ranges, self._backfill_ranges, self._offline_ranges = {}, [], [], []
         self._exports, self._export_total = [], 0
         self.playChanged.emit()
         self.timelineChanged.emit()

@@ -413,6 +413,48 @@ class CentralApi:
     def export_download_url(self, export_id: str, access: str = "lan") -> str:
         return f"{self.base_url}/api/v1/exports/{export_id}/download?{urlencode({'access': access})}"
 
+    # ------------------------------------------------------------------ evidence export packages (EVIDENCE_EXPORT_PLAN E1)
+    def export_packages(self, limit: int = 25, offset: int = 0) -> tuple[list[dict], int]:
+        body = self._request("GET", "/api/v1/export-packages", params={"limit": limit, "offset": offset})
+        return body["items"], body["total"]
+
+    def export_package(self, package_id: str) -> dict:
+        return self._request("GET", f"/api/v1/export-packages/{quote(package_id, safe='')}")
+
+    def export_package_estimate(self, body: dict) -> dict:
+        return self._request("POST", "/api/v1/export-packages/estimate", json=body)
+
+    def export_package_create(self, body: dict) -> dict:
+        return self._request("POST", "/api/v1/export-packages", json=body)
+
+    def export_package_action(self, package_id: str, action: str) -> dict:
+        if action not in ("cancel", "retry", "accept"):
+            raise ValueError(action)
+        return self._request("POST", f"/api/v1/export-packages/{quote(package_id, safe='')}/{action}")
+
+    def evidence_public_key(self) -> dict:
+        """{algorithm, public_key_pem, fingerprint}: the key central signs evidence packages with (E2)."""
+        return self._request("GET", "/api/v1/export-packages/public-key")
+
+    # ------------------------------------------------------------------ license (docs/LICENSING_PLAN.md L5)
+    def version(self) -> dict:
+        """Version, commit and start time of the running central manager."""
+        return self._request("GET", "/api/v1/version")
+
+    def license(self) -> dict:
+        """State, tier, limits + usage, features, machine code of this install."""
+        return self._request("GET", "/api/v1/license")
+
+    def license_activate(self, key: str) -> dict:
+        return self._request("POST", "/api/v1/license", json={"key": key})
+
+    def license_remove(self) -> dict:
+        return self._request("DELETE", "/api/v1/license")
+
+    def export_package_download_url(self, package_id: str, access: str = "lan") -> str:
+        return (f"{self.base_url}/api/v1/export-packages/{quote(package_id, safe='')}/download?"
+                f"{urlencode({'access': access})}")
+
     def auth_headers(self) -> dict:
         """Authorization header for a download made outside this client (worker thread: may refresh first)."""
         token = self.auth.valid_token() if self.auth else None
@@ -649,3 +691,90 @@ class CentralApi:
 
     def extvideo_delete_collection(self, collection_id: int) -> None:
         self._request("DELETE", f"/api/v1/extvideo/collections/{collection_id}")
+
+    # Field Streams: phones / drones / body cams pushing video in (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md)
+    def field_status(self) -> dict:
+        return self._request("GET", "/api/v1/field/status")
+
+    def field_broadcasts(self, *, state: str | None = None, q: str | None = None, limit: int = 25,
+                         offset: int = 0) -> tuple[list[dict], int]:
+        params = _clean({"state": state, "q": (q or "").strip(), "limit": limit, "offset": offset})
+        body = self._request("GET", "/api/v1/field/broadcasts", params=params)
+        return body["items"], body["total"]
+
+    def field_broadcast(self, broadcast_id: str) -> dict:
+        return self._request("GET", f"/api/v1/field/broadcasts/{quote(broadcast_id, safe='')}")
+
+    def field_end(self, broadcast_id: str) -> dict:
+        return self._request("POST", f"/api/v1/field/broadcasts/{quote(broadcast_id, safe='')}/end")
+
+    def field_delete(self, broadcast_id: str) -> None:
+        self._request("DELETE", f"/api/v1/field/broadcasts/{quote(broadcast_id, safe='')}")
+
+    def field_analyse(self, item_id: str, rerun: bool = False) -> dict:
+        return self._request("POST", f"/api/v1/field/clips/{quote(item_id, safe='')}/analytics", json={"rerun": rerun})
+
+    def field_job_retry(self, job_id: int) -> dict:
+        return self._request("POST", f"/api/v1/field/jobs/{job_id}/retry")
+
+    def field_job_stop(self, job_id: int) -> dict:
+        return self._request("POST", f"/api/v1/field/jobs/{job_id}/stop")
+
+    # API clients of the external stream API (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md §9)
+    def api_clients(self) -> list:
+        return self._request("GET", "/api/v1/api-clients")
+
+    def api_client_create(self, body: dict) -> dict:
+        """{client, api_key}: the key is shown once."""
+        return self._request("POST", "/api/v1/api-clients", json=body)
+
+    def api_client_update(self, client_id: int, body: dict) -> dict:
+        return self._request("PATCH", f"/api/v1/api-clients/{client_id}", json=body)
+
+    def api_client_rotate(self, client_id: int) -> dict:
+        return self._request("POST", f"/api/v1/api-clients/{client_id}/rotate")
+
+    def api_client_revoke_links(self, client_id: int) -> dict:
+        return self._request("POST", f"/api/v1/api-clients/{client_id}/revoke-links")
+
+    def api_client_delete(self, client_id: int) -> None:
+        self._request("DELETE", f"/api/v1/api-clients/{client_id}")
+
+    def api_client_usage(self, client_id: int) -> list:
+        return self._request("GET", f"/api/v1/api-clients/{client_id}/usage")
+
+    def camera_name_duplicates(self) -> list:
+        """[{name, camera_ids}]: names the external API can't tell apart."""
+        return self._request("GET", "/api/v1/camera-names/duplicates")
+
+    # Settings -> Integrations: server settings on top of central's .env (docs/ESSI-Service-doc/60_RUNTIME_SETTINGS_PLAN.md)
+    def runtime_settings(self) -> dict:
+        """{edit_enabled, lock_reason, status{}, entries[]}."""
+        return self._request("GET", "/api/v1/settings/runtime")
+
+    def runtime_save(self, key: str, value) -> dict:
+        return self._request("PUT", f"/api/v1/settings/runtime/{quote(key, safe='')}", json={"value": value})
+
+    def runtime_clear(self, key: str) -> dict:
+        return self._request("DELETE", f"/api/v1/settings/runtime/{quote(key, safe='')}")
+
+    def runtime_parse_certificate(self, pem: str) -> dict:
+        return self._request("POST", "/api/v1/settings/runtime/certificates/parse", json={"pem": pem})
+
+    def runtime_test(self, service: str) -> dict:
+        """{ok, message}: GIS connection / VA login."""
+        return self._request("POST", f"/api/v1/settings/runtime/test/{quote(service, safe='')}")
+
+    # Video Analytics for a meeting's files (docs/ESSI-Service-doc/57_ENS_VA_ANALYTICS_PLAN.md)
+    def extvideo_va(self, collection_id: int) -> dict:
+        """{enabled, jobs[]}: jobs newest first."""
+        return self._request("GET", f"/api/v1/extvideo/collections/{collection_id}/analytics")
+
+    def extvideo_va_send(self, collection_id: int, body: dict) -> list:
+        return self._request("POST", f"/api/v1/extvideo/collections/{collection_id}/analytics", json=body)
+
+    def extvideo_va_retry(self, job_id: int) -> dict:
+        return self._request("POST", f"/api/v1/extvideo/analytics/{job_id}/retry")
+
+    def extvideo_va_stop(self, job_id: int) -> dict:
+        return self._request("POST", f"/api/v1/extvideo/analytics/{job_id}/stop")

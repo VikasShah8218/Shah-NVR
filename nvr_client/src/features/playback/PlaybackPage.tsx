@@ -1,8 +1,8 @@
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
-import { BookmarkPlus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Crosshair, Download, FileVideo, Film, Plus, Star, X } from "lucide-react"
+import { BookmarkPlus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Crosshair, Download, FileVideo, Film, Plus, Star, X, FileArchive } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { exportDownloadUrl, mediaFileUrl, playbackAudioUrl, playbackUrl } from "@/api/client"
 import { useBookmarks, useCamera, useCameraOptions, useCamerasById, useCancelExport, useEvents, useExports, useMediaToken, useNodes, useTimeline, useTimelines } from "@/api/queries"
@@ -395,6 +395,11 @@ export function PlaybackPage() {
               <FileVideo className="size-4" /> Export
             </Button>
           )}
+          {can(Perm.EXPORT) && (
+            <Button variant="outline" className="w-full sm:w-auto" asChild title="Several cameras over hours or days, one ZIP with hashes">
+              <Link to={`/exports?new=1${cameraId != null ? `&camera=${cameraId}` : ""}`}><FileArchive className="size-4" /> Evidence export</Link>
+            </Button>
+          )}
           <Button variant="outline" className="w-full sm:w-auto" onClick={copyVlc} disabled={!src}>
             <Copy className="size-4" /> VLC URL
           </Button>
@@ -431,6 +436,11 @@ export function PlaybackPage() {
               <span className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-sm bg-muted ring-1 ring-border" /> no recording
               </span>
+              {!!timeline.data?.offline_seconds && (
+                <span className="flex items-center gap-1.5 text-warning">
+                  <span className="size-2.5 rounded-sm bg-warning/40" /> storage offline
+                </span>
+              )}
               {timeline.data && (
                 <span>
                   Coverage {timeline.data.coverage_percent.toFixed(1)}% · {formatBytes(timeline.data.total_size_bytes)}
@@ -443,6 +453,7 @@ export function PlaybackPage() {
           ) : (
             <Timeline
               segments={segments}
+              offline={timeline.data?.offline ?? []}
               viewStart={viewStart}
               viewEnd={viewEnd}
               bounds={[dayStart, dayEnd]}

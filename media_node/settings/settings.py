@@ -111,6 +111,10 @@ class Settings(BaseSettings):
     BACKFILL_INTERVAL_SECONDS: float = 5
     EXPORT_INTERVAL_SECONDS: float = 3
     EXPORT_FILE_TTL_HOURS: int = 24
+    # Evidence export packages (docs/EVIDENCE_EXPORT_PLAN.md E1): parts wait here until the ZIP is built (a 16-camera
+    # x 7-day package takes many hours), then the ZIP is kept as long as central says (its expiry) or this long.
+    EXPORT_PACKAGE_PART_MAX_HOURS: int = 168
+    EXPORT_PACKAGE_TTL_HOURS: int = 72
 
     # Disk protection: above MAX, delete oldest recordings until below TARGET.
     STORAGE_CHECK_INTERVAL_SECONDS: float = 10

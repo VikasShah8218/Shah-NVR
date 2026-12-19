@@ -210,6 +210,7 @@ def test_loading_tile_holds_the_clock_at_most_three_seconds(env):
     s.openMany([1, 2], H10)
     players = attach(env, 2)
     run(env, players, 1)
+    s.seek(s._t() + 60_000)  # a seek arms the hold (a stall in the middle of playing does not: next test)
     players[1].playState = "connecting"
     env.store._tick(env.clock.mono)  # the tile reports "loading"
     env.store._tick(env.clock.mono)  # ... and the next tick holds the clock
@@ -432,9 +433,48 @@ def test_above_4x_tiles_switch_to_keyframes_and_use_the_gop_aware_drift(env):
     players[1].wall = s._t() - 20_000  # really off: seek (aiming ahead by the lead)
     run(env, players)
     assert players[1].seeks[-1] == pytest.approx(s._t() + ss.SEEK_LEAD_S * 1000 * 16, abs=1)
-    s.pause()  # paused = exact frames again
+    s.pause()  # paused at 16x: still keyframes (a pause must not reload six playlists)
     run(env, players)
-    assert not any(p.trick for p in players) and not s.trick
+    assert all(p.trick for p in players) and s.trick
+    t0 = s._t()
+    s.stepFrame(1)  # a frame step asks for exact frames: full playlists, the clock moves one frame time
+    run(env, players)
+    assert not any(p.trick for p in players) and not s.trick and s._t() == pytest.approx(t0 + ss.DEFAULT_FRAME_MS)
+    s.play()  # play (or a speed change) = keyframes again
+    run(env, players)
+    assert all(p.trick for p in players)
+
+
+def test_a_stall_while_playing_does_not_hold_the_clock(env):
+    """Web ea5f226b: at 16x keyframe tiles stall often; holding for each made the clock crawl at ~1x."""
+    s = env.store
+    s.openMany([1, 2], H10)
+    players = attach(env, 2)
+    s.setSpeed(16)
+    run(env, players, 2)  # started, arm over
+    assert s._armed_at is None
+    t0 = s._t()
+    players[1].playState = "connecting"  # a stall mid-play
+    for _ in range(4):
+        env.clock.mono += 500
+        s._tick(env.clock.mono)
+    assert s.waitingFor == "" and s._t() - t0 == pytest.approx(2000 * 16, rel=0.05)  # the clock keeps 16x
+    players[1].playState = "playing"
+    s.seek(s._t() + 60_000)  # a seek arms again: a loading tile may hold
+    players[1].playState = "connecting"
+    s._tick(env.clock.mono)
+    s._tick(env.clock.mono)
+    assert s.waitingFor == "Cam 2"
+
+
+def test_ended_when_the_recordings_run_out(env):
+    s = env.store
+    s.openMany([1, 2], DAY0 + 18 * 3_600_000 - 2000)  # 2 s before both recordings end (no more that day)
+    players = attach(env, 2)
+    run(env, players, 4)
+    assert not s.playing and s.ended
+    s.seek(H10)
+    assert not s.ended
 
 
 def test_dragging_the_playhead_shows_keyframes_and_plays_exactly_on_release(env):

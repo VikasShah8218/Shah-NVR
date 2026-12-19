@@ -7,11 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
 from app.auth import scope
-from app.auth.principal import current
+from app.auth.principal import current, local_admin
 from app.extapi import media
 from app.cameras.models import Camera, CameraStream
 from app.exports.schemas import ClaimIn, ClaimedExportOut, CompleteIn, ExportCreate, ExportOut, FailIn, ProgressIn, ProgressOut
 from app.nodes.models import MediaNode, NodeState
+from app.playback.router import rec_ttl
+from app.playback.utils import build_vod_playlist
 from app.recordings.models import ExportJob, ExportMode, ExportState
 from app.recordings.utils import compute_gaps, find_segments
 from settings.settings import settings
@@ -29,7 +31,16 @@ def _out(job: ExportJob) -> ExportOut:
 
 
 async def _expire() -> None:
-    await ExportJob.filter(state=ExportState.READY, expires_at__lt=utcnow()).update(state=ExportState.EXPIRED)
+    # package parts (E1) have no expiry of their own: the package's ZIP does
+    await ExportJob.filter(state=ExportState.READY, expires_at__lt=utcnow(), package_id=None).update(
+        state=ExportState.EXPIRED)
+
+
+async def _package_changed(job: ExportJob) -> None:
+    if job.package_id is not None:
+        from app.exports import packages  # noqa: PLC0415 - packages imports this module's neighbours
+
+        await packages.refresh(job.package_id)
 
 
 @router.post("", response_model=ExportOut, status_code=201)
@@ -83,7 +94,7 @@ async def queue_export(camera: Camera, body: ExportCreate, **extra) -> ExportJob
 @router.get("", response_model=Page[ExportOut], summary="Export jobs, newest first (paged)")
 async def list_exports(camera_id: int | None = None, page: PageParams = Depends()):
     await _expire()
-    query = ExportJob.all().order_by("-created_at", "-id")
+    query = ExportJob.filter(package_id=None).order_by("-created_at", "-id")  # parts: on the package
     if (visible := await scope.camera_ids_subquery()) is not None:
         query = query.filter(camera_id__in=visible)
     if camera_id is not None:
@@ -108,6 +119,7 @@ async def cancel_export(job_id: UUID):
     if job.state in ACTIVE:
         job.state, job.finished_at, job.lease_expires_at = ExportState.CANCELLED, utcnow(), None
         await job.save()
+        await _package_changed(job)
     return _out(job)
 
 
@@ -131,7 +143,11 @@ async def claim_export(body: ClaimIn):
     now = utcnow()
     await ExportJob.filter(node_id=body.node_id, state__in=(ExportState.CLAIMED, ExportState.PROCESSING,
         ExportState.FINALIZING), lease_expires_at__lt=now).update(state=ExportState.QUEUED)
-    job = await ExportJob.filter(node_id=body.node_id, state=ExportState.QUEUED).order_by("created_at").first()
+    # single exports first: a long evidence package (hundreds of parts) must not hold up a quick clip
+    job = await ExportJob.filter(node_id=body.node_id, state=ExportState.QUEUED, package_id=None) \
+        .order_by("created_at").first()
+    if job is None:
+        job = await ExportJob.filter(node_id=body.node_id, state=ExportState.QUEUED).order_by("created_at").first()
     if job is None:
         return None
     camera = await Camera.get(id=job.camera_id)
@@ -156,7 +172,13 @@ async def claim_export(body: ClaimIn):
     await job.save()
     query = urlencode({"profile": job.profile, "start": job.start_time.isoformat(),
                        "end": job.end_time.isoformat(), "access": "lan"})
-    return {"id": job.id, "source_url": f"/api/v1/playback/{camera.id}/index.m3u8?{query}",
+    # E0 (docs/EVIDENCE_EXPORT_PLAN.md): FFmpeg on the node used to open source_url on central with no sign-in,
+    # which is refused (401) once AUTH_ENABLED is on. Hand over the playlist itself; its links to the nodes carry a
+    # media token (MEDIA_AUTH), so nothing on central is fetched during the export.
+    token = media.internal_token(local_admin(), "rec", camera.id, ttl=rec_ttl(job.start_time, job.end_time))
+    playlist = build_vod_playlist(segments, segment_nodes, job.start_time, job.end_time, "lan", token=token)
+    return {"id": job.id, "source_url": f"/api/v1/playback/{camera.id}/index.m3u8?{query}", "playlist": playlist,
+            "package_id": job.package_id,
             "camera_id": camera.id, "camera_name": camera.name, "profile": job.profile,
             "start_time": job.start_time, "end_time": job.end_time, "mode": job.mode,
             "options": job.options, "output_name": job.output_name,
@@ -192,9 +214,10 @@ async def export_complete(job_id: UUID, body: CompleteIn):
     job.state, job.progress_percent = ExportState.READY, 100
     job.output_size_bytes, job.output_sha256, job.encoder = body.size_bytes, body.sha256, body.encoder
     job.recorded_seconds, job.finished_at = body.recorded_seconds, utcnow()
-    job.expires_at = job.finished_at + timedelta(hours=settings.EXPORT_FILE_TTL_HOURS)
+    job.expires_at = None if job.package_id else job.finished_at + timedelta(hours=settings.EXPORT_FILE_TTL_HOURS)
     job.lease_expires_at = None
     await job.save()
+    await _package_changed(job)
 
 
 @internal_router.post("/{job_id}/fail", status_code=204)
@@ -205,3 +228,4 @@ async def export_fail(job_id: UUID, body: FailIn):
     job.state, job.error_code, job.error_message = ExportState.FAILED, body.code, body.message
     job.finished_at, job.lease_expires_at = utcnow(), None
     await job.save()
+    await _package_changed(job)

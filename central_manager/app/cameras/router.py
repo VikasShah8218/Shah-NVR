@@ -1,9 +1,11 @@
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.exceptions import RequestValidationError
 from tortoise.expressions import Q, Subquery
 
+from app.license.service import check_camera_slot
 from app.eventstream import producers as live
 from app.assignments.models import CameraAssignment
 from app.cameras.models import Camera, CameraStream, StreamStatus
@@ -14,12 +16,20 @@ from app.cameras.schemas import (
     CameraUpdate,
     LiveOut,
     LiveStreamUrls,
-    StreamIn,
+    StreamAdd,
     StreamOut,
     StreamUpdate,
 )
 from app.cameras.services import create_camera_with_streams
-from app.cameras.utils import camera_options_out, camera_to_out, cameras_to_out
+from app.cameras.utils import (
+    camera_options_out,
+    camera_to_out,
+    cameras_to_out,
+    check_allowed_host,
+    check_password_follows,
+    host_of,
+)
+from app.auth.deps import audit_note
 from app.auth import scope as access
 from app.auth.principal import current
 from app.extapi import media
@@ -30,6 +40,7 @@ from app.schedules.services import check_camera_recording
 from settings.settings import settings
 from utilities.common import utcnow
 from utilities.pagination import MAX_LIMIT, Page, PageParams, paginate
+from utilities.text_guard import MESSAGE, bad_text
 
 router = APIRouter(prefix="/api/v1/cameras", tags=["Cameras"])
 
@@ -174,7 +185,12 @@ async def update_camera(camera_id: int, body: CameraUpdate):
         await check_camera_recording(mode, schedule_id)
         data["recording_schedule_id"] = schedule_id if mode == "schedule" else None
     if data:
+        if (hit := bad_text(data)) is not None:  # F-045 second line: never save what the reply can't encode
+            raise RequestValidationError([{"type": "string_bad_character", "loc": ["body", *hit], "msg": MESSAGE,
+                                           "input": None}])
         was_enabled = camera.enabled
+        if data.get("enabled") is True and not was_enabled and camera.kind != "mobile":
+            await check_camera_slot()  # docs/LICENSING_PLAN.md: switching a camera on uses a license slot
         await camera.update_from_dict(data).save()
         if data.get("enabled") is False:
             await CameraStream.filter(camera_id=camera.id).update(status=StreamStatus.DISABLED)
@@ -203,23 +219,42 @@ async def delete_camera(camera_id: int):
 
 
 @router.post("/{camera_id}/streams", response_model=StreamOut, status_code=status.HTTP_201_CREATED)
-async def add_stream(camera_id: int, body: StreamIn):
+async def add_stream(camera_id: int, body: StreamAdd, request: Request):
     camera = await _get_camera(camera_id)
     if await CameraStream.filter(camera_id=camera.id, profile=body.profile).exists():
         raise HTTPException(status.HTTP_409_CONFLICT, "Profile already exists for this camera")
-    stream = await CameraStream.create(camera=camera, **body.model_dump())
+    data = body.model_dump(exclude={"password"})
+    audit_note(request, new_host=host_of(data["source_url"]))  # also on a refusal
+    await _check_new_host(camera, data["source_url"], body.password)
+    stream = await CameraStream.create(camera=camera, **data)
     return StreamOut.model_validate(stream, from_attributes=True)
 
 
 @router.patch("/{camera_id}/streams/{profile}", response_model=StreamOut)
-async def update_stream(camera_id: int, profile: str, body: StreamUpdate):
+async def update_stream(camera_id: int, profile: str, body: StreamUpdate, request: Request):
     stream = await CameraStream.get_or_none(camera_id=camera_id, profile=profile)
     if stream is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Stream not found")
-    data = body.model_dump(exclude_unset=True)
+    data = body.model_dump(exclude_unset=True, exclude={"password"})
+    if data.get("source_url") is None:
+        data.pop("source_url", None)
+    if "source_url" in data and host_of(data["source_url"]) != host_of(stream.source_url):
+        camera = await _get_camera(camera_id)
+        audit_note(request, old_host=host_of(stream.source_url), new_host=host_of(data["source_url"]))
+        await _check_new_host(camera, data["source_url"], body.password)
     if data:
         await stream.update_from_dict(data).save()
     return StreamOut.model_validate(stream, from_attributes=True)
+
+
+async def _check_new_host(camera: Camera, url: str, password: str | None) -> None:
+    """F-024 (docs/TEST_REPORT_FIX_PLAN.md C): camera networks, and the saved password never follows a stream to a
+    new host unless it is entered again (then it becomes the camera's saved password)."""
+    await check_allowed_host(host_of(url))
+    check_password_follows(camera, await CameraStream.filter(camera_id=camera.id), url, password_given=bool(password))
+    if password:
+        camera.password = password
+        await camera.save(update_fields=["password", "updated_at"])
 
 
 @router.delete("/{camera_id}/streams/{profile}", status_code=status.HTTP_204_NO_CONTENT)

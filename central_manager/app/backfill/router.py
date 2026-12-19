@@ -124,7 +124,7 @@ async def create_backfill_job(camera_id: int, body: BackfillJobCreate):
     profile = body.profile or camera.backfill_profile
     if not await CameraStream.exists(camera_id=camera.id, profile=profile, record=True):
         raise HTTPException(409, "Selected Shah-NVR profile is not recorded")
-    segments = await find_segments(camera.id, profile, start, end)
+    segments = await find_segments(camera.id, profile, start, end, playable_only=False)  # offline disk: exists
     gaps = compute_gaps(segments, start, end)
     if not gaps:
         raise HTTPException(409, {"code": "no_gap", "message": "Shah-NVR already has this interval"})

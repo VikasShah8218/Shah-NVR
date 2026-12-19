@@ -10,13 +10,13 @@ from app.node.utils import CentralError, central, runtime
 from app.schedules.services import format_change, mode_now, next_change, recording_on
 from settings.settings import settings
 from utilities.common import utcnow
+from utilities.version import BUILD
 
 logger = logging.getLogger("node.agent")
 
 KV_NODE_ID = "node_id"
 KV_ASSIGNMENTS = "assignments"
 KV_SITE_TIMEZONE = "site_timezone"
-VERSION = "0.1.0"
 
 
 def desired_webrtc_hosts(data: dict) -> list[str]:
@@ -61,7 +61,7 @@ async def register() -> bool:
         "hls_port": settings.HLS_PORT,
         "webrtc_port": settings.WEBRTC_PORT,
         "capacity_cameras": settings.CAPACITY_CAMERAS,
-        "version": VERSION,
+        "version": BUILD.full,
         "mediamtx_version": runtime.mediamtx_version,
     }
     try:
@@ -73,7 +73,10 @@ async def register() -> bool:
         nodeauth.state.key = None  # another central / database: the old key is for another node id
     runtime.node_id = data["node_id"]
     await KeyValue.set_value(KV_NODE_ID, runtime.node_id)
-    await nodeauth.save_key(data.get("node_key"), data.get("key_version"))
+    if data.get("node_key"):
+        await nodeauth.save_key(data["node_key"], data.get("key_version"))
+    else:
+        await nodeauth.drop_key()
     nodeauth.state.need_register = False
     logger.info("Registered with central as node_id=%s (state=%s); clients reach this node at %s",
                 runtime.node_id, data["state"], settings.public_host)

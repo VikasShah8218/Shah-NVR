@@ -14,6 +14,8 @@ from tortoise.transactions import in_transaction
 from app.eventstream import producers as live
 from app.assignments.models import AssignmentHistory, CameraAssignment
 from app.cameras.models import Camera, CameraStream, StreamStatus
+from app.license import features
+from app.license import service as license
 from app.nodes.models import SCHEDULABLE_STATES, MediaNode, NodeState
 from settings.settings import settings
 from utilities.common import utcnow
@@ -94,6 +96,7 @@ async def scheduler_tick() -> None:
 
         moves = 0
         no_capacity = 0
+        failover_licensed = license.entitlements().has(features.FAILOVER)
         for camera in await Camera.all():
             a = assignments.get(camera.id)
             current = nodes_by_id.get(a.node_id) if a and a.node_id else None
@@ -114,6 +117,8 @@ async def scheduler_tick() -> None:
             ):
                 reason = "failover"
             if reason is None:
+                continue
+            if reason == "failover" and not failover_licensed:  # docs/LICENSING_PLAN.md: wait for the node instead
                 continue
 
             if moves >= settings.MAX_MOVES_PER_CYCLE:

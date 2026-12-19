@@ -7,6 +7,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { AuthProvider } from "@/lib/auth/AuthProvider"
 import { Perm, CAMERA_READ } from "@/lib/auth/permissions"
 import { HomeRoute, RequirePerm } from "@/lib/auth/RequirePerm"
+import { Feature } from "@/lib/features"
+import { RequireFeature } from "@/lib/license"
 import { SettingsProvider } from "@/lib/settings"
 
 // Each page is its own chunk, loaded on first visit.
@@ -20,6 +22,7 @@ const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").th
 const LivePage = lazy(() => import("@/features/live/LivePage").then((m) => ({ default: m.LivePage })))
 const NodeDetailPage = lazy(() => import("@/features/nodes/NodeDetailPage").then((m) => ({ default: m.NodeDetailPage })))
 const NodesPage = lazy(() => import("@/features/nodes/NodesPage").then((m) => ({ default: m.NodesPage })))
+const ExportsPage = lazy(() => import("@/features/exports/ExportsPage").then((m) => ({ default: m.ExportsPage })))
 const PlaybackPage = lazy(() => import("@/features/playback/PlaybackPage").then((m) => ({ default: m.PlaybackPage })))
 const AccessPage = lazy(() => import("@/features/access/AccessPage").then((m) => ({ default: m.AccessPage })))
 const ApiClientsPage = lazy(() => import("@/features/apiclients/ApiClientsPage").then((m) => ({ default: m.ApiClientsPage })))
@@ -47,7 +50,8 @@ export default function App() {
                   <Route index element={<HomeRoute perms={[Perm.DASHBOARD]}><DashboardPage /></HomeRoute>} />
                   <Route path="live" element={<RequirePerm any={[Perm.LIVE]}><LivePage /></RequirePerm>} />
                   <Route path="playback" element={<RequirePerm any={[Perm.PLAYBACK]}><PlaybackPage /></RequirePerm>} />
-                  <Route path="events" element={<RequirePerm any={[Perm.PLAYBACK]}><EventsPage /></RequirePerm>} />
+                  <Route path="exports" element={<RequirePerm any={[Perm.EXPORT]}><RequireFeature feature={Feature.EVIDENCE}><ExportsPage /></RequireFeature></RequirePerm>} />
+                  <Route path="events" element={<RequirePerm any={[Perm.PLAYBACK]}><RequireFeature feature={Feature.EVENTS}><EventsPage /></RequireFeature></RequirePerm>} />
                   <Route path="cameras" element={<RequirePerm any={CAMERA_READ}><CamerasPage /></RequirePerm>} />
                   <Route path="cameras/:id" element={<RequirePerm any={CAMERA_READ}><CameraDetailPage /></RequirePerm>} />
                   <Route path="discover" element={<RequirePerm any={[Perm.CAMERAS_MANAGE]}><DiscoverPage /></RequirePerm>} />
@@ -55,12 +59,12 @@ export default function App() {
                   <Route path="nodes" element={<RequirePerm any={[Perm.NODES_MANAGE]}><NodesPage /></RequirePerm>} />
                   <Route path="nodes/:id" element={<RequirePerm any={[Perm.NODES_MANAGE]}><NodeDetailPage /></RequirePerm>} />
                   <Route path="groups" element={<RequirePerm any={[Perm.GROUPS_MANAGE]}><GroupsPage /></RequirePerm>} />
-                  <Route path="locations" element={<RequirePerm any={CAMERA_READ}><LocationsPage /></RequirePerm>} />
+                  <Route path="locations" element={<RequirePerm any={CAMERA_READ}><RequireFeature feature={Feature.HIERARCHY}><LocationsPage /></RequireFeature></RequirePerm>} />
                   <Route path="assignments" element={<RequirePerm any={[Perm.ASSIGNMENTS]}><AssignmentsPage /></RequirePerm>} />
                   <Route path="access" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><AccessPage /></RequirePerm>} />
-                  <Route path="api-clients" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><ApiClientsPage /></RequirePerm>} />
-                  <Route path="external-videos" element={<RequirePerm any={[Perm.EXTVIDEO_VIEW, Perm.EXTVIDEO_MANAGE]}><ExternalVideosPage /></RequirePerm>} />
-                  <Route path="field-streams" element={<RequirePerm any={[Perm.FIELD_VIEW, Perm.FIELD_MANAGE]}><FieldStreamsPage /></RequirePerm>} />
+                  <Route path="api-clients" element={<RequirePerm any={[Perm.ACCESS_MANAGE]}><RequireFeature feature={Feature.EXTERNAL_API}><ApiClientsPage /></RequireFeature></RequirePerm>} />
+                  <Route path="external-videos" element={<RequirePerm any={[Perm.EXTVIDEO_VIEW, Perm.EXTVIDEO_MANAGE]}><RequireFeature feature={Feature.ESSI}><ExternalVideosPage /></RequireFeature></RequirePerm>} />
+                  <Route path="field-streams" element={<RequirePerm any={[Perm.FIELD_VIEW, Perm.FIELD_MANAGE]}><RequireFeature feature={Feature.ESSI}><FieldStreamsPage /></RequireFeature></RequirePerm>} />
                   <Route path="audit" element={<RequirePerm any={[Perm.AUDIT_VIEW]}><AuditPage /></RequirePerm>} />
                   <Route path="settings" element={<SettingsPage />} />
                 </Route>

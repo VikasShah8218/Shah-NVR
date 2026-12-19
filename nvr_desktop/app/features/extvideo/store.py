@@ -23,6 +23,7 @@ from app.core.api.errors import ApiError
 from app.core.auth.permissions import Perm
 from app.core.context import AppContext
 from app.core.downloads import download_to, downloads_folder
+from app.core.format import fmt_date_time
 from app.core.list_model import DictListModel
 from app.core.node_access import NodeAccessResolver
 from app.core.paged_store import PagedStore
@@ -43,6 +44,7 @@ from app.features.extvideo.format import (
     source_label,
     status_cards,
 )
+from app.features.extvideo import va as va_fmt
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +164,7 @@ class ExtVideoDetailStore(BaseStore):
     changed = Signal()
     playingChanged = Signal()
     downloadsChanged = Signal()
+    vaChanged = Signal()
     _progress = Signal(str, int)  # (item id, percent) from a download worker -> GUI thread
 
     probe = staticmethod(NodeAccessResolver._probe_lan)  # tests replace it
@@ -174,6 +177,7 @@ class ExtVideoDetailStore(BaseStore):
         self._missing = False
         self.files = DictListModel(FILE_ROLES, parent=self)
         self._participants: list[dict] = []
+        self._va: dict = {}  # {enabled, jobs[]}: Video Analytics of this meeting's files ({} = not loaded)
         self._poller = Poller(self.refresh, DETAIL_IDLE_SECONDS, self)
         self._seq = 0  # newest open() wins
         # playing
@@ -198,6 +202,8 @@ class ExtVideoDetailStore(BaseStore):
         self.stopPlaying()
         self._seq += 1
         self._id, self._detail, self._missing = collection_id, {}, False
+        self._va = {}
+        self.vaChanged.emit()
         self.files.set_items([])
         self._participants = []
         self._set_loading(True)
@@ -211,6 +217,9 @@ class ExtVideoDetailStore(BaseStore):
         self._poller.stop()
         self.stopPlaying()
         self._seq += 1
+        if self._va:
+            self._va = {}
+            self.vaChanged.emit()
         if self._id:
             self._id, self._detail = 0, {}
             self.files.set_items([])
@@ -237,12 +246,25 @@ class ExtVideoDetailStore(BaseStore):
 
         self.fetch(f"detail-{cid}-{seq}", lambda: self.api.extvideo_collection(cid), ok, on_err=err)
 
+        def va_ok(status: dict) -> None:
+            if seq == self._seq:
+                self._va = status or {}
+                self._set_interval()
+                self.vaChanged.emit()
+
+        self.fetch(f"va-{cid}-{seq}", lambda: self.api.extvideo_va(cid), va_ok, track_error=False)
+
+    def _set_interval(self) -> None:
+        busy = self._detail.get("items_active") or any(j.get("status") in va_fmt.ACTIVE
+                                                       for j in self._va.get("jobs") or [])
+        self._poller.set_interval(DETAIL_ACTIVE_SECONDS if busy else DETAIL_IDLE_SECONDS)
+
     def _apply(self, detail: dict) -> None:
         self._detail = detail or {}
         files = [file_row(f) for f in self._detail.get("files") or []]
         self.files.sync_items(files)
         self._participants = participant_rows(self._detail.get("participants") or [])
-        self._poller.set_interval(DETAIL_ACTIVE_SECONDS if self._detail.get("items_active") else DETAIL_IDLE_SECONDS)
+        self._set_interval()
         if self._playing_id and not any(f["id"] == self._playing_id and f["ready"] for f in files):
             self.stopPlaying()  # the file playing was deleted
         self.changed.emit()
@@ -280,6 +302,36 @@ class ExtVideoDetailStore(BaseStore):
         self.stopPlaying()
         self.act(lambda: self.api.extvideo_delete_collection(cid), success="Meeting deleted",
                  after=lambda _r: (self.close(), self._collections.refreshAll() if self._collections else None))
+
+    # ------------------------------------------------------------------ Video Analytics (perm 26)
+    @Slot("QVariantList", "QVariantList", str, str, str, bool)
+    def sendVa(self, item_ids, modes, backfill: str, district: str, landmark: str, rerun: bool) -> None:
+        if not self._id or not self._can_manage():
+            return
+        if not item_ids or not modes:
+            self.ctx.toasts.error("Choose at least one file and one analytics type")
+            return
+        cid = self._id
+        body = va_fmt.send_body([str(i) for i in item_ids], [str(m) for m in modes], backfill or "match", district,
+                                landmark, rerun)
+        self.act(lambda: self.api.extvideo_va_send(cid, body),
+                 success=lambda jobs: f"{len(jobs or [])} file{'' if len(jobs or []) == 1 else 's'} sent to Video Analytics",
+                 after=self._after_change)
+
+    @Slot(int)
+    def retryVa(self, job_id: int) -> None:
+        if self._can_manage():
+            self.act(lambda: self.api.extvideo_va_retry(job_id), success="Sent to Video Analytics again",
+                     after=self._after_change)
+
+    @Slot(int)
+    def stopVa(self, job_id: int) -> None:
+        if self._can_manage():
+            self.act(lambda: self.api.extvideo_va_stop(job_id), success="Stopped following the job",
+                     after=self._after_change)
+
+    def _va_rows(self) -> list[dict]:
+        return [va_fmt.job_row(j, fmt_date_time(j.get("created_at"))) for j in self._va.get("jobs") or []]
 
     # ------------------------------------------------------------------ links
     def _probe_ok(self, base: str) -> bool:
@@ -406,3 +458,14 @@ class ExtVideoDetailStore(BaseStore):
     resumeAt = Property(float, lambda self: self._resume_at, notify=playingChanged)
     downloads = Property("QVariantMap", lambda self: dict(self._downloads), notify=downloadsChanged)
     lastSaved = Property(str, lambda self: self._last_saved, notify=downloadsChanged)
+    vaKnown = Property(bool, lambda self: bool(self._va), notify=vaChanged)
+    vaEnabled = Property(bool, lambda self: bool(self._va.get("enabled")), notify=vaChanged)
+    vaJobs = Property("QVariantList", _va_rows, notify=vaChanged)
+    vaReadyCount = Property(int, lambda self: len(va_fmt.ready_files(self._detail.get("files") or [])), notify=changed)
+    vaModes = Property("QVariantList", lambda self: va_fmt.MODES, constant=True)
+    vaBackfillOptions = Property("QVariantList", lambda self: va_fmt.BACKFILL, constant=True)
+
+    @Slot(result="QVariant")
+    def vaChoices(self) -> dict:
+        """What the send dialog starts with (read when it opens)."""
+        return va_fmt.send_choices(self._detail, self._va.get("jobs") or [])

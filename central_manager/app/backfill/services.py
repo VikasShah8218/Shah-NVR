@@ -15,6 +15,10 @@ logger = logging.getLogger("central.backfill")
 
 
 async def backfill_scheduler_tick() -> None:
+    from app.license import features, service as license
+
+    if not license.entitlements().has(features.BACKFILL):  # docs/LICENSING_PLAN.md: automatic backfill is licensed
+        return
     now = utcnow()
     cameras = await Camera.filter(backfill_mode="automatic", backfill_capability="supported")
     for camera in cameras:
@@ -42,7 +46,7 @@ async def backfill_scheduler_tick() -> None:
         )
         if end <= start:
             continue
-        gaps = compute_gaps(await find_segments(camera.id, camera.backfill_profile, start, end), start, end)
+        gaps = compute_gaps(await find_segments(camera.id, camera.backfill_profile, start, end, playable_only=False), start, end)
         if not gaps:
             continue
         # Recover newest footage first. Queue only one bounded job; the next cycle

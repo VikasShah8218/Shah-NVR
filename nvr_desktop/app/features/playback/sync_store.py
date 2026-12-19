@@ -6,7 +6,11 @@ docs/DESKTOP_PARITY_IMPLEMENTATION.md step 4). The maths lives in sync_clock.py.
 * One master clock T (wall ms) anchored to the monotonic clock: play / pause / speed / seek re-anchor it.
 * Every 250 ms on the GUI thread (QTimer, never from an mpv callback) `_tick` steers each visible tile's player:
   in a recording gap -> paused ("No recording · next at ..."); else compare `wallClockMs()` with T: seek, nudge the
-  speed +-10 % or play at the clock's speed (drift_action). A loading tile holds the clock up to 3 s.
+  speed +-10 % or play at the clock's speed (drift_action). Right after a start / play / seek / speed change ("armed")
+  a loading tile holds the clock up to 3 s; a stall in the middle of playing never holds (web `ea5f226b`: at 8x / 16x
+  six keyframe tiles stall often, and holding for each made the clock crawl at ~1x while 16x was shown).
+* Keyframes only at 8x / 16x, playing or paused (a pause must not reload six playlists); a frame step switches to
+  the full playlist until the next play or speed change. `ended` = stopped by itself at the end of the recordings.
 * A tile's playlist is built from T to the end of the day (or now) and rebuilt only on start, a seek outside it, or
   its end (today) - never per tick.
 * Tiles that the layout hides are `suspended` (paused, no decoding). The page hidden = all suspended.
@@ -40,6 +44,7 @@ logger = logging.getLogger(__name__)
 
 TICK_MS = 250
 HOLD_LIMIT_MS = 3000       # a loading tile holds the others at most this long
+HOLD_ARM_MIN_MS = 600      # the arm (holds allowed) ends once no tile has loaded for this long after it
 RELOAD_THROTTLE_MS = 3000  # a tile's playlist is rebuilt at most this often
 SEEK_SETTLE_MS = 800       # after a seek, let the tile land before judging its drift again
 SCRUB_SETTLE_MS = 200      # ... while the playhead is dragged (keyframes-only seeks are cheap: follow the mouse)
@@ -111,6 +116,10 @@ class SyncStore(BaseStore):
         self._nudging: set[int] = set()
         self._hold_since: float | None = None
         self._ignored: set[int] = set()
+        self._armed_at: float | None = None   # set by a start / play / seek / speed change: loading tiles may hold
+        self._exact = False                   # full playlists while paused at 8x / 16x (after a frame step)
+        self._ended = False                   # stopped by itself at the end of the recordings / now
+        self._last_trick = False
         self._waiting_for = ""
         self._display_t = 0.0
         self._heavy = ""
@@ -224,6 +233,8 @@ class SyncStore(BaseStore):
         self._nudging.clear()
         self._ignored.clear()
         self._hold_since = None
+        self._armed_at = None
+        self._exact = self._ended = False
         self._started = self._want_playing = self._scrubbing = False
         self._waiting_for, self._heavy = "", ""
         self._anchor = ClockAnchor(wall=0.0, perf=self._mono())
@@ -398,8 +409,8 @@ class SyncStore(BaseStore):
         self._anchor = ClockAnchor(wall=t, perf=self._mono(), speed=self._anchor.speed, playing=True)
         self._want_playing = True
         self._started = True
-        self._hold_since = None
-        self._ignored.clear()
+        self._arm()
+        self._ended = False
         self._set_display(t)
         self.clockChanged.emit()
 
@@ -419,14 +430,23 @@ class SyncStore(BaseStore):
         if self._t() >= self._end_limit() - 500:
             return
         self._want_playing = True
+        self._arm()
+        self._exact = self._ended = False
         self._set_anchor(playing=True)
         self.clockChanged.emit()
 
     @Slot()
     def pause(self) -> None:
         self._want_playing = False
+        self._hold_since = None
         self._set_anchor(playing=False)
         self.clockChanged.emit()
+
+    def _arm(self) -> None:
+        """Loading tiles may hold the clock again (a fresh start: each gets its HOLD_LIMIT_MS once)."""
+        self._armed_at = self._mono()
+        self._hold_since = None
+        self._ignored.clear()
 
     @Slot()
     def toggle(self) -> None:
@@ -439,8 +459,10 @@ class SyncStore(BaseStore):
         if not self._started:
             self._start_at(t_ms)
             return
-        self._hold_since = None
-        self._ignored.clear()
+        self._arm()
+        if self._ended:
+            self._ended = False
+            self.clockChanged.emit()
         self._set_anchor(wall=max(self._day, min(t_ms, self._end_limit())))
         self._tick()
 
@@ -486,6 +508,8 @@ class SyncStore(BaseStore):
     @Slot(float)
     def setSpeed(self, speed: float) -> None:
         if speed in RATES and speed != self._anchor.speed:
+            self._arm()
+            self._exact = False
             self._set_anchor(speed=float(speed))
             self.clockChanged.emit()
 
@@ -498,6 +522,14 @@ class SyncStore(BaseStore):
         if player is None or not self._started:
             return
         self.pause()
+        if not self._exact and uses_trick(self._anchor.speed):
+            # 8x / 16x: the tiles show keyframes only. Exact frames need the full playlist (one reload per tile), so
+            # this step moves the clock one frame time and every tile seeks there exactly once reloaded
+            self._exact = True
+            self.clockChanged.emit()
+            self._set_anchor(wall=max(self._day, self._t() + frames * self._frame_ms), playing=False)
+            self._tick()
+            return
         if frames < 0:
             self._set_anchor(wall=max(self._day, self._t() - self._frame_ms), playing=False)
             self._tick()
@@ -650,9 +682,12 @@ class SyncStore(BaseStore):
         end = self._end_limit()
 
         if self._started and self._want_playing:
-            # 1. holds: wait for loading tiles (each at most HOLD_LIMIT_MS)
-            loading = [cid for cid in visible if self._cams[cid].state == "loading" and cid not in self._ignored
-                       and (self._cams[cid].ranges is None or self._recorded(self._cams[cid], t))]
+            # 1. holds: right after a start / play / seek / speed change, wait for loading tiles (each at most
+            #    HOLD_LIMIT_MS); once all have started, a stall never holds the clock
+            armed = self._armed_at
+            loading = [] if armed is None else [
+                cid for cid in visible if self._cams[cid].state == "loading" and cid not in self._ignored
+                and (self._cams[cid].ranges is None or self._recorded(self._cams[cid], t))]
             if loading:
                 if self._hold_since is None:
                     self._hold_since = now
@@ -661,6 +696,8 @@ class SyncStore(BaseStore):
                     self._hold_since = None
             else:
                 self._hold_since = None
+                if armed is not None and now - armed > HOLD_ARM_MIN_MS:
+                    self._armed_at = None
             hold = self._hold_since is not None
             if hold and self._anchor.playing:
                 self._anchor = reanchor(self._anchor, now, playing=False)
@@ -688,6 +725,12 @@ class SyncStore(BaseStore):
                 t = end
         else:
             self._set_waiting("")
+
+        # tiles reload their playlist on a keyframes switch: give them a fresh hold
+        trick_now = self._want_trick()
+        if trick_now != self._last_trick:
+            self._last_trick = trick_now
+            self._arm()
 
         # 4. each visible tile follows T
         self._new_players = 0
@@ -723,7 +766,13 @@ class SyncStore(BaseStore):
         self._anchor = reanchor(self._anchor, now, wall=t, playing=False)
         if self._want_playing:
             self._want_playing = False
+            self._ended = True
             self.clockChanged.emit()
+
+    def _want_trick(self) -> bool:
+        """Keyframes only: at 8x / 16x (playing or paused, unless a frame step asked for exact frames) or while the
+        playhead is dragged. The user's choice, not the clock: a hold must not switch it back."""
+        return self._scrubbing or (uses_trick(self._anchor.speed) and not self._exact)
 
     def _set_waiting(self, name: str) -> None:
         if name != self._waiting_for:
@@ -750,10 +799,9 @@ class SyncStore(BaseStore):
             if player is not None:
                 self._set(player, "paused", True)
             return
-        # above 4x (playing) or while the playhead is dragged, the player switches to the keyframes-only playlist at
-        # its position: one reload. (The user's play intent, not the clock: a hold - e.g. this very reload - must not
-        # switch it back.) That playlist starts at the start of the day.
-        want_trick = (uses_trick(self._anchor.speed) and self._want_playing) or self._scrubbing
+        # at 8x / 16x or while the playhead is dragged, the player switches to the keyframes-only playlist at its
+        # position: one reload. That playlist starts at the start of the day.
+        want_trick = self._want_trick()
         # playlist: built from T; rebuilt on a seek outside it or at its end (today)
         lo = self._day if want_trick else cam.play_from
         outside = cam.url and (t < lo or t >= cam.play_to - END_MARGIN_MS)
@@ -938,10 +986,9 @@ class SyncStore(BaseStore):
     maxCameras = Property(int, lambda self: MAX_SYNC_CAMERAS, constant=True)
     tiles = Property("QVariantList", lambda self: self._tiles, notify=tilesChanged)
     started = Property(bool, lambda self: self._started, notify=clockChanged)
-    # keyframes-only playback (above 4x while playing): the "Keyframes" chip
-    trick = Property(bool, lambda self: self._started and (self._scrubbing or (self._want_playing
-                                                                               and uses_trick(self._anchor.speed))),
-                     notify=clockChanged)
+    # keyframes-only playback (8x / 16x unless a frame step asked for exact frames, or dragging): the "Keyframes" chip
+    trick = Property(bool, lambda self: self._started and self._want_trick(), notify=clockChanged)
+    ended = Property(bool, lambda self: self._ended and not self._want_playing, notify=clockChanged)
     playing = Property(bool, lambda self: self._want_playing, notify=clockChanged)
     speed = Property(float, lambda self: self._anchor.speed, notify=clockChanged)
     waitingFor = Property(str, lambda self: self._waiting_for, notify=clockChanged)

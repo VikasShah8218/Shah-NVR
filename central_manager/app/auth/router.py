@@ -72,6 +72,9 @@ class LoginOut(TokensOut):
 
 class MeOut(UserOut):
     scope: dict  # {all_cameras, groups, cameras}
+    # docs/LICENSING_PLAN.md L3: what the license allows, so the apps hide pages without a second call
+    features: list[str] = []
+    license_state: str = "active"
 
 
 def _user_from_login(data: dict) -> UserOut:
@@ -157,9 +160,13 @@ async def logout(request: Request):
 
 @router.get("/me", response_model=MeOut, summary="The signed-in user, permissions and camera scope")
 async def me():
+    from app.license import service as license
+
     p = current()
+    ent = license.entitlements()
     return MeOut(id=p.user_id, username=p.username, display_name=p.display_name or p.username, roles=list(p.roles),
-                 permissions=p.permission_list(), is_admin=p.is_admin, local=p.local, scope=await scope.summary(p))
+                 permissions=p.permission_list(), is_admin=p.is_admin, local=p.local, scope=await scope.summary(p),
+                 features=sorted(ent.features), license_state=ent.state)
 
 
 class AuthStatusOut(BaseModel):

@@ -13,6 +13,7 @@ Rectangle {
         { page: "dashboard", label: "Dashboard", icon: "gauge" },
         { page: "live", label: "Live View", icon: "monitor-play" },
         { page: "playback", label: "Playback", icon: "history" },
+        { page: "exports", label: "Exports", icon: "file-archive" },
         { page: "events", label: "Events", icon: "zap" },
         { page: "cameras", label: "Cameras", icon: "camera" },
         { page: "groups", label: "Groups", icon: "folder-tree" },
@@ -22,7 +23,9 @@ Rectangle {
         { page: "nodes", label: "Media Nodes", icon: "server" },
         { page: "assignments", label: "Assignments", icon: "arrow-left-right" },
         { page: "access", label: "Access", icon: "key-round" },
+        { page: "apiclients", label: "API clients", icon: "plug" },
         { page: "extvideo", label: "External videos", icon: "film" },
+        { page: "field", label: "Field streams", icon: "smartphone" },
         { page: "audit", label: "Audit log", icon: "scroll-text" },
         { page: "settings", label: "Settings", icon: "settings" }
     ]
@@ -133,6 +136,15 @@ Rectangle {
             iconName: sidebar.collapsed ? "panel-left-open" : "panel-left-close"
             text: sidebar.collapsed ? "" : "Collapse"
             onClicked: Prefs.sidebarCollapsed = !Prefs.sidebarCollapsed
+        }
+        AppText {
+            objectName: "appVersion"
+            visible: !sidebar.collapsed
+            text: About.appVersion
+            variant: "small"
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+            Layout.bottomMargin: 8
         }
     }
 }

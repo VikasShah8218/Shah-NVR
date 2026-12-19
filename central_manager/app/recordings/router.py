@@ -15,7 +15,7 @@ from app.recordings.schemas import (
     SegmentOut,
     TimelineOut,
 )
-from app.recordings.utils import compute_gaps, find_segments
+from app.recordings.utils import compute_gaps, find_segments, merge_ranges, offline_volume_ids
 from settings.settings import settings
 from utilities.common import utcnow
 
@@ -55,12 +55,18 @@ async def timeline(
     if not await Camera.exists(id=camera_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
     start, end = resolve_range(start, end, minutes)
-    segments = await find_segments(camera_id, profile, start, end)
-    gaps = compute_gaps(segments, start, end)
+    every = await find_segments(camera_id, profile, start, end, playable_only=False)
+    offline_ids = set(await offline_volume_ids())
+    segments = [s for s in every if s.volume_id not in offline_ids]
+    gaps = compute_gaps(every, start, end)  # time with no recording at all
+    # recorded but unplayable now (F-032): offline time not also covered by a playable copy (failover duplicates)
+    playable = merge_ranges(segments, start, end)
+    offline = _subtract(merge_ranges([s for s in every if s.volume_id in offline_ids], start, end), playable)
 
     window = (end - start).total_seconds()
     gap_seconds = sum((g[1] - g[0]).total_seconds() for g in gaps)
-    recorded = max(0.0, window - gap_seconds)
+    offline_seconds = sum((b - a).total_seconds() for a, b in offline)
+    recorded = max(0.0, window - gap_seconds - offline_seconds)
     return TimelineOut(
         camera_id=camera_id,
         profile=profile,
@@ -71,7 +77,25 @@ async def timeline(
         total_size_bytes=sum(s.size_bytes for s in segments),
         segments=[SegmentOut.model_validate(s, from_attributes=True) for s in segments],
         gaps=[GapOut(start_time=a, end_time=b, seconds=round((b - a).total_seconds(), 3)) for a, b in gaps],
+        offline_seconds=round(offline_seconds, 3),
+        offline=[GapOut(start_time=a, end_time=b, seconds=round((b - a).total_seconds(), 3)) for a, b in offline],
     )
+
+
+def _subtract(ranges, minus):
+    """Parts of `ranges` not covered by `minus` (both sorted, merged)."""
+    out = []
+    for a, b in ranges:
+        cur = a
+        for c, d in minus:
+            if d <= cur or c >= b:
+                continue
+            if c > cur:
+                out.append((cur, c))
+            cur = max(cur, d)
+        if cur < b:
+            out.append((cur, b))
+    return out
 
 
 # ================================================================ internal API (called by media nodes)

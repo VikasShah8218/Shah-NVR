@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { formatBytes, retentionLabel, timeAgo } from "@/lib/format"
+import { formatBytes, formatDuration, retentionLabel, timeAgo } from "@/lib/format"
 import { deviceLabel } from "@/lib/onvif"
 import { useSettings } from "@/lib/settings"
 import { DAY, fmtDateTime } from "@/lib/time"
@@ -288,6 +288,7 @@ function RecentRecordings({ camera: c }: { camera: Camera }) {
         {timeline.error && <ErrorState error={timeline.error} />}
         <Timeline
           segments={timeline.data?.segments ?? []}
+          offline={timeline.data?.offline ?? []}
           viewStart={start}
           viewEnd={end}
           bounds={[start, end]}
@@ -308,6 +309,11 @@ function RecentRecordings({ camera: c }: { camera: Camera }) {
             <span>
               Gaps <b>{timeline.data.gaps.length}</b>
             </span>
+            {timeline.data.offline_seconds > 0 && (
+              <span className="text-warning">
+                Storage offline <b>{formatDuration(timeline.data.offline_seconds * 1000)}</b>
+              </span>
+            )}
             <span className="text-muted-foreground">Click the bar to open playback at that time.</span>
           </div>
         )}

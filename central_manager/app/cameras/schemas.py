@@ -27,10 +27,22 @@ class StreamIn(BaseModel):
         return v
 
 
+class StreamAdd(StreamIn):
+    # The camera password again, when this stream points to a host the camera's saved password was never used with
+    # (docs/TEST_REPORT_FIX_PLAN.md C). Write-only; it also updates the camera's saved password.
+    password: str | None = None
+
+
 class StreamUpdate(BaseModel):
     source_url: str | None = None
     record: bool | None = None
     rtsp_transport: str | None = Field(default=None, pattern=r"^(tcp|udp|automatic)$")
+    password: str | None = None  # as StreamAdd.password: needed when source_url moves to a new host
+
+    @field_validator("source_url")
+    @classmethod
+    def check_scheme(cls, v: str | None) -> str | None:
+        return None if v is None else StreamIn.check_scheme(v)
 
 
 class StreamOut(BaseModel):

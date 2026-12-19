@@ -8,13 +8,43 @@ import "../../components"
 PageScroll {
     id: root
 
-    PageHeader { title: "Settings"; description: "Stored on this computer only." }
+    // Integrations tab (server settings, docs/DESKTOP_PARITY_PLAN.md D2): perm 28, 23, 26 or 27 (the server's read rule)
+    readonly property bool integrations: Auth.allowed["28"] === true || Auth.allowed["23"] === true
+        || Auth.allowed["26"] === true || Auth.allowed["27"] === true
+    // License tab (docs/LICENSING_PLAN.md L5) for everyone; Router.go("settings", 0, {tab: "license"}) opens it
+    property string tab: (Router.params ?? {}).tab === "license" ? "license" : "app"
+    readonly property bool appTab: tab === "app"
+
+    PageHeader {
+        title: "Settings"
+        description: root.integrations ? "This computer's options, and the server's integration settings."
+            : "Stored on this computer only."
+    }
+    AppTabs {
+        objectName: "settingsTabs"
+        options: [{ value: "app", label: "This app" }, { value: "license", label: "License" }]
+            .concat(root.integrations ? [{ value: "integrations", label: "Integrations" }] : [])
+        current: root.tab
+        onPicked: v => root.tab = v
+    }
+    Loader {
+        active: root.tab === "license"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: LicenseTab {}
+    }
+    Loader {
+        active: root.integrations && root.tab === "integrations"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: IntegrationsTab {}
+    }
 
     // signed-in user (docs/DESKTOP_AUTH_PLAN.md §8): who, roles, what they may do, which cameras
     Card {
         id: account
         objectName: "accountCard"
-        visible: Auth.enabled && Auth.state === "signed_in"
+        visible: root.appTab && Auth.enabled && Auth.state === "signed_in"
         Layout.fillWidth: true
         Layout.maximumWidth: 820
         padding: 24
@@ -60,6 +90,7 @@ PageScroll {
     }
 
     Card {
+        visible: root.appTab
         Layout.fillWidth: true
         Layout.maximumWidth: 820
         padding: 24
@@ -119,6 +150,7 @@ PageScroll {
     }
 
     Card {
+        visible: root.appTab
         Layout.fillWidth: true
         Layout.maximumWidth: 820
         padding: 24
@@ -236,7 +268,41 @@ PageScroll {
         }
     }
 
+    // docs/VERSIONING_PLAN.md V1
+    Card {
+        objectName: "aboutCard"
+        visible: root.appTab
+        Layout.fillWidth: true
+        Layout.maximumWidth: 820
+        padding: 24
+        spacing: 12
+
+        Component.onCompleted: About.refresh()
+
+        RowLayout {
+            Layout.fillWidth: true
+            AppText { text: "About"; font.pixelSize: Theme.textLg; font.weight: Font.Medium; Layout.fillWidth: true }
+            AppButton {
+                text: "Copy"
+                iconName: "copy"
+                variant: "outline"
+                size: "sm"
+                onClicked: Utils.copy(About.summary, "Version details copied")
+            }
+        }
+        SettingRow {
+            title: "Desktop app"
+            AppText { text: About.appVersion }
+        }
+        SettingRow {
+            title: "Server"
+            hint: About.serverStarted ? "Running since " + Fmt.dateTime(About.serverStarted) : ""
+            AppText { objectName: "serverVersion"; text: About.serverVersion }
+        }
+    }
+
     AppButton {
+        visible: root.appTab
         text: "Reset to defaults"
         variant: "outline"
         iconName: "rotate-ccw"

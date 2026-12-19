@@ -154,3 +154,53 @@ def stream_diff(original_streams: list[dict], form: dict) -> dict:
         "update": update,
         "remove": [p for p in original if p not in keep],
     }
+
+
+# ---------------------------------------------------------------- stream hosts (docs/TEST_REPORT_FIX_PLAN.md C, F-024)
+
+
+def host_of(url: str | None) -> str:
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit((url or "").strip()).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def _has_login(url: str) -> bool:
+    from urllib.parse import urlsplit
+
+    try:
+        return urlsplit(url.strip()).username is not None
+    except ValueError:
+        return False
+
+
+def with_password_for_new_hosts(original: dict, diff: dict, password: str | None) -> dict:
+    """The server never sends a camera's saved password to a new stream host: a stream moved there needs the password
+    again (409 credentials_required). Adds it to those streams, or raises ValueError (shown as the toast) before
+    anything is saved when the camera has a password and none was entered."""
+    known = {host_of(s.get("source_url")) for s in original.get("streams") or []}
+    if original.get("onvif_host"):
+        known.add(str(original["onvif_host"]).lower())
+    known.discard("")
+
+    def moved(body: dict) -> bool:
+        url = body.get("source_url") or ""
+        h = host_of(url)
+        return bool(h) and h not in known and not _has_login(url)
+
+    bodies = list(diff["add"]) + [c["body"] for c in diff["update"]]
+    new_hosts = sorted({host_of(b["source_url"]) for b in bodies if moved(b)})
+    if not new_hosts:
+        return diff
+    if not password:
+        if original.get("has_password"):
+            raise ValueError(f"A stream now points to a new address ({', '.join(new_hosts)}). "
+                             "Enter the camera password again.")
+        return diff
+    for b in bodies:
+        if moved(b):
+            b["password"] = password
+    return diff

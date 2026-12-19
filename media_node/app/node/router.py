@@ -12,6 +12,7 @@ from app.recordings.models import LocalSegment
 from app.storage.services import storage
 from settings.settings import settings
 from utilities.logbuffer import log_buffer
+from utilities.redact import mask_assignment, redact_line
 
 router = APIRouter(prefix="/api/v1", tags=["Node"], dependencies=[Depends(nodeauth.require_reader)])
 ping_router = APIRouter(prefix="/api/v1", tags=["Node"])
@@ -45,7 +46,8 @@ async def node_status():
 
 @router.get("/assignments", summary="Cameras this node is currently running (cached from central)")
 async def node_assignments():
-    return list(runtime.assignments.values())
+    # F-028/F-064: never the camera passwords (central, the node pages and programs on this PC all get the masked copy)
+    return [mask_assignment(a) for a in runtime.assignments.values()]
 
 
 @router.get("/mediamtx/paths", summary="Live MediaMTX path state (debug)")
@@ -73,4 +75,4 @@ async def node_logs(
         out = log_buffer.tail(lines)
     else:
         out = _tail_file(settings.DATA_DIR / "logs" / "mediamtx.log", lines)
-    return {"source": source, "lines": out}
+    return {"source": source, "lines": [redact_line(x) for x in out]}  # no user:pass@ from logged URLs

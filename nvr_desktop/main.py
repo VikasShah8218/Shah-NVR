@@ -41,6 +41,7 @@ from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 
 from app.core.auth.permissions import PAGE_PERMS  # noqa: E402
 from app.core.branding import PRODUCT_LOGO_PATH, PRODUCT_NAME  # noqa: E402
+from app.core.version import log_version  # noqa: E402
 
 UI_DIR = BASE_DIR / "ui"
 ASSETS_DIR = BASE_DIR / "assets"
@@ -87,6 +88,7 @@ def build_app():
     from app.core.toasts import ToastBus
     from app.core.utils import Utils
     from app.features.access.store import AccessStore
+    from app.features.apiclients.store import ApiClientsStore
     from app.features.assignments.store import AssignmentsStore
     from app.features.audit.store import AuditStore
     from app.features.cameras.detail_store import CameraDetailStore
@@ -107,12 +109,17 @@ def build_app():
     from app.features.onvif.store import DiscoverStore
     from app.features.encoder.store import EncoderStore
     from app.features.events.store import EventsStore
+    from app.features.exports.store import ExportsStore
     from app.features.extvideo.store import ExtVideoDetailStore, ExtVideoStore
+    from app.features.field.store import FieldDetailStore, FieldStore
     from app.features.playback.bookmarks_store import BookmarksStore
     from app.features.playback.store import PlaybackStore
     from app.features.playback.sync_store import SyncStore
     from app.features.schedules.store import SchedulesStore
+    from app.features.settings.integrations_store import IntegrationsStore
+    from app.features.settings.about_store import AboutStore
     from app.features.settings.store import SettingsStore
+    from app.features.license.store import LicenseStore
     from app.video import register_video_types
     from app.video.player import set_source_signer
 
@@ -144,6 +151,7 @@ def build_app():
     bookmarks = BookmarksStore(ctx, playback)
     sync = SyncStore(ctx, cameras, nodes, playback)  # synchronized multi-camera playback
     ext_videos = ExtVideoStore(ctx)  # External videos (ENS meeting recordings)
+    field = FieldStore(ctx)  # Field streams (phones / drones / body cams)
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -179,13 +187,20 @@ def build_app():
         "PtzWs": PtzWsStore(ctx, cameras, nodes),
         "Playback": playback,
         "Sync": sync,
+        "Exports": ExportsStore(ctx, nodes),  # evidence export packages (EVIDENCE_EXPORT_PLAN E1)
         "Bookmarks": bookmarks,
         "Events": EventsStore(ctx, playback, bookmarks),
         "SettingsPage": SettingsStore(ctx),
+        "Integrations": IntegrationsStore(ctx),  # Settings -> Integrations (server settings)
+        "License": LicenseStore(ctx),  # Settings -> License + banner + licensed pages (LICENSING_PLAN L5)
+        "About": AboutStore(ctx),  # Settings -> About + sidebar line (VERSIONING_PLAN V1)
         "Access": AccessStore(ctx),
+        "ApiClients": ApiClientsStore(ctx),  # outside applications of the external API
         "AuditLog": AuditStore(ctx),
         "ExtVideos": ext_videos,
         "ExtVideoDetail": ExtVideoDetailStore(ctx, ext_videos),
+        "Field": field,
+        "FieldDetail": FieldDetailStore(ctx, field),
     }
     for name, instance in singletons.items():
         qmlRegisterSingletonInstance(type(instance), "App", 1, 0, name, instance)
@@ -200,7 +215,7 @@ def build_app():
 
 def _open_start_page(auth, router) -> None:
     """After sign-in: another user starts on their start page; the same user keeps their page if still allowed."""
-    if auth.user_switched() or not auth.can(*PAGE_PERMS.get(router.page, ())):
+    if auth.user_switched() or not auth.can(*PAGE_PERMS.get(router.page, ())) or not auth._pages().get(router.page, True):
         router.reset(auth.start_page())
 
 
@@ -222,6 +237,7 @@ def save_window(window: QQuickWindow, prefs) -> None:
 
 
 def main() -> int:
+    log_version(logger, "Desktop app")
     from app.core.single_instance import SingleInstance  # docs/DESKTOP_AUTH_PLAN.md DD2
     if SingleInstance.notify_running():
         logger.info("Shah-NVR is already running: showing that window")

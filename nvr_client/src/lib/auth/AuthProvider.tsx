@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // permissions may have changed since sign-in: read them once per session
   useEffect(() => {
     if (!signedIn) return
-    unwrap(centralClient(centralUrl).GET("/api/v1/auth/me")).then((me) => updateUser(me as AuthUser)).catch(() => undefined)
+    unwrap(centralClient(centralUrl).GET("/api/v1/auth/me")).then((me) => updateUser(me as unknown as AuthUser)).catch(() => undefined)
   }, [signedIn, userId, centralUrl])
 
   // another user's cached data must never show

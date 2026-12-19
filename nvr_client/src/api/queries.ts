@@ -7,6 +7,12 @@ import type { Paged } from "@/lib/pager"
 import { useSettings } from "@/lib/settings"
 import { ApiError, cancelExport, centralClient, createExport, listExports, nodeClient, nodeGet, unwrap } from "./client"
 import type {
+  EvidenceKey,
+  LicenseInfo, VersionInfo,
+  ExportPackage,
+  ExportPackageDetail,
+  PackageCreate,
+  PackageEstimate,
   CameraEventsApply,
   ExtVideoCollectionDetail,
   ExtVideoCollectionPage,
@@ -90,7 +96,7 @@ import type {
   ScheduleIn,
   ScheduleUpdate,
   SiteTime,
-  StreamIn,
+  StreamAdd,
   StorageVolume,
   StreamUpdate,
   Timeline,
@@ -483,6 +489,115 @@ export function useCancelExport() {
   })
 }
 
+// ---------------------------------------------------------------- evidence export packages (EVIDENCE_EXPORT_PLAN E1)
+const PACKAGE_ACTIVE = new Set(["QUEUED", "RUNNING", "ASSEMBLING"])
+
+export function useExportPackages(page = { limit: 25, offset: 0 }) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "export-packages", page],
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap<Paged<ExportPackage>>(api.GET("/api/v1/export-packages", { params: { query: page } })),
+    refetchInterval: (q) => (q.state.data?.items.some((p) => PACKAGE_ACTIVE.has(p.state)) ? 3_000 : 15_000),
+  })
+}
+
+export function useExportPackage(id: string | null) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "export-packages", "one", id],
+    enabled: id != null,
+    queryFn: () => unwrap<ExportPackageDetail>(api.GET("/api/v1/export-packages/{package_id}",
+      { params: { path: { package_id: id! } } })),
+    refetchInterval: (q) => (q.state.data && PACKAGE_ACTIVE.has(q.state.data.state) ? 3_000 : false),
+  })
+}
+
+/** The key central signs evidence packages with (E2); public, so receivers can compare fingerprints. */
+export function useEvidenceKey() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "export-packages", "public-key"],
+    staleTime: 3_600_000,
+    queryFn: () => unwrap<EvidenceKey>(api.GET("/api/v1/export-packages/public-key")),
+  })
+}
+
+// ---------------------------------------------------------------- license (docs/LICENSING_PLAN.md L4)
+
+/** Version of the running server (Settings → About). */
+export function useVersion() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "version"],
+    staleTime: 60_000,
+    retry: false,
+    queryFn: () => unwrap<VersionInfo>(api.GET("/api/v1/version")),
+  })
+}
+
+export function useLicense() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "license"],
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+    retry: 1,
+    queryFn: () => unwrap<LicenseInfo>(api.GET("/api/v1/license")),
+  })
+}
+
+/** Install or remove the key; everything is refetched, so pages unlock at once (no reload). */
+export function useLicenseChange() {
+  const { url, api } = useCentral()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string | null) =>
+      key === null
+        ? unwrap<LicenseInfo>(api.DELETE("/api/v1/license"))
+        : unwrap<LicenseInfo>(api.POST("/api/v1/license", { body: { key } })),
+    onSuccess: (lic, key) => {
+      qc.setQueryData([url, "license"], lic)
+      void qc.invalidateQueries({ queryKey: [url] })
+      toast.success(key === null ? "License key removed" : `License installed: ${lic.tier}`)
+    },
+  })
+}
+
+export function useEstimatePackage() {
+  const { api } = useCentral()
+  return useMutation({
+    mutationFn: (body: PackageCreate) => unwrap<PackageEstimate>(api.POST("/api/v1/export-packages/estimate", { body })),
+    onError: (error: Error) => toast.error(error.message),
+  })
+}
+
+export function useCreatePackage() {
+  const { url, api } = useCentral()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: PackageCreate) => unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages", { body })),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: [url, "export-packages"] }); toast.success("Evidence export queued") },
+    onError: (error: Error) => toast.error(error.message),
+  })
+}
+
+export function usePackageAction() {
+  const { url, api } = useCentral()
+  const qc = useQueryClient()
+  const done = { cancel: "Package cancelled", retry: "Failed parts queued again", accept: "Building the ZIP from the parts that worked" }
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "cancel" | "retry" | "accept" }) => {
+      const params = { params: { path: { package_id: id } } }
+      if (action === "cancel") return unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages/{package_id}/cancel", params))
+      if (action === "retry") return unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages/{package_id}/retry", params))
+      return unwrap<ExportPackageDetail>(api.POST("/api/v1/export-packages/{package_id}/accept", params))
+    },
+    onSuccess: (_d, v) => { qc.invalidateQueries({ queryKey: [url, "export-packages"] }); toast.success(done[v.action]) },
+    onError: (error: Error) => toast.error(error.message),
+  })
+}
+
 export interface BookmarkQuery {
   cameraId?: number | null
   /** also returns camera-wide bookmarks (no profile) */
@@ -687,7 +802,14 @@ function useCentralMutation<TVars, TResult>(
       const text = typeof opts.success === "function" ? opts.success(result, vars) : opts.success
       if (text) toast.success(text)
     },
-    onError: (err: Error) => toast.error(opts.errorText ? opts.errorText(err) : err.message),
+    onError: (err: Error) => {
+      // the license changed under us (expired, removed): refresh it so pages hide / banners show
+      const code = err instanceof ApiError ? err.code : undefined
+      if (code === "feature_not_licensed" || code === "license_restricted" || code === "license_limit_reached") {
+        void qc.invalidateQueries({ queryKey: [url, "license"] })
+      }
+      toast.error(opts.errorText ? opts.errorText(err) : err.message)
+    },
   })
 }
 
@@ -975,7 +1097,7 @@ export const useSyncStreams = () =>
   useCentralMutation(
     async (
       api,
-      { id, add, update, remove }: { id: number; add: StreamIn[]; update: { profile: string; body: StreamUpdate }[]; remove: string[] },
+      { id, add, update, remove }: { id: number; add: StreamAdd[]; update: { profile: string; body: StreamUpdate }[]; remove: string[] },
     ) => {
       for (const body of add)
         await unwrap(api.POST("/api/v1/cameras/{camera_id}/streams", { params: { path: { camera_id: id } }, body }))

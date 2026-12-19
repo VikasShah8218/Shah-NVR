@@ -89,6 +89,8 @@ def test_node_pages_take_a_node_token(client):
 
 
 def test_log_and_off_modes(client, monkeypatch):
+    # No key from central (its node auth is off): log / off behave as configured.
+    monkeypatch.setattr(na.state, "key", None)
     monkeypatch.setattr(settings, "NODE_AUTH", "log")
     before = na.state.refused
     assert client.post("/api/v1/onvif/probe", json={}).status_code == 200
@@ -97,6 +99,25 @@ def test_log_and_off_modes(client, monkeypatch):
     monkeypatch.setattr(settings, "NODE_AUTH", "off")
     assert client.post("/api/v1/onvif/probe", json={}).status_code == 200
     assert na.state.refused == before + 2
+
+
+def test_a_key_from_central_means_enforce(client, monkeypatch):
+    """docs/TEST_REPORT_FIX_PLAN.md B (F-028): central gave this node a key, so MEDIA_AUTH forgotten here doesn't leave
+    the node open; log stays possible only inside its NODE_AUTH_LOG_UNTIL window."""
+    monkeypatch.setattr(settings, "MEDIA_AUTH", False)
+    monkeypatch.setattr(settings, "NODE_AUTH_LOG_UNTIL", "")
+    for configured in ("off", "log"):
+        monkeypatch.setattr(settings, "NODE_AUTH", configured)
+        assert na.mode() == "enforce"
+        assert client.post("/api/v1/onvif/probe", json={}).status_code == 401
+        assert client.get("/api/v1/logs").status_code == 401
+    from datetime import date
+
+    monkeypatch.setattr(settings, "NODE_AUTH_LOG_UNTIL", date.today().isoformat())
+    assert na.mode() == "log"
+    monkeypatch.setattr(na.state, "key", None)
+    monkeypatch.setattr(settings, "NODE_AUTH", "off")
+    assert na.mode() == "off"
 
 
 def test_outgoing_calls_signed():
@@ -115,9 +136,18 @@ def test_outgoing_calls_signed():
 
 def test_off_sends_nothing(monkeypatch):
     monkeypatch.setattr(settings, "NODE_AUTH", "off")
+    monkeypatch.setattr(na.state, "key", None)  # with a key from central the node signs (TEST_REPORT_FIX_PLAN B)
     req = httpx.Request("POST", "http://central:8000/internal/v1/nodes/7/heartbeat", json={})
     na.sign_request(req, 7)
     assert "x-node-sig" not in req.headers
+    # register still carries the enroll signature, so a central that checks nodes can give this node a key
+    req = httpx.Request("POST", "http://central:8000/internal/v1/nodes/register", json={})
+    na.sign_request(req, None)
+    assert "x-node-enroll" in req.headers and "x-node-sig" not in req.headers
+    monkeypatch.setattr(settings, "NODE_ENROLL_SECRET", "")
+    req = httpx.Request("POST", "http://central:8000/internal/v1/nodes/register", json={})
+    na.sign_request(req, None)
+    assert "x-node-enroll" not in req.headers
 
 
 def test_central_refusal_triggers_re_register():

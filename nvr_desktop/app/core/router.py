@@ -1,7 +1,7 @@
 """Router: which page is shown (QML singleton `Router`). The desktop equivalent of React Router.
 
 Pages: dashboard, live, playback, cameras, camera (id), groups (id = selected group), schedules, discover, nodes, node (id),
-assignments, access, extvideo, audit, settings. Which pages a user may open: app/core/auth/permissions.py (PAGE_PERMS);
+assignments, access, apiclients, extvideo, field, audit, settings. Which pages a user may open: app/core/auth/permissions.py (PAGE_PERMS);
 Main.qml shows "No access" for the others.
 `go(page, id)` navigates; `back()` returns to the previous page; `params` holds extra values
 (e.g. Playback opened from a camera at a given time).
@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-PAGES = ("dashboard", "live", "playback", "events", "cameras", "camera", "groups", "locations", "schedules", "discover", "nodes", "node", "assignments",
-         "access", "extvideo", "audit", "settings")
+PAGES = ("dashboard", "live", "playback", "exports", "events", "cameras", "camera", "groups", "locations", "schedules", "discover", "nodes", "node", "assignments",
+         "access", "apiclients", "extvideo", "field", "audit", "settings")
 
 
 class Router(QObject):

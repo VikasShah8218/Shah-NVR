@@ -36,6 +36,8 @@ from app.auth.provider import check_provider_setting, create_provider, set_provi
 from app.auth.router import router as auth_router
 from app.groups.router import router as groups_router
 from app.hierarchy.router import router as hierarchy_router
+from app.license import service as license_service
+from app.license.router import router as license_router
 from app.extapi import media as media_links
 from app.nodeauth import service as node_auth
 from app.extapi.admin_router import media_router as media_token_router
@@ -55,6 +57,7 @@ from app.runtime import service as runtime_settings
 from app.runtime.router import router as runtime_router
 from app.satark.router import router as satark_router
 from app.schedules.router import router as schedules_router
+from app.version.router import router as version_router
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
 from app.nodes.services import node_health_tick
@@ -64,6 +67,8 @@ from app.onvif.router import router as onvif_router
 from app.onvif.encoder_router import router as encoder_router
 from app.onvif.ptz_router import router as ptz_router
 from app.playback.router import router as playback_router
+from app.exports.package_router import internal_router as export_packages_internal_router
+from app.exports.package_router import router as export_packages_router
 from app.exports.router import internal_router as exports_internal_router
 from app.exports.router import router as exports_router
 from app.recordings.router import internal_router as recordings_internal_router
@@ -71,7 +76,9 @@ from app.recordings.router import router as recordings_router
 from app.recordings.services import retention_tick
 from database.config import TORTOISE_ORM
 from settings.settings import settings
+from utilities.text_guard import refuse_bad_text
 from utilities.common import run_periodic
+from utilities.version import BUILD, log_version
 
 logging.basicConfig(
     level=settings.LOG_LEVEL,
@@ -101,7 +108,9 @@ def _security_warnings() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_version(logger, "Central manager")
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=settings.db_url.startswith("sqlite")):
+        await license_service.startup()  # docs/LICENSING_PLAN.md: trial / key / legacy grace, before any job runs
         tasks = [
             asyncio.create_task(run_periodic("node-health", settings.HEALTH_INTERVAL_SECONDS, node_health_tick)),
             asyncio.create_task(run_periodic("scheduler", settings.SCHEDULER_INTERVAL_SECONDS, scheduler_tick)),
@@ -115,6 +124,7 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodic("field-hooks", 5, field_hook_tick)),
             asyncio.create_task(run_periodic("runtime-settings", 30, runtime_settings.refresh_tick)),
             asyncio.create_task(run_periodic("event-log-prune", 600, event_bus.prune_tick)),
+            asyncio.create_task(run_periodic("license-clock", 600, license_service.clock_tick)),
         ]
         await event_bus.start()  # real-time events for API clients (42_EXTERNAL_EVENTS_SSE_PLAN.md)
         await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
@@ -144,7 +154,8 @@ async def lifespan(app: FastAPI):
 
 
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
-app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, dependencies=[Depends(guard)],
+app = FastAPI(title=settings.APP_NAME, version=BUILD.version, lifespan=lifespan,
+              dependencies=[Depends(guard), Depends(refuse_bad_text)],  # F-045: bad text refused before any route
               **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 app.add_middleware(AuditMiddleware)
 
@@ -167,6 +178,8 @@ app.add_middleware(
 
 for r in (
     auth_router,
+    license_router,
+    version_router,
     access_router,
     audit_router,
     cameras_router,
@@ -197,10 +210,12 @@ for r in (
     ptz_router,
     backfill_router,
     exports_router,
+    export_packages_router,
     nodes_internal_router,
     recordings_internal_router,
     backfill_internal_router,
     exports_internal_router,
+    export_packages_internal_router,
     extvideo_internal_router,
     events_internal_router,
 ):

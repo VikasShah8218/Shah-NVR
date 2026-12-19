@@ -16,6 +16,7 @@ ApplicationWindow {
         dashboard: "pages/dashboard/DashboardPage.qml",
         live: "pages/live/LivePage.qml",
         playback: "pages/playback/PlaybackPage.qml",
+        exports: "pages/exports/ExportsPage.qml",
         events: "pages/events/EventsPage.qml",
         cameras: "pages/cameras/CamerasPage.qml",
         camera: "pages/cameras/CameraDetailPage.qml",
@@ -27,7 +28,9 @@ ApplicationWindow {
         node: "pages/nodes/NodeDetailPage.qml",
         assignments: "pages/assignments/AssignmentsPage.qml",
         access: "pages/access/AccessPage.qml",
+        apiclients: "pages/apiclients/ApiClientsPage.qml",
         extvideo: "pages/extvideo/ExternalVideosPage.qml",
+        field: "pages/field/FieldStreamsPage.qml",
         audit: "pages/audit/AuditPage.qml",
         settings: "pages/settings/SettingsPage.qml"
     })
@@ -74,6 +77,31 @@ ApplicationWindow {
             Layout.fillHeight: true
 
             Topbar { visible: !window.immersive; Layout.fillWidth: true }
+
+            // license needs attention (docs/LICENSING_PLAN.md L5): one line above every page
+            Rectangle {
+                objectName: "licenseBanner"
+                visible: !window.immersive && License.banner
+                Layout.fillWidth: true
+                implicitHeight: 36
+                readonly property color tone: License.tone === "bad" ? Theme.danger : Theme.warning
+                color: Theme.alpha(tone, 0.12)
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.alpha(parent.tone, 0.4) }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 8
+                    Icon { name: "triangle-alert"; color: parent.parent.tone }
+                    AppText { text: License.message; color: parent.parent.tone; Layout.fillWidth: true }
+                    AppButton {
+                        text: "License"
+                        variant: "ghost"
+                        size: "sm"
+                        onClicked: Router.go("settings", 0, { tab: "license" })
+                    }
+                }
+            }
 
             Item {
                 Layout.fillWidth: true

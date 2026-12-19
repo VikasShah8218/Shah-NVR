@@ -167,7 +167,7 @@ PageScroll {
                 value: root.s.pending_uploads ?? "—"
                 valueColor: (root.s.pending_uploads ?? 0) > 20 ? Theme.warning : Theme.foreground
             }
-            FieldRow { label: "Agent version"; value: root.n.version ?? "—" }
+            FieldRow { label: "Agent version"; value: Fmt.version(root.n.version) || "—" }
         }
     }
 

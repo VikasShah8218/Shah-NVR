@@ -172,6 +172,16 @@ PageScroll {
             onClicked: exportDialog.openDefault()
         }
         AppButton {
+            // several cameras over hours / days, one ZIP with hashes (Exports page, EVIDENCE_EXPORT_PLAN E1)
+            visible: Auth.allowed["3"] === true
+            text: "Evidence export"
+            iconName: "file-archive"
+            variant: "outline"
+            tip: "Several cameras over hours or days, one ZIP with hashes"
+            onClicked: Router.go("exports", 0, Playback.cameraId > 0
+                ? { new: true, camera: Playback.cameraId, cameraName: Playback.cameraName } : { new: true })
+        }
+        AppButton {
             visible: !Sync.active
             text: "VLC URL"
             iconName: "copy"
@@ -388,6 +398,11 @@ PageScroll {
                             color: Theme.warning
                             variant: "small"
                         }
+                        AppText {
+                            visible: Sync.ended && Sync.waitingFor === ""
+                            text: "End of recording"
+                            variant: "small"
+                        }
                         Item { Layout.fillWidth: true }
                         AppSelect {
                             objectName: "syncLayout"
@@ -597,6 +612,7 @@ PageScroll {
             barHeight: 64
             ranges: Sync.active ? Sync.unionRanges : Playback.ranges
             accentRanges: Sync.active ? [] : Playback.backfillRanges
+            offlineRanges: Sync.active ? [] : Playback.offlineRanges
             lanes: Sync.active ? Sync.lanes : []
             ticks: Playback.ticks
             viewStart: Playback.viewStart

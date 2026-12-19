@@ -66,7 +66,11 @@ class ClaimIn(BaseModel):
 
 class ClaimedExportOut(BaseModel):
     id: UUID
-    source_url: str
+    source_url: str  # older nodes: FFmpeg opens this central URL (fails with 401 once sign-in is on)
+    # The VOD playlist itself (media-token links to the nodes): the node gives it to FFmpeg as a local file, so the
+    # export never needs a user's sign-in (docs/EVIDENCE_EXPORT_PLAN.md E0). None = nothing playable.
+    playlist: str | None = None
+    package_id: UUID | None = None  # a part of an evidence package (E1): the node keeps it until the ZIP is built
     camera_id: int
     camera_name: str
     profile: str

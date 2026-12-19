@@ -416,6 +416,8 @@ class Timeline(ApiModel):
     total_size_bytes: int
     segments: list[Segment]
     gaps: list[Gap]
+    offline_seconds: float = 0  # recorded on storage that is offline now (TEST_REPORT_FIX_PLAN D, F-032)
+    offline: list[Gap] = []
 
 
 # ---------------------------------------------------------------- nodes
@@ -464,6 +466,11 @@ class MediaNode(ApiModel):
     assigned_cameras: int = 0
     auth: dict[str, Any] | None = None  # node authentication state (docs/NODE_AUTH_PLAN.md)
     node_token: str | None = None  # for this node's own pages (status, logs, chunks); None while NODE_AUTH is off
+    # storage outlook (TEST_REPORT_FIX_PLAN D, F-032): what the storage really keeps at today's write rate
+    storage_write_bytes_per_day: int = 0
+    storage_days_estimate: float | None = None
+    storage_retention_days: int | None = None
+    offline_recordings_bytes: int = 0
 
 
 class ClusterHealth(ApiModel):

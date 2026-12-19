@@ -50,10 +50,20 @@ async def capabilities() -> dict:
     return {"cpu": ["libx264", "libx265"], "gpu": sorted(encoders), "gpu_available": bool(encoders)}
 
 
+def _source(job: dict, output: Path) -> list[str]:
+    """FFmpeg input. Central hands over the playlist (links to the nodes with a media token): written next to the
+    output and read as a local file, so the export never calls central (which needs a sign-in once AUTH_ENABLED is
+    on: docs/EVIDENCE_EXPORT_PLAN.md E0). Older central: its playlist URL, as before."""
+    if job.get("playlist"):
+        local = output.parent / "source.m3u8"
+        local.write_text(job["playlist"], encoding="utf-8")
+        return ["-protocol_whitelist", "file,http,https,tcp,tls,crypto", "-i", str(local)]
+    return ["-i", urljoin(settings.CENTRAL_URL.rstrip("/") + "/", job["source_url"].lstrip("/"))]
+
+
 async def _command(job: dict, output: Path) -> tuple[list[str], str]:
     options = job["options"]
-    source = urljoin(settings.CENTRAL_URL.rstrip("/") + "/", job["source_url"].lstrip("/"))
-    command = [settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "warning", "-y", "-i", source,
+    command = [settings.FFMPEG_BIN, "-hide_banner", "-loglevel", "warning", "-y", *_source(job, output),
                "-ss", f"{float(job.get('trim_start_seconds') or 0):.3f}",
                "-t", f"{float(job.get('max_output_seconds') or 0.1):.3f}",
                "-map", "0:v:0", "-map", "0:a?", "-dn", "-sn"]
@@ -196,6 +206,7 @@ async def export_tick() -> None:
             encoder, recorded = await _run(job, partial)
         if not partial.exists() or partial.stat().st_size == 0:
             raise RuntimeError("FFmpeg produced no output")
+        (job_dir / "source.m3u8").unlink(missing_ok=True)  # it holds a media token: not kept next to the file
         await central.export_progress(job_id, runtime.node_id, "FINALIZING", 99)
         recorded = await _probe(partial)
         os.replace(partial, final)
@@ -206,7 +217,7 @@ async def export_tick() -> None:
                     digest.update(block)
             return digest.hexdigest()
         digest = await asyncio.to_thread(checksum)
-        metadata = {"name": job["output_name"], "created": time.time()}
+        metadata = {"name": job["output_name"], "created": time.time(), "package_id": job.get("package_id")}
         (job_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
         await central.export_complete(job_id, runtime.node_id, final.stat().st_size, digest, encoder, recorded)
         logger.info("Export %s ready (%s bytes, %s)", job_id, final.stat().st_size, encoder)
@@ -228,10 +239,27 @@ async def export_tick() -> None:
             pass
 
 
+def _is_package_part(path: Path) -> bool:
+    try:
+        return bool(json.loads((path / "metadata.json").read_text(encoding="utf-8")).get("package_id"))
+    except (OSError, ValueError):
+        return False
+
+
 async def export_cleanup_tick() -> None:
+    """Single exports after EXPORT_FILE_TTL_HOURS; evidence package parts wait for their ZIP (removed when it is
+    built) up to EXPORT_PACKAGE_PART_MAX_HOURS; package ZIPs (pkg-*) after EXPORT_PACKAGE_TTL_HOURS."""
     if not EXPORT_DIR.exists():
         return
-    cutoff = time.time() - settings.EXPORT_FILE_TTL_HOURS * 3600
+    now = time.time()
     for path in EXPORT_DIR.iterdir():
-        if path.is_dir() and path.stat().st_mtime < cutoff:
+        if not path.is_dir():
+            continue
+        if path.name.startswith("pkg-"):
+            hours = settings.EXPORT_PACKAGE_TTL_HOURS
+        elif _is_package_part(path):
+            hours = settings.EXPORT_PACKAGE_PART_MAX_HOURS
+        else:
+            hours = settings.EXPORT_FILE_TTL_HOURS
+        if path.stat().st_mtime < now - hours * 3600:
             shutil.rmtree(path, ignore_errors=True)

@@ -54,6 +54,12 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
     ("PUT", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
     ("GET", "/api/v1/audit"): any_of(P.AUDIT_VIEW),
+    # license (docs/LICENSING_PLAN.md L3): everyone may see it (the apps hide unlicensed pages); changes are
+    # admin-only, checked in the router, which writes its own audit row
+    ("GET", "/api/v1/license"): SIGNED_IN,
+    ("POST", "/api/v1/license"): Rule(audit_changes=False),
+    ("DELETE", "/api/v1/license"): Rule(audit_changes=False),
+    ("GET", "/api/v1/version"): SIGNED_IN,  # not public: strangers must not learn the version
     # ---------------------------------------------------------------- cameras
     ("POST", "/api/v1/cameras"): any_of(P.CAMERAS_MANAGE),
     ("GET", "/api/v1/cameras"): CAMERA_READ,
@@ -132,6 +138,17 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/exports/{job_id}"): any_of(P.EXPORT),
     ("POST", "/api/v1/exports/{job_id}/cancel"): any_of(P.EXPORT),
     ("GET", "/api/v1/exports/{job_id}/download"): any_of(P.EXPORT, query_token=True, audit="export.download"),
+    # evidence export packages (docs/EVIDENCE_EXPORT_PLAN.md E1); the create writes its own audit with the reference
+    ("GET", "/api/v1/export-packages/public-key"): PUBLIC,  # E2: a public key is public; receivers compare it
+    ("POST", "/api/v1/export-packages/estimate"): any_of(P.EXPORT, audit_changes=False),
+    ("POST", "/api/v1/export-packages"): any_of(P.EXPORT, audit_changes=False),
+    ("GET", "/api/v1/export-packages"): any_of(P.EXPORT),
+    ("GET", "/api/v1/export-packages/{package_id}"): any_of(P.EXPORT),
+    ("POST", "/api/v1/export-packages/{package_id}/cancel"): any_of(P.EXPORT),
+    ("POST", "/api/v1/export-packages/{package_id}/retry"): any_of(P.EXPORT),
+    ("POST", "/api/v1/export-packages/{package_id}/accept"): any_of(P.EXPORT),
+    ("GET", "/api/v1/export-packages/{package_id}/download"): any_of(P.EXPORT, query_token=True,
+                                                                      audit="export.package.download"),
     # ---------------------------------------------------------------- nodes
     ("GET", "/api/v1/nodes"): any_of(P.NODES_MANAGE, P.DASHBOARD, P.ASSIGNMENTS),
     ("GET", "/api/v1/nodes/{node_id}"): any_of(P.NODES_MANAGE, P.DASHBOARD),

@@ -61,3 +61,16 @@ def test_auto_prefers_supported_gpu_encoder(monkeypatch):
     command, encoder = asyncio.run(service._command(job(processor="auto"), Path("out.mp4")))
     assert encoder == "h264_nvenc"
     assert command[command.index("-c:v") + 1] == "h264_nvenc"
+
+
+def test_playlist_from_central_is_read_as_a_local_file(tmp_path, monkeypatch):
+    """E0 (docs/EVIDENCE_EXPORT_PLAN.md): FFmpeg reads the playlist central handed over, not central's URL."""
+    monkeypatch.setattr(service.settings, "CENTRAL_URL", "http://central:8000")
+    playlist = "#EXTM3U\n#EXT-X-MAP:URI=\"http://node:7100/x/init.mp4?t=abc\"\n#EXTINF:1.0,\nhttp://node:7100/x/1.m4s?t=abc\n"
+    out = tmp_path / "output.partial.mp4"
+    command, _ = asyncio.run(service._command({**job("original"), "playlist": playlist}, out))
+    source = tmp_path / "source.m3u8"
+    assert source.read_text(encoding="utf-8") == playlist
+    assert command[command.index("-i") + 1] == str(source)
+    assert command[command.index("-protocol_whitelist") + 1] == "file,http,https,tcp,tls,crypto"
+    assert not any("central:8000" in part for part in command)
