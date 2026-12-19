@@ -51,6 +51,7 @@ from database.migrate import migrate
 from settings.settings import settings
 from utilities.common import run_periodic
 from utilities.logbuffer import log_buffer
+from utilities.version import BUILD, log_version
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 logging.basicConfig(level=settings.LOG_LEVEL, format=LOG_FORMAT)
@@ -66,6 +67,7 @@ async def media_sticky_prune() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_version(logger, "Media node")
     # Local SQLite state; tables are created automatically.
     async with RegisterTortoise(app, config=TORTOISE_ORM, generate_schemas=True):
         await migrate()  # bring an older local database up to date
@@ -119,7 +121,7 @@ async def lifespan(app: FastAPI):
             await central.close()
 
 
-app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version="0.1.0", lifespan=lifespan,
+app = FastAPI(title=f"Shah-NVR Media Node ({settings.NODE_NAME})", version=BUILD.version, lifespan=lifespan,
               dependencies=[Depends(refuse_bad_text)],  # F-045: bad text refused before any route
               **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 

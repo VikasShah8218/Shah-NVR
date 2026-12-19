@@ -137,5 +137,14 @@ Rectangle {
             text: sidebar.collapsed ? "" : "Collapse"
             onClicked: Prefs.sidebarCollapsed = !Prefs.sidebarCollapsed
         }
+        AppText {
+            objectName: "appVersion"
+            visible: !sidebar.collapsed
+            text: About.appVersion
+            variant: "small"
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+            Layout.bottomMargin: 8
+        }
     }
 }

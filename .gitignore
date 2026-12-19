@@ -45,6 +45,9 @@ Initial_archetecture.txt
 *[Aa]rchitecture*
 *[Aa]rchetecture*
 
+# Written into release bundles only (docs/VERSIONING_PLAN.md)
+BUILD.json
+
 # OS / editors
 .DS_Store
 Thumbs.db

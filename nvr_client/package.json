@@ -1,7 +1,6 @@
 {
   "name": "nvr_client",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,6 +19,7 @@
     "test:schedule": "node --experimental-strip-types --test tests/schedule.test.ts",
     "test:camera-events": "node --experimental-strip-types --test tests/cameraEvents.test.ts",
     "test:sync": "node --experimental-strip-types --test tests/syncClock.test.ts",
+    "test:version": "node --experimental-strip-types --test tests/version.test.ts",
     "preview": "vite preview",
     "gen:api": "openapi-typescript openapi/central.json -o src/api/central.d.ts && openapi-typescript openapi/node.json -o src/api/node.d.ts"
   },

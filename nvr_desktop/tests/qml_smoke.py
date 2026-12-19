@@ -966,6 +966,11 @@ Item {
             settle()
             assert visible("accountCard") and "Live view" in texts() and "Playback" in texts(), texts()
             assert window.grabWindow().save(str(output / "settings-account.png"))
+            # About card + sidebar line (docs/VERSIONING_PLAN.md V1)
+            stores["About"]._set("1.0.0 (61c3017)", "2026-12-19T10:00:00Z")
+            settle()
+            assert visible("aboutCard") and visible("appVersion") and "1.0.0 (61c3017)" in texts(), texts()
+            assert texts().count(stores["About"].appVersion) >= 2, "app version in the sidebar and the About card"
             auth._end("")
             settle()
             assert visible("loginUser"), texts()

@@ -15,7 +15,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAuth } from "@/lib/auth/useAuth"
-import { PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/branding"
+import { APP_VERSION, PRODUCT_LOGO, PRODUCT_NAME } from "@/lib/branding"
 import { readStored, useSettings, writeStored } from "@/lib/settings"
 import { fmtTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
@@ -88,6 +88,7 @@ export function AppLayout() {
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             {!collapsed && "Collapse"}
           </Button>
+          {!collapsed && <p className="pt-1 text-center text-[11px] text-muted-foreground" data-testid="app-version">{APP_VERSION}</p>}
         </div>
       </aside>
 

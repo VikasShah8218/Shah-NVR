@@ -112,6 +112,12 @@ class Formatter(QObject):
         return format_bytes(None if value is None else float(value))
 
     @Slot("QVariant", result=str)
+    def version(self, value) -> str:
+        """Nodes report `1.0.0+61c3017`, shown as `1.0.0 (61c3017)`."""
+        number, _, commit = str(value or "").partition("+")
+        return f"{number} ({commit})" if commit else number
+
+    @Slot("QVariant", result=str)
     def mbps(self, value) -> str:
         return format_mbps(None if value is None else float(value))
 

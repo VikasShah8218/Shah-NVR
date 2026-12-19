@@ -10,13 +10,13 @@ from app.node.utils import CentralError, central, runtime
 from app.schedules.services import format_change, mode_now, next_change, recording_on
 from settings.settings import settings
 from utilities.common import utcnow
+from utilities.version import BUILD
 
 logger = logging.getLogger("node.agent")
 
 KV_NODE_ID = "node_id"
 KV_ASSIGNMENTS = "assignments"
 KV_SITE_TIMEZONE = "site_timezone"
-VERSION = "0.1.0"
 
 
 def desired_webrtc_hosts(data: dict) -> list[str]:
@@ -61,7 +61,7 @@ async def register() -> bool:
         "hls_port": settings.HLS_PORT,
         "webrtc_port": settings.WEBRTC_PORT,
         "capacity_cameras": settings.CAPACITY_CAMERAS,
-        "version": VERSION,
+        "version": BUILD.full,
         "mediamtx_version": runtime.mediamtx_version,
     }
     try:
