@@ -411,7 +411,7 @@ export function PlaybackPage() {
           onFocus={setCameraId} onSwap={swapCameras} onLayout={setLayout} />
       ) : (
         <VodPlayer src={src} trickSrc={trickSrc} from={playFrom} scrubAt={scrubAt} audioSrc={audioSrc} onTime={setPlayhead}
-          viewKey={`${cameraId}/${profile}/${day.getTime()}`} />
+          viewKey={`${cameraId}/${profile}/${day.getTime()}`} cameraName={camera?.name} />
       )}
 
       <Card className="gap-3 py-4">

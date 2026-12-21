@@ -4,10 +4,12 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { DigitalZoom } from "@/components/DigitalZoom"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { saveRecordedFrame } from "@/lib/snapshot"
 import { fmtDateTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { KeyframesBadge } from "./KeyframesBadge"
-import { type Frag, mediaTimeFor } from "./syncClock"
+import { SnapshotButton } from "./SnapshotButton"
+import { type Frag, mediaTimeFor, wallFor } from "./syncClock"
 import { frameStepTarget, RATES, REVERSE_TICK_MS, type ReverseAnchor, reverseDone, reverseTarget, usesTrick } from "./transport"
 
 const fragsOf = (hls: Hls | null): Frag[] => {
@@ -21,7 +23,7 @@ const fragsOf = (hls: Hls | null): Frag[] => {
  * Above 4x and while the playhead is dragged (`scrubAt`) it plays `trickSrc`, the keyframes-only playlist of the day,
  * at the same wall time (docs/IFRAME_SCRUBBING_PLAN.md): one reload on each switch, no audio meanwhile.
  */
-export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, audioSrc, onTime, onEnded, viewKey }: {
+export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, audioSrc, onTime, onEnded, viewKey, cameraName }: {
   src: string | null
   /** keyframes only, the whole day to the same end */
   trickSrc?: string | null
@@ -34,6 +36,8 @@ export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, a
   onEnded?: () => void
   /** The digital zoom resets when this changes (camera, profile or day); seeking keeps it. */
   viewKey?: string
+  /** for the snapshot file name */
+  cameraName?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -240,6 +244,11 @@ export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, a
     if (reversing) { setReversing(false); setUserPaused(true); return }
     if (v.currentTime > 0) { setUserPaused(false); setReversing(true) }
   }
+  // the frame's own recorded time: the clock text (`wall`) is up to 250 ms old
+  const takeSnapshot = () => saveRecordedFrame(videoRef.current, cameraName ?? "camera", () => {
+    const v = videoRef.current
+    return v ? wallFor(fragsOf(hlsRef.current), v.currentTime) : null
+  })
   // , / . step a frame (like most players); k / space play-pause. Arrow keys stay with the digital zoom.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!src || (e.target as HTMLElement).closest("input, textarea, select, [role=combobox]")) return
@@ -357,6 +366,7 @@ export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, a
               ))}
             </SelectContent>
           </Select>
+          <SnapshotButton camera={cameraName} take={takeSnapshot} disabled={!src || !!error} />
           <Button variant="ghost" size="icon" className="size-10 sm:size-8" onClick={() => wrapRef.current?.requestFullscreen?.()} title="Fullscreen">
             <Maximize className="size-4" />
           </Button>
