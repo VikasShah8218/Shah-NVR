@@ -3,7 +3,12 @@
 One version for the whole product (central manager, media node, web app, desktop app). The number is written only in
 `VERSION`. Format: `MAJOR.MINOR.PATCH` = breaks older nodes or desktop apps / new features / fixes only.
 
-## [1.0.0] - not released yet
+## [Unreleased]
+
+### Added
+- Web playback: snapshot of the selected camera, saved as a PNG named by the recorded time.
+
+## [1.0.0] - 2026-12-19
 
 First numbered version.
 

@@ -1,6 +1,7 @@
 import Hls from "hls.js"
 import { Loader2, Star, Volume2 } from "lucide-react"
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
+import { saveRecordedFrame, type SnapshotResult } from "@/lib/snapshot"
 import { fmtTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { driftAction, type Frag, mediaTimeFor, nextRecorded, type Range, recordedAt, trickDriftAction, wallFor } from "./syncClock"
@@ -16,6 +17,8 @@ export interface TileReport {
 export interface SyncTileHandle {
   /** Pause and step `frames` frames; resolves with the tile's new wall time (ms) or null. */
   stepFrame: (frames: number) => Promise<number | null>
+  /** Save the picture on screen; refused while an old picture is hidden behind "No recording" or an error. */
+  snapshot: () => Promise<SnapshotResult>
 }
 
 const TICK_MS = 250
@@ -257,6 +260,18 @@ export const SyncTile = forwardRef<SyncTileHandle, {
   }, [src, error, unsupported])
 
   useImperativeHandle(ref, () => ({
+    snapshot: async () => {
+      const { ranges: rec, getT: now, visible: shown } = live.current
+      const state = reported.current?.state
+      if ((rec && !recordedAt(rec, now())) || state === "gap") return { ok: false, reason: `${name}: no recording at this moment` }
+      if (!shown || state === "error") return { ok: false, reason: `${name}: no picture` }
+      return saveRecordedFrame(videoRef.current, name, () => {
+        const hls = hlsRef.current
+        const level = hls ? hls.levels[Math.max(0, hls.currentLevel)] : undefined
+        const frags: Frag[] = (level?.details?.fragments ?? []).map((f) => ({ start: f.start, duration: f.duration, programDateTime: f.programDateTime }))
+        return videoRef.current ? wallFor(frags, videoRef.current.currentTime) : null
+      })
+    },
     stepFrame: (frames: number) => new Promise<number | null>((resolve) => {
       const video = videoRef.current
       if (!video || !Number.isFinite(video.duration)) return resolve(null)
@@ -273,7 +288,7 @@ export const SyncTile = forwardRef<SyncTileHandle, {
       video.addEventListener("seeked", done)
       video.currentTime = frameStepTarget(video.currentTime, frames, video.duration)
     }),
-  }), [])
+  }), [name])
 
   const errorText = unsupported ? "This browser can't play H.265 video. Use Chrome / Edge with a GPU that decodes H.265, or the desktop app." : error
   return (

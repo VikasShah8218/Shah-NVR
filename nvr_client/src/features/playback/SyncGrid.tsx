@@ -6,6 +6,7 @@ import { fmtDateTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
 import { arrange, heavyWarning, LAYOUT_TITLES, LAYOUTS, type LayoutId, type Range } from "./syncClock"
 import { KeyframesBadge } from "./KeyframesBadge"
+import { SnapshotButton } from "./SnapshotButton"
 import { SyncTile, type SyncTileHandle } from "./SyncTile"
 import { RATES } from "./transport"
 import type { SyncPlayback } from "./useSyncPlayback"
@@ -76,6 +77,9 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
   }
 
   const disabled = !started
+  const snapId = big ?? focus // the camera on screen when enlarged, else the ★ one
+  const takeSnapshot = async () =>
+    (snapId != null && await tiles.current.get(snapId)?.snapshot()) || { ok: false as const, reason: "Select a camera first" }
   return (
     <div ref={wrapRef} tabIndex={0} onKeyDown={onKeyDown} className="overflow-hidden rounded-lg border bg-video outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="relative mx-auto w-full" style={{ maxWidth: `calc(60vh * ${a.aspect})` }}>
@@ -155,6 +159,7 @@ export function SyncGrid({ cameras, order, focus, layout, sync, started, onFocus
             <SelectTrigger size="sm" className="w-20" aria-label="Speed"><SelectValue /></SelectTrigger>
             <SelectContent>{RATES.map((r) => <SelectItem key={r} value={String(r)}>{r}×</SelectItem>)}</SelectContent>
           </Select>
+          <SnapshotButton camera={snapId != null ? byId.get(snapId)?.name : undefined} take={takeSnapshot} disabled={disabled} />
           <Button variant="ghost" size="icon" className="size-10 sm:size-8" onClick={() => wrapRef.current?.requestFullscreen?.()} title="Fullscreen"><Maximize className="size-4" /></Button>
         </div>
       </div>

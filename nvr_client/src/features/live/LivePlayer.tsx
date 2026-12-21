@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useLive } from "@/api/queries"
 import type { LiveInfo } from "@/api/types"
 import { useSettings, type LiveProtocol } from "@/lib/settings"
+import { saveFrame } from "@/lib/snapshot"
 import { cn } from "@/lib/utils"
 import { noPictureLimitMs, pushEvent, WATCHDOG_INTERVAL_MS } from "./watchdog"
 import { startWhep, webrtcDelayMs, type WhepSession } from "./whep"
@@ -432,18 +433,5 @@ export function LivePlayer({
 
 /** Save the current video frame as a PNG. */
 export function saveSnapshot(video: HTMLVideoElement | null, name: string): boolean {
-  if (!video || !video.videoWidth) return false
-  const canvas = document.createElement("canvas")
-  canvas.width = video.videoWidth
-  canvas.height = video.videoHeight
-  canvas.getContext("2d")!.drawImage(video, 0, 0)
-  canvas.toBlob((blob) => {
-    if (!blob) return
-    const a = document.createElement("a")
-    a.href = URL.createObjectURL(blob)
-    a.download = `${name}_${new Date().toISOString().replace(/[:.]/g, "-")}.png`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  })
-  return true
+  return saveFrame(video, `${name}_${new Date().toISOString().replace(/[:.]/g, "-")}.png`)
 }
