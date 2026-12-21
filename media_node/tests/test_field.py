@@ -1,7 +1,6 @@
 """Field Streams on the node (docs/ESSI-Service-doc/51_FIELD_STREAMS_PLAN.md): the publish rule of the MediaMTX hook,
 publisher path config, and the clip upload receiver (offsets, totals, complete -> finish -> central)."""
 
-import asyncio
 import shutil
 import subprocess
 import time

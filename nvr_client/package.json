@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:encoder": "node --experimental-strip-types --test tests/encoder.test.ts",
     "test:ptz": "node --experimental-strip-types --test tests/ptz.test.ts",
     "test:node-access": "node --experimental-strip-types --test tests/nodeAccess.test.ts",

@@ -1,0 +1,12 @@
+# Python lint for CI (py tools/ci/run.py lint): real errors only (undefined names, unused imports/variables,
+# syntax errors). Code style is not enforced.
+target-version = "py313"
+line-length = 120
+extend-exclude = ["virtual_camera", "gallery", "**/migrations/models"]
+
+[lint]
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+# pytest fixtures imported from another test module and then used as arguments look like redefinitions
+"**/tests/*" = ["F811"]

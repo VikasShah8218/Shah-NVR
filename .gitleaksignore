@@ -1,0 +1,5 @@
+# Secret-scan (gitleaks) false positives, checked by hand 2026-12-21: a type annotation (evidence.py _key),
+# the fake signing key of test_auth.py, and ONVIF profile tokens in a camera reply fixture. Format: commit:file:rule:line
+096b5ac3afb6274b18a215be5c8a47060d7a3c5f:central_manager/app/exports/evidence.py:generic-api-key:26
+70f2d80813f285d2f8b7e7506d1ae0b71afdcf97:central_manager/tests/test_auth.py:generic-api-key:19
+a5de83a5df5700f62028660d537295282c6bb4bd:media_node/tests/fixtures/onvif/axis_Media1_GetProfiles_http200.xml:generic-api-key:2

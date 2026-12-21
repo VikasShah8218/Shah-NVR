@@ -13,7 +13,7 @@ from tortoise.expressions import Q
 from tortoise.functions import Count, Max, Min
 
 from app.node.utils import runtime
-from app.onvif_server.soap import SOAP, TT, SoapFault, action, envelope
+from app.onvif_server.soap import TT, SoapFault, action, envelope
 from app.recordings.models import LocalSegment, OnvifRecordingExport
 from app.storage.services import storage
 

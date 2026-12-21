@@ -114,7 +114,6 @@ def test_cleanup_keeps_package_parts_longer(exports, monkeypatch):
 # ---------------------------------------------------------------- E2: signature + the receivers' verify tool
 from pathlib import Path  # noqa: E402
 import base64  # noqa: E402
-import shutil  # noqa: E402
 
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402

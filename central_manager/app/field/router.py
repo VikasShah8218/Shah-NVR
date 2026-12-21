@@ -10,7 +10,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import Response
 from tortoise.expressions import Q
 
 from app.auth.principal import current

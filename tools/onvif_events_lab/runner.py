@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .camera import Camera, Subscription, termination_seconds
 from .inventory import public
-from .soap import NS, SoapError, parse_time
+from .soap import SoapError, parse_time
 
 log = logging.getLogger("lab")
 

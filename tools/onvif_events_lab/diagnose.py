@@ -186,7 +186,6 @@ async def imaging_flash(cam: Camera, times: int = 2, hold_s: float = 6.0, gap_s:
     (tamper) events. Times logged for `listen` matching; the camera ends with its original brightness."""
     import asyncio
 
-    from .soap import NS as _NS
     from .soap import text
 
     await cam.clock()

@@ -16,7 +16,7 @@ from PySide6.QtCore import QCoreApplication, QObject, Signal
 
 from app.core.api.central import CentralApi
 from app.core.api.errors import ApiError
-from app.core.auth.permissions import NAV_ORDER, PAGE_PERMS, PERM_LABELS, Perm, allows
+from app.core.auth.permissions import NAV_ORDER, PAGE_PERMS, PERM_LABELS, allows
 from app.core.downloads import disposition_name, download_to, safe_name
 from app.core.redact import redact
 from app.core.router import PAGES

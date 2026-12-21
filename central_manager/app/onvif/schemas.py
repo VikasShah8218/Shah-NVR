@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Literal
 
 from app.cameras.schemas import OnvifEventKind
 from pydantic import BaseModel, Field, field_validator, model_validator

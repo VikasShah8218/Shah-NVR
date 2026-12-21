@@ -1,7 +1,6 @@
 """Events API (docs/EVENT_RECORDING_PLAN.md §4, §9): event recording settings on cameras, mark / merge / end / list,
 node upload + catch-up, the node push, upkeep (auto close, retention), Event-mode status. Real app on in-memory SQLite."""
 
-import asyncio
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient

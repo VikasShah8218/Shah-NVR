@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from tortoise.exceptions import IntegrityError
 
-from app.cameras.models import Camera, CameraStream, EncoderChange
+from app.cameras.models import Camera, EncoderChange
 from app.nodes.client import call_node, pick_node
 from app.onvif.encoder_schemas import EncoderState, EncoderWrite
 from app.onvif.router import _camera

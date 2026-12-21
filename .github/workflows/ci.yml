@@ -1,0 +1,181 @@
+# Automatic checks on every push and pull request (docs: tools/ci/run.py).
+# This file only installs tools; every check is a step of tools/ci/run.py, so it runs the same on a laptop.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "22"
+  # Exact library versions the code is developed with (tools/ci/freeze.py); pip reads this for every install.
+  PIP_CONSTRAINT: tools/ci/constraints.txt
+  PYTHONUTF8: "1"
+
+jobs:
+  basics:
+    name: Version, lint, secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the secret scan reads the whole history
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Version
+        run: python tools/ci/run.py version --tag "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+      - run: python tools/ci/run.py lint
+      - run: python tools/ci/run.py secrets
+
+  central:
+    name: Central tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/ci/constraints.txt
+      - run: pip install -r central_manager/requirements.txt pytest respx
+      - run: python tools/ci/run.py central
+
+  node:
+    name: Media node tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/ci/constraints.txt
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: pip install -r media_node/requirements.txt pytest respx
+      - run: python tools/ci/run.py node
+
+  desktop:
+    name: Desktop tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/ci/constraints.txt
+      - run: pip install -r nvr_desktop/requirements.txt
+      - name: Cache libmpv
+        uses: actions/cache@v6
+        with:
+          path: nvr_desktop/bin/libmpv-2.dll
+          key: libmpv-v1
+      - run: python tools/ci/get_libmpv.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}  # avoids the low anonymous rate limit of the GitHub API
+      - run: python tools/ci/run.py desktop
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: nvr_client/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: npm ci --no-audit --no-fund
+        working-directory: nvr_client
+      - run: python tools/ci/run.py web
+
+  openapi:
+    name: OpenAPI up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/ci/constraints.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: nvr_client/package-lock.json
+      - run: pip install -r central_manager/requirements.txt -r media_node/requirements.txt
+      - run: npm ci --no-audit --no-fund
+        working-directory: nvr_client
+      - run: python tools/ci/run.py openapi
+
+  migrations:
+    name: Migrations on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci  # throwaway CI database, not a secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/ci/constraints.txt
+      - run: pip install -r central_manager/requirements.txt
+      - run: python tools/ci/run.py migrations
+
+  audit:
+    name: Dependency audit (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: pip install -r central_manager/requirements.txt -r media_node/requirements.txt pip-audit
+      - run: npm ci --no-audit --no-fund
+        working-directory: nvr_client
+      - run: python tools/ci/run.py audit

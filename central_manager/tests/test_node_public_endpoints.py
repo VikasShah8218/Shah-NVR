@@ -31,7 +31,7 @@ def test_public_toggle_changes_only_client_facing_endpoints():
             name="node-1", api_url="http://192.168.1.115:7100", media_host="192.168.1.115",
             rtsp_port=8554, hls_port=8888, webrtc_port=8889,
         )
-        out = await update_node(node.id, NodeUpdate(
+        await update_node(node.id, NodeUpdate(
             public_enabled=True,
             public_api_url="https://nvr.example.com:17100/",
             public_media_host="nvr.example.com",

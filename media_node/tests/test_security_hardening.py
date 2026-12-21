@@ -1,6 +1,7 @@
 """docs/SECURITY_HARDENING_PLAN.md on the node: P1 fail closed, P2 ONVIF targets + snapshot (assessment C4)."""
 
 import asyncio
+import os
 from datetime import date, timedelta
 
 import httpx
@@ -138,7 +139,10 @@ def test_inside_refuses_escapes(tmp_path):
     from utilities.common import OutsideRoot, inside
 
     assert inside(tmp_path, "cam-1/main/2026/a.mp4") == tmp_path / "cam-1/main/2026/a.mp4"
-    for bad in ("../x.mp4", "cam/../../x", "C:/Windows/win.ini", "/etc/passwd", "\\\\server\\share\\x", ""):
+    bad_paths = ["../x.mp4", "cam/../../x", "/etc/passwd", ""]
+    if os.name == "nt":  # drive letters and UNC shares are only absolute on Windows; on Linux they are plain names
+        bad_paths += ["C:/Windows/win.ini", "\\\\server\\share\\x"]
+    for bad in bad_paths:
         with pytest.raises(OutsideRoot):
             inside(tmp_path, bad)
 

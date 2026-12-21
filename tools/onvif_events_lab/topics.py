@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 
 from lxml import etree
 
-from .soap import NS, parse_time
+from .soap import NS
 
 # namespace URI -> canonical prefix (vendor topic namespaces seen in the field; unknown URIs keep the camera's prefix)
 PREFIXES = {

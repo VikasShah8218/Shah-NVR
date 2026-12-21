@@ -284,7 +284,6 @@ def test_fixed_node_free_space_and_expired_link(c, monkeypatch):
 
 
 def test_lease_expiry_requeues_and_retention_deletes(c, monkeypatch):
-    from settings.settings import settings
     [vid] = post(c, manifest()).json()["video_ids"]
     nid = node(c)
     c.post("/internal/v1/extvideo/claim", json={"node_id": nid})
@@ -305,9 +304,9 @@ def test_lease_expiry_requeues_and_retention_deletes(c, monkeypatch):
         await ExtVideoItem.filter(id=vid).update(expires_at=utcnow() - timedelta(seconds=1))
         await retention_tick()
     c.portal.call(old)
-    assert c.get(f"/internal/v1/extvideo/deletions", params={"node_id": nid}).json() == [{"id": vid, "relpath": "x/y.mp4"}]
+    assert c.get("/internal/v1/extvideo/deletions", params={"node_id": nid}).json() == [{"id": vid, "relpath": "x/y.mp4"}]
     assert c.post(f"/internal/v1/extvideo/{vid}/deleted", json={"node_id": nid}).status_code == 204
-    assert c.get(f"/internal/v1/extvideo/deletions", params={"node_id": nid}).json() == []
+    assert c.get("/internal/v1/extvideo/deletions", params={"node_id": nid}).json() == []
     assert c.get(f"/api/v1/extvideo/items/{vid}/link").status_code == 404
     status = c.get("/api/v1/extvideo/status").json()
     assert status["counts"]["deleted"] == 1 and status["enabled"] and status["ens_key_set"]
