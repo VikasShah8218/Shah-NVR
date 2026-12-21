@@ -167,7 +167,13 @@ PageScroll {
                 value: root.s.pending_uploads ?? "—"
                 valueColor: (root.s.pending_uploads ?? 0) > 20 ? Theme.warning : Theme.foreground
             }
-            FieldRow { label: "Agent version"; value: Fmt.version(root.n.version) || "—" }
+            FieldRow {
+                label: "Agent version"
+                value: (Fmt.version(root.n.version) || "—") + (root.n.version_note ? "  ·  " + root.n.version_note : "")
+                valueColor: root.n.version_status === "needed" ? Theme.danger
+                          : (root.n.version_status === "recommended" || root.n.version_status === "unknown") ? Theme.warning
+                          : Theme.foreground
+            }
         }
     }
 

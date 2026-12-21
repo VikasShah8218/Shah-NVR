@@ -4,6 +4,7 @@ from datetime import timedelta
 from fastapi import APIRouter, HTTPException, Request, status
 
 from app.license import service as license_service
+from app.version import compat
 from app.extapi import media as media_links
 from app.extapi.services import revoked_subjects
 from app.audit.services import record
@@ -63,7 +64,8 @@ async def _node_out(node: MediaNode) -> NodeOut:
     count = await CameraAssignment.filter(node_id=node.id).count()
     volumes = await vol.node_volumes(node.id)
     fields = {k: getattr(node, k) for k in NodeOut.model_fields
-              if k not in ("assigned_cameras", "volumes", "media_auth", "auth", "node_token")
+              if k not in ("assigned_cameras", "volumes", "media_auth", "auth", "node_token", "version_status",
+                           "version_note")
               and k not in outlook.FIELDS}
     if volumes:  # the cap lives on the volumes now
         fields["storage_quota_bytes"] = total_quota([v.quota_bytes for v in volumes])
@@ -78,8 +80,10 @@ async def _node_out(node: MediaNode) -> NodeOut:
     who = current()
     may = who.has(Perm.NODES_MANAGE)  # node pages (logs, segments) are for node admins
     token = nodeauth.node_token(node, media_links.user_subject(who)) if may and not node.key_revoked else None
+    version_status, version_note = compat.node_status(node.version)
     return NodeOut(**fields, volumes=[vol.volume_out(v) for v in volumes], assigned_cameras=count,
-                   media_auth=media_auth, auth=auth, node_token=token, **await outlook.outlook(node.id, volumes))
+                   media_auth=media_auth, auth=auth, node_token=token, version_status=version_status.value,
+                   version_note=version_note, **await outlook.outlook(node.id, volumes))
 
 
 # ================================================================ public API
@@ -330,6 +334,14 @@ async def register_node(body: NodeRegisterIn, request: Request):
     if node is None and (why := await license_service.node_slot_error()):  # docs/LICENSING_PLAN.md: node limit
         logger.warning("Node register %s refused: %s", body.name, why)
         raise HTTPException(403, f"Node refused: {why}")
+    version_status, version_note = compat.node_status(body.version)  # docs/V2_COMPAT_PLAN.md
+    if version_status == compat.VersionStatus.NEEDED:
+        if node is None and settings.REFUSE_OLD_NODES:  # only brand-new nodes: a known node is never locked out
+            logger.warning("Node register %s refused: %s", body.name, version_note)
+            raise HTTPException(403, f"Node refused: {version_note}")
+        logger.warning("Node %s: update needed, %s", body.name, version_note)
+    elif version_status != compat.VersionStatus.OK:
+        logger.info("Node %s: %s", body.name, version_note)
     if node is None:
         waits = nodeauth.active() and settings.NODE_ENROLL_APPROVAL
         node = await MediaNode.create(**data, state=NodeState.OFFLINE if waits else NodeState.READY,

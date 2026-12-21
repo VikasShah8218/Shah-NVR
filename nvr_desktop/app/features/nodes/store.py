@@ -15,7 +15,7 @@ from app.features.nodes.resources import cluster_totals, node_resources
 GB = 1024**3
 NODE_ROLES = [
     "id", "name", "api_url", "media_host", "state", "capacity_cameras", "storage_quota_bytes", "version",
-    "mediamtx_version", "last_heartbeat_at", "assigned_cameras", "metrics", "res",
+    "version_status", "version_note", "mediamtx_version", "last_heartbeat_at", "assigned_cameras", "metrics", "res",
     "public_enabled", "public_api_url", "public_media_host", "public_rtsp_port", "public_hls_port",
     "public_webrtc_port", "public_media_tls",
 ]

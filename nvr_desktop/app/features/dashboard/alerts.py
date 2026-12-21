@@ -34,6 +34,9 @@ def build_node_alerts(nodes: list[dict]) -> list[dict]:
                                     + ("less than 1 day" if days < 1 else f"{days:.1f} days"),
                            "detail": f"Retention is set to {want} days ({format_bytes(n.get('storage_write_bytes_per_day') or 0)} "
                                      "recorded per day). Add storage or raise a cap.", **link})
+        if n.get("version_status") == "needed":  # docs/V2_COMPAT_PLAN.md: red only; yellow stays a badge
+            alerts.append({"level": "danger", "title": f"{n['name']}: update needed",
+                           "detail": n.get("version_note") or "Its version does not fit the server.", **link})
         if r["allFull"]:
             alerts.append({"level": "warning", "title": f"{n['name']}: all storage full",
                            "detail": "The oldest recordings are being overwritten. Add storage or raise a cap.", **link})

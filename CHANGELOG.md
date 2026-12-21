@@ -7,6 +7,10 @@ One version for the whole product (central manager, media node, web app, desktop
 
 ### Added
 - Web playback: snapshot of the selected camera, saved as a PNG named by the recorded time.
+- Version check between parts: media nodes show "Update recommended" / "Update needed" badges (web and desktop),
+  a red dashboard alert for "Update needed", and a brand-new node whose version does not fit is refused
+  (`REFUSE_OLD_NODES=false` switches that off). The desktop shows a banner when it is too old for the server; the web
+  page offers a reload after the server was updated.
 
 ## [1.0.0] - 2026-12-19
 

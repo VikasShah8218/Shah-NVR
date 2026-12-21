@@ -14,6 +14,7 @@ from urllib.parse import quote, urlencode
 import httpx
 
 from app.core.api.errors import ApiError, raise_for_response
+from app.core.version import BUILD
 from app.core.api.encoder_models import EncoderChange, EncoderHistory, EncoderState
 from app.core.api.models import (
     Assignment,
@@ -127,6 +128,7 @@ class CentralApi:
     # ------------------------------------------------------------------ plumbing
     def _send(self, method: str, path: str, token: str | None, kwargs: dict) -> httpx.Response:
         headers = dict(kwargs.pop("headers", None) or {})
+        headers.setdefault("X-Client-Version", BUILD.full)  # docs/V2_COMPAT_PLAN.md: central notes too-old apps
         if token:
             headers["Authorization"] = f"Bearer {token}"
         try:

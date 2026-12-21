@@ -258,6 +258,9 @@ class NodeOut(BaseModel):
     storage_quota_bytes: int | None  # total cap of all volumes (None if any volume is uncapped)
     volumes: list[VolumeOut] = []
     version: str | None
+    # does this node's version fit central's (docs/V2_COMPAT_PLAN.md): ok | recommended | needed | unknown, and why
+    version_status: str = "ok"
+    version_note: str = ""
     mediamtx_version: str | None
     state: NodeState
     last_heartbeat_at: datetime | None

@@ -103,6 +103,24 @@ ApplicationWindow {
                 }
             }
 
+            // this app is too old for the server (docs/V2_COMPAT_PLAN.md): one red line above every page
+            Rectangle {
+                objectName: "versionBanner"
+                visible: !window.immersive && About.banner
+                Layout.fillWidth: true
+                implicitHeight: 36
+                color: Theme.alpha(Theme.danger, 0.12)
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.alpha(Theme.danger, 0.4) }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 8
+                    Icon { name: "triangle-alert"; color: Theme.danger }
+                    AppText { text: About.compatNote; color: Theme.danger; Layout.fillWidth: true; elide: Text.ElideRight }
+                }
+            }
+
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true

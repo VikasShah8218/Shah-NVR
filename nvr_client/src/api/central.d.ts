@@ -7183,6 +7183,16 @@ export interface components {
             volumes: components["schemas"]["VolumeOut"][];
             /** Version */
             version: string | null;
+            /**
+             * Version Status
+             * @default ok
+             */
+            version_status: string;
+            /**
+             * Version Note
+             * @default
+             */
+            version_note: string;
             /** Mediamtx Version */
             mediamtx_version: string | null;
             state: components["schemas"]["NodeState"];
@@ -9047,6 +9057,18 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+            /**
+             * Min Node
+             * @description oldest media node version this server works with
+             * @default 1.0.0
+             */
+            min_node: string;
+            /**
+             * Min Desktop
+             * @description oldest desktop app version this server works with
+             * @default 1.0.0
+             */
+            min_desktop: string;
         };
         /**
          * VolumeConfig

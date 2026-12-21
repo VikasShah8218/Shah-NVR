@@ -130,6 +130,9 @@ class Settings(BaseSettings):
     NODE_ENROLL_SECRET: str = ""  # the same in every node's .env; only used to register and receive the node key
     NODE_AUTH_SKEW_SECONDS: int = 300  # allowed clock difference for a signed call
     NODE_ENROLL_APPROVAL: bool = False  # a brand-new node name waits (OFFLINE) until an admin activates it
+    # docs/V2_COMPAT_PLAN.md: refuse a brand-new node whose version is too old for this server. false = only warn.
+    # Known nodes are never refused.
+    REFUSE_OLD_NODES: bool = True
     # SECURITY_HARDENING_PLAN P1: with AUTH_ENABLED, NODE_AUTH=log is honoured only until this date (YYYY-MM-DD, at
     # most 7 days ahead); otherwise (and for NODE_AUTH=off) node calls are checked as if NODE_AUTH=enforce.
     NODE_AUTH_LOG_UNTIL: str = ""

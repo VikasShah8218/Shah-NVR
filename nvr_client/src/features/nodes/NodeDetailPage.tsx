@@ -17,6 +17,7 @@ import { fmtDateTime } from "@/lib/time"
 import { nodeApiUrl, selectedNodeAccess, type NodeAccess, useNodeAccessMap } from "@/lib/nodeAccess"
 import { useSettings } from "@/lib/settings"
 import { nodeVersionLabel } from "@/lib/version"
+import { VersionBadge } from "./VersionBadge"
 import { LogViewer } from "./LogViewer"
 import { NodeActions } from "./NodeActions"
 import { nodeResources } from "./nodeUtils"
@@ -181,7 +182,13 @@ function ResourceSummary({ node, apiUrl }: { node: MediaNode; apiUrl: string }) 
               <Field label="Pending uploads">
                 <span className={s && s.pending_uploads > 20 ? "text-warning" : ""}>{s?.pending_uploads ?? "—"}</span>
               </Field>
-              <Field label="Agent version">{nodeVersionLabel(node.version)}</Field>
+              <Field label="Agent version">
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {nodeVersionLabel(node.version)}
+                  <VersionBadge node={node} />
+                </span>
+                {node.version_note && <div className="mt-1 text-xs text-muted-foreground">{node.version_note}</div>}
+              </Field>
             </>
           )}
         </CardContent>
