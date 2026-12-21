@@ -72,7 +72,8 @@ jobs:
           cache: pip
           cache-dependency-path: tools/ci/constraints.txt
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
-      - run: pip install -r media_node/requirements.txt pytest respx
+      # cryptography: only the evidence-package test needs it (the node itself does not)
+      - run: pip install -r media_node/requirements.txt pytest respx cryptography
       - run: python tools/ci/run.py node
 
   desktop:
@@ -166,7 +167,6 @@ jobs:
     name: Dependency audit (report only)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -178,4 +178,7 @@ jobs:
       - run: pip install -r central_manager/requirements.txt -r media_node/requirements.txt pip-audit
       - run: npm ci --no-audit --no-fund
         working-directory: nvr_client
-      - run: python tools/ci/run.py audit
+      # Report only: known issues show as a yellow warning on the run, never as a failed check.
+      - name: Audit
+        run: |
+          python tools/ci/run.py audit || echo "::warning title=Dependency audit::Known security issues in libraries, see this step's log"
