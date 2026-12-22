@@ -23570,6 +23570,16 @@
             ],
             "title": "Version"
           },
+          "version_status": {
+            "type": "string",
+            "title": "Version Status",
+            "default": "ok"
+          },
+          "version_note": {
+            "type": "string",
+            "title": "Version Note",
+            "default": ""
+          },
           "mediamtx_version": {
             "anyOf": [
               {
@@ -28858,6 +28868,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Started At"
+          },
+          "min_node": {
+            "type": "string",
+            "title": "Min Node",
+            "description": "oldest media node version this server works with",
+            "default": "1.0.0"
+          },
+          "min_desktop": {
+            "type": "string",
+            "title": "Min Desktop",
+            "description": "oldest desktop app version this server works with",
+            "default": "1.0.0"
           }
         },
         "type": "object",

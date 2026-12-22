@@ -525,13 +525,15 @@ export function useEvidenceKey() {
 
 // ---------------------------------------------------------------- license (docs/LICENSING_PLAN.md L4)
 
-/** Version of the running server (Settings → About). */
-export function useVersion() {
+/** Version of the running server (Settings → About; the update bar polls it, docs/V2_COMPAT_PLAN.md). */
+export function useVersion(refetchMs?: number) {
   const { url, api } = useCentral()
   return useQuery({
     queryKey: [url, "version"],
     staleTime: 60_000,
     retry: false,
+    refetchInterval: refetchMs,
+    refetchOnWindowFocus: true,
     queryFn: () => unwrap<VersionInfo>(api.GET("/api/v1/version")),
   })
 }

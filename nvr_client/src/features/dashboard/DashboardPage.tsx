@@ -42,6 +42,9 @@ function buildNodeAlerts(nodes: MediaNode[]): Alert[] {
         detail: `Retention is set to ${want} days (${formatBytes(n.storage_write_bytes_per_day)} recorded per day). Add storage or raise a cap.`,
         to: `/nodes/${n.id}`,
       })
+    // docs/V2_COMPAT_PLAN.md: only red here; yellow ("update recommended", "old version") stays a badge on the Nodes page
+    if (n.version_status === "needed")
+      alerts.push({ level: "danger", title: `${n.name}: update needed`, detail: n.version_note || "Its version does not fit the server.", to: `/nodes/${n.id}` })
     if (r.allFull)
       alerts.push({ level: "warning", title: `${n.name}: all storage full`, detail: "The oldest recordings are being overwritten. Add storage or raise a cap.", to: `/nodes/${n.id}` })
     else if (r.quota != null && r.storagePercent != null && r.storagePercent >= 85)

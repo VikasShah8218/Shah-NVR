@@ -110,7 +110,11 @@ PageScroll {
                         Layout.preferredWidth: root.columns[0].width
                         Layout.alignment: Qt.AlignTop
                         AppText { text: model.name; font.weight: Font.Medium; Layout.fillWidth: true }
-                        StatusBadge { status: model.state }
+                        Row {
+                            spacing: 6
+                            StatusBadge { status: model.state }
+                            VersionBadge { status: model.version_status ?? ""; note: model.version_note ?? "" }
+                        }
                         AppText {
                             text: "heartbeat " + Fmt.timeAgo(model.last_heartbeat_at) + " · v" + (Fmt.version(model.version) || "?")
                                 + " · MediaMTX " + (model.mediamtx_version ?? "?")

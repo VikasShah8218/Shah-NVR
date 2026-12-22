@@ -292,7 +292,12 @@ PageScroll {
         }
         SettingRow {
             title: "Desktop app"
-            AppText { text: About.appVersion }
+            hint: About.compatNote  // docs/V2_COMPAT_PLAN.md: does this app still fit the server?
+            AppText {
+                objectName: "appVersion"
+                text: About.appVersion
+                color: About.compatStatus === "needed" ? Theme.danger : About.compatStatus === "recommended" ? Theme.warning : Theme.foreground
+            }
         }
         SettingRow {
             title: "Server"
