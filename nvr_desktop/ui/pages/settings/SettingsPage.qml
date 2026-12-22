@@ -266,6 +266,46 @@ PageScroll {
                 onPicked: v => Prefs.hwdec = v
             }
         }
+        // pop-out Live windows for other monitors (docs/CUSTOM_GRID_PLAN.md Phase 3, D8): per PC, off by default
+        SettingRow {
+            objectName: "extraLiveWindowsRow"
+            title: "Extra Live windows"
+            hint: "Each extra window can play up to 16 more cameras. How smooth the video stays depends on this PC's "
+                + "processor, graphics card and network. On a weak PC, video may stutter or freeze. Small tiles use the "
+                + "low-resolution stream." + (Screens.openCount > 0 ? " Open now: " + Screens.openCount + "." : "")
+            AppSelect {
+                objectName: "extraLiveWindows"
+                implicitWidth: 220
+                options: [
+                    { value: 0, label: "Off" },
+                    { value: 1, label: "1 window" },
+                    { value: 2, label: "2 windows" },
+                    { value: 3, label: "3 windows" },
+                    { value: 4, label: "4 windows" }
+                ]
+                value: Prefs.liveExtraWindows
+                onPicked: v => {
+                    if (v < Screens.openCount) {
+                        lowerWindows.target = v
+                        lowerWindows.open()
+                    } else {
+                        Screens.setAllowed(v)
+                    }
+                }
+            }
+        }
+    }
+
+    // lowering "Extra Live windows" below the open windows closes the newest ones
+    ConfirmDialog {
+        id: lowerWindows
+        property int target: 0
+        title: target === 0 ? "Turn off extra Live windows?" : "Allow only " + target + (target === 1 ? " window?" : " windows?")
+        description: (Screens.openCount - target) + (Screens.openCount - target === 1 ? " Live window is" : " Live windows are")
+            + " open beyond this. The newest will close."
+        confirmLabel: "Close windows"
+        destructive: true
+        onConfirmed: Screens.setAllowed(target)
     }
 
     // docs/VERSIONING_PLAN.md V1

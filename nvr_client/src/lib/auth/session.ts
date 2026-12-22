@@ -12,6 +12,9 @@
  *   where another tab may already have refreshed).
  * - "Remember me" keeps the session in localStorage (shared by tabs, survives restarts); otherwise
  *   sessionStorage (this tab only).
+ * - Pop-out Live windows (docs/CUSTOM_GRID_PLAN.md §11.3) are FOLLOWERS: they never refresh by themselves (their
+ *   sessionStorage is a copy of the main tab's, so refreshing there would reuse a token). `setFollower` hands the
+ *   refresh to the main tab; `adoptSession` takes the session it sends.
  */
 
 import { endAuthServerLogin, OAuthError, tokenRequest } from "./oidc"
@@ -53,6 +56,8 @@ export const REFRESH_MARGIN_MS = 60_000
 let session: Session | null = load()
 let endedReason: string | null = null
 let refreshing: Promise<Session | null> | null = null
+/** set in a pop-out window: asks the main tab for a valid session instead of refreshing */
+let follower: (() => Promise<Session | null>) | null = null
 const listeners = new Set<() => void>()
 
 function storages(): Storage[] {
@@ -97,6 +102,7 @@ function emit(): void {
 }
 
 function set(next: Session | null): void {
+  if (follower) return adoptSession(next) // a pop-out never writes the shared copy
   session = next
   save(next)
   emit()
@@ -255,8 +261,35 @@ async function doRefresh(): Promise<Session | null> {
   }
 }
 
+/** Pop-out windows: refreshes go to the main tab (see the top of this file). */
+export function setFollower(request: () => Promise<Session | null>): void {
+  follower = request
+}
+
+/** Pop-out windows: the session sent by the main tab. Kept in memory (and in this window's sessionStorage for F5),
+ *  never written to localStorage: the main tab owns that copy. */
+export function adoptSession(next: Session | null): void {
+  if (JSON.stringify(next) === JSON.stringify(session)) return
+  session = next
+  try {
+    sessionStorage.removeItem(KEY)
+    if (next && !next.remember) sessionStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    /* ignore */
+  }
+  emit()
+}
+
 /** One refresh at a time, in this tab and across tabs. */
 export function refreshSession(): Promise<Session | null> {
+  if (!refreshing && follower) {
+    refreshing = follower().then((next) => {
+      adoptSession(next)
+      return next
+    }).finally(() => {
+      refreshing = null
+    })
+  }
   if (!refreshing) {
     const locks = typeof navigator !== "undefined" ? navigator.locks : undefined
     const run = locks ? locks.request(LOCK, () => doRefresh()) : doRefresh()

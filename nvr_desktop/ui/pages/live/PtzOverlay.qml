@@ -14,13 +14,25 @@ Item {
     property int cameraId: 0
     property string profile: "main"
     property bool open: false
+    property int slot: 0   // the Live window (0 = main, 2–5 = pop-outs): one PTZ panel in the whole app (D12)
 
     readonly property var caps: PtzWs.caps
     readonly property bool ready: PtzWs.ready
 
-    onOpenChanged: open ? PtzWs.open(cameraId, profile) : PtzWs.close()
+    onOpenChanged: {
+        if (open) {
+            Screens.claimPtz(slot)  // a panel open in another window closes (it sees ptzOwner change)
+            PtzWs.open(cameraId, profile)
+        } else if (Screens.releasePtz(slot)) {  // only the owner closes the session (not a newer panel's)
+            PtzWs.close()
+        }
+    }
     onCameraIdChanged: open = false            // never carry control to another camera
-    Component.onDestruction: PtzWs.close()
+    Component.onDestruction: if (Screens.releasePtz(slot)) PtzWs.close()
+    Connections {
+        target: Screens
+        function onPtzChanged() { if (overlay.open && Screens.ptzOwner !== overlay.slot) overlay.open = false }
+    }
 
     // ---- collapsed: a small toggle pill -------------------------------------
     Rectangle {

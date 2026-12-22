@@ -1,0 +1,1035 @@
+{
+ "pages": [
+  {
+   "total": 100,
+   "tiles": 13,
+   "pages": 8
+  },
+  {
+   "total": 0,
+   "tiles": 16,
+   "pages": 0
+  },
+  {
+   "total": 16,
+   "tiles": 16,
+   "pages": 1
+  },
+  {
+   "total": 17,
+   "tiles": 16,
+   "pages": 2
+  },
+  {
+   "total": 5,
+   "tiles": 1,
+   "pages": 5
+  },
+  {
+   "total": 3,
+   "tiles": 0,
+   "pages": 0
+  }
+ ],
+ "next": [
+  {
+   "page": 0,
+   "pages": 8,
+   "next": 1
+  },
+  {
+   "page": 1,
+   "pages": 8,
+   "next": 2
+  },
+  {
+   "page": 7,
+   "pages": 8,
+   "next": 8
+  },
+  {
+   "page": 8,
+   "pages": 8,
+   "next": 1
+  },
+  {
+   "page": 9,
+   "pages": 8,
+   "next": 1
+  },
+  {
+   "page": 3,
+   "pages": 0,
+   "next": 0
+  }
+ ],
+ "list": [
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": null,
+   "page": 1,
+   "tiles": 2,
+   "cameras": [
+    9,
+    3
+   ]
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": null,
+   "page": 2,
+   "tiles": 2,
+   "cameras": [
+    7,
+    1
+   ]
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": null,
+   "page": 3,
+   "tiles": 2,
+   "cameras": [
+    5,
+    2
+   ]
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": null,
+   "page": 4,
+   "tiles": 2,
+   "cameras": [
+    8
+   ]
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": [
+    3,
+    1,
+    2,
+    8,
+    9
+   ],
+   "page": 1,
+   "tiles": 2,
+   "cameras": [
+    9,
+    3
+   ]
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": [
+    3,
+    1,
+    2,
+    8,
+    9
+   ],
+   "page": 2,
+   "tiles": 2,
+   "cameras": [
+    1,
+    2
+   ]
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": [
+    3,
+    1,
+    2,
+    8,
+    9
+   ],
+   "page": 3,
+   "tiles": 2,
+   "cameras": [
+    8
+   ]
+  }
+ ],
+ "listTotals": [
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": null,
+   "total": 7
+  },
+  {
+   "ids": [
+    9,
+    3,
+    7,
+    1,
+    5,
+    2,
+    8
+   ],
+   "online": [
+    3,
+    1,
+    2,
+    8,
+    9
+   ],
+   "total": 5
+  }
+ ],
+ "prefetch": [
+  {
+   "seconds": 60,
+   "at": 10
+  },
+  {
+   "seconds": 20,
+   "at": 10
+  },
+  {
+   "seconds": 19,
+   "at": 9
+  },
+  {
+   "seconds": 10,
+   "at": 5
+  },
+  {
+   "seconds": 600,
+   "at": 10
+  }
+ ],
+ "validate": [
+  {
+   "settings": {
+    "source": "all",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": true
+  },
+  {
+   "settings": {
+    "source": "all",
+    "seconds": 9,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "all",
+    "seconds": 601,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "all",
+    "seconds": 10.5,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "group",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "group",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true,
+    "groupId": 4
+   },
+   "valid": true
+  },
+  {
+   "settings": {
+    "source": "location",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true,
+    "locationId": 2
+   },
+   "valid": true
+  },
+  {
+   "settings": {
+    "source": "location",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "list",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true,
+    "ids": []
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "list",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true,
+    "ids": [
+     3,
+     1
+    ]
+   },
+   "valid": true
+  },
+  {
+   "settings": {
+    "source": "list",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true,
+    "ids": [
+     3,
+     3
+    ]
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "list",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true,
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     140,
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     171,
+     172,
+     173,
+     174,
+     175,
+     176,
+     177,
+     178,
+     179,
+     180,
+     181,
+     182,
+     183,
+     184,
+     185,
+     186,
+     187,
+     188,
+     189,
+     190,
+     191,
+     192,
+     193,
+     194,
+     195,
+     196,
+     197,
+     198,
+     199,
+     200,
+     201
+    ]
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "nope",
+    "seconds": 60,
+    "skipOffline": true,
+    "pauseOnUse": true
+   },
+   "valid": false
+  },
+  {
+   "settings": {
+    "source": "all",
+    "seconds": 60,
+    "skipOffline": "yes",
+    "pauseOnUse": true
+   },
+   "valid": false
+  }
+ ],
+ "clocks": [
+  {
+   "seconds": 20,
+   "pauseOnUse": true,
+   "steps": [
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 18,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 17,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 16,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 15,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 14,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 13,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 12,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 11,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "prefetch",
+     "secondsLeft": 10,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 9,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 8,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 7,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 6,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 5,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 4,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 3,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 2,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 1,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "switch",
+     "secondsLeft": 20,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "touch",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 20
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 19
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 18
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 17
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 16
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 15
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 14
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 13
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 12
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 11
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 10
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 9
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 8
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 7
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 6
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 5
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 4
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 3
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 2
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "use",
+     "resumeIn": 1
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "pause",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "touch",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "manual",
+     "resumeIn": 0
+    },
+    {
+     "event": "resume",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 18,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "restart",
+     "due": "",
+     "secondsLeft": 20,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 19,
+     "paused": "",
+     "resumeIn": 0
+    }
+   ]
+  },
+  {
+   "seconds": 10,
+   "pauseOnUse": false,
+   "steps": [
+    {
+     "event": "touch",
+     "due": "",
+     "secondsLeft": 10,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 9,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 8,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 7,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "",
+     "secondsLeft": 6,
+     "paused": "",
+     "resumeIn": 0
+    },
+    {
+     "event": "tick",
+     "due": "prefetch",
+     "secondsLeft": 5,
+     "paused": "",
+     "resumeIn": 0
+    }
+   ]
+  }
+ ]
+}

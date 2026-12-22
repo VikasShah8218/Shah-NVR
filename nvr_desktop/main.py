@@ -101,6 +101,7 @@ def build_app():
     from app.features.groups.tree_store import LiveGroupsStore, ManageGroupsStore, PickerGroupsStore
     from app.features.hierarchy.store import LocationsStore
     from app.features.hierarchy.tree_store import LiveLocationsStore, ManageLocationsStore, PickerLocationsStore
+    from app.features.live.screens import ScreensStore
     from app.features.live.store import LiveStore
     from app.features.live.ptz_store import PtzStore
     from app.features.live.ptz_ws_store import PtzWsStore
@@ -152,6 +153,10 @@ def build_app():
     sync = SyncStore(ctx, cameras, nodes, playback)  # synchronized multi-camera playback
     ext_videos = ExtVideoStore(ctx)  # External videos (ENS meeting recordings)
     field = FieldStore(ctx)  # Field streams (phones / drones / body cams)
+    live = LiveStore(ctx, cameras, nodes)
+    # pop-out Live windows (docs/CUSTOM_GRID_PLAN.md Phase 3): one LiveStore per extra window, own camera list
+    screens = ScreensStore(ctx, live, lambda slot: LiveStore(ctx, cameras, nodes, slot=slot),
+                           lambda: LiveCamerasStore(ctx, poll=False))
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -182,7 +187,8 @@ def build_app():
         "Encoder": EncoderStore(ctx, cameras),
         "NodeDetail": NodeDetailStore(ctx, cameras, nodes),
         "Assignments": AssignmentsStore(ctx),
-        "Live": LiveStore(ctx, cameras, nodes),
+        "Live": live,
+        "Screens": screens,
         "Ptz": PtzStore(ctx),
         "PtzWs": PtzWsStore(ctx, cameras, nodes),
         "Playback": playback,
@@ -261,6 +267,8 @@ def main() -> int:
     apply_window_chrome(window)
     restore_window(window, singletons["Prefs"])
     qt_app.aboutToQuit.connect(lambda: save_window(window, singletons["Prefs"]))
+    # the pop-out Live windows are written for the next start before QML (and the windows) go away
+    qt_app.aboutToQuit.connect(singletons["Screens"].flush)
     singletons["Auth"].start()
     code = qt_app.exec()
     # Orderly shutdown: destroy QML (and with it every video player) while Python is fully alive,

@@ -1,10 +1,11 @@
 import Hls from "hls.js"
 import { Loader2, Pause, RotateCw, VideoOff, Volume2, VolumeX } from "lucide-react"
 import type { CSSProperties } from "react"
-import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { useLive } from "@/api/queries"
 import type { LiveInfo } from "@/api/types"
 import { useSettings, type LiveProtocol } from "@/lib/settings"
+import { AUDIO_FOCUS_EVENT } from "@/lib/screens"
 import { saveFrame } from "@/lib/snapshot"
 import { cn } from "@/lib/utils"
 import { noPictureLimitMs, pushEvent, WATCHDOG_INTERVAL_MS } from "./watchdog"
@@ -23,7 +24,6 @@ export interface PlayerInfo {
 }
 
 const EMPTY: PlayerInfo = { protocol: null, phase: "loading", width: 0, height: 0, delayMs: null, error: null }
-const AUDIO_FOCUS_EVENT = "shah-nvr:live-audio-focus"
 
 /** Pick the stream URLs for `profile`, falling back to the camera's first stream. */
 export function pickStream(live: LiveInfo | undefined, profile: string) {
@@ -92,6 +92,31 @@ export function LivePlayer({
   const webrtcUrl = withoutToken(stream?.webrtc)
   const hlsUrl = withoutToken(stream?.hls)
   const events = useRef<string[]>([]) // recent player steps, logged when the watchdog fires (diagnosis)
+  // Hold last frame (docs/CUSTOM_GRID_PLAN.md Phase 2): when the tile's camera changes (camera tour, ‹ ›), the old
+  // picture stays on a canvas until the new stream plays (max 5 s), so a page switch never flashes black.
+  const holdRef = useRef<HTMLCanvasElement>(null)
+  const shownCamera = useRef(cameraId)
+  const [holding, setHolding] = useState(false)
+  useLayoutEffect(() => { // layout effect: runs before the player effect's cleanup drops the old stream
+    if (shownCamera.current === cameraId) return
+    shownCamera.current = cameraId
+    const video = videoRef.current
+    const canvas = holdRef.current
+    if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return
+    try {
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+      canvas.getContext("2d")?.drawImage(video, 0, 0)
+      setHolding(true)
+    } catch {
+      setHolding(false) // no frame to keep: the normal "Connecting…" shows
+    }
+  }, [cameraId])
+  useEffect(() => {
+    if (!holding) return
+    const t = window.setTimeout(() => setHolding(false), 5000)
+    return () => window.clearTimeout(t)
+  }, [holding])
   const startedAt = useRef(0) // when the current connection attempt started (step times are relative to it)
 
   /** ↻: drop the connection and start a fresh one now (preferred protocol, no backoff). */
@@ -324,6 +349,7 @@ export function LivePlayer({
   }
 
   const onPlaying = () => {
+    setHolding(false)
     pushEvent(events.current, "playing", performance.now() - startedAt.current)
     failures.current = 0
     setInfo((i) => ({ ...i, phase: "playing", error: null, width: videoRef.current?.videoWidth ?? 0, height: videoRef.current?.videoHeight ?? 0 }))
@@ -332,7 +358,7 @@ export function LivePlayer({
     setInfo((i) => ({ ...i, width: videoRef.current?.videoWidth ?? 0, height: videoRef.current?.videoHeight ?? 0 }))
 
   const liveError = live.error ? (live.error as Error).message : null
-  const showSpinner = !liveError && info.phase === "loading" && !suspended
+  const showSpinner = !liveError && info.phase === "loading" && !suspended && !holding
   const errorText = suspended ? null : (liveError ?? (info.phase === "error" ? info.error : null))
 
   return (
@@ -347,6 +373,11 @@ export function LivePlayer({
         onPlaying={onPlaying}
         onResize={onResize}
       />
+      <canvas ref={holdRef} aria-hidden data-testid="live-hold-frame"
+        className={cn("pointer-events-none absolute inset-0 size-full object-contain", (!holding || !!errorText) && "hidden")} style={videoStyle} />
+      {holding && !errorText && (
+        <Loader2 className="pointer-events-none absolute right-2 bottom-2 size-4 animate-spin text-white/70" />
+      )}
       {showSpinner && (
         <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">
           <span className="flex items-center gap-2">

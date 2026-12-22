@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { PageHeader } from "@/components/common"
+import { ConfirmDialog, PageHeader } from "@/components/common"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Perm, PERM_LABELS, summaryText } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
 import { type LiveProtocol, type NodeAccessPreference, useSettings } from "@/lib/settings"
+import { closeScreen, screensOverCap, useScreens } from "@/lib/screens"
 import { LicenseTab } from "@/features/license/LicenseTab"
 import { AboutCard } from "./AboutCard"
 import { IntegrationsTab } from "./IntegrationsTab"
@@ -68,6 +69,62 @@ function AccountCard() {
           )}
         </div>
       </CardContent>
+    </Card>
+  )
+}
+
+/** Pop-out Live windows for more monitors (docs/CUSTOM_GRID_PLAN.md §11): off by default, per browser. */
+function ExtraWindowsCard() {
+  const { settings, update } = useSettings()
+  const screens = useScreens()
+  const [lowering, setLowering] = useState<{ to: number; close: number[] } | null>(null)
+  const choose = (to: number) => {
+    const close = screensOverCap(to)
+    if (close.length > 0) setLowering({ to, close })
+    else update({ liveExtraWindows: to })
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Live on more screens</CardTitle>
+        <CardDescription>Pop a Live grid out into its own window and move it to another monitor.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <Label>Extra Live windows</Label>
+            <p className="text-xs text-muted-foreground">
+              {settings.liveExtraWindows > 0 ? `Live shows a Pop out button. ${screens.open} open now.` : "Off: Live has no Pop out button."}
+            </p>
+          </div>
+          <Select value={String(settings.liveExtraWindows)} onValueChange={(v) => choose(Number(v))}>
+            <SelectTrigger className="w-full sm:w-32" data-testid="setting-extra-windows">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">Off</SelectItem>
+              {[1, 2, 3, 4].map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
+          Each extra window can play up to 16 more cameras. How smooth the video stays depends on this PC&apos;s processor,
+          graphics card and network. On a weak PC, video may stutter or freeze. Small tiles use the low-resolution stream.
+        </p>
+      </CardContent>
+      <ConfirmDialog
+        open={lowering != null}
+        onOpenChange={(o) => !o && setLowering(null)}
+        title={`Close ${lowering?.close.length ?? 0} Live window${lowering?.close.length === 1 ? "" : "s"}?`}
+        description="More windows are open than the new setting allows. The newest ones close."
+        confirmLabel="Close them"
+        onConfirm={() => {
+          if (!lowering) return
+          lowering.close.forEach(closeScreen)
+          update({ liveExtraWindows: lowering.to })
+          setLowering(null)
+        }}
+      />
     </Card>
   )
 }
@@ -229,6 +286,8 @@ function BrowserSettings() {
           </div>
         </CardContent>
       </Card>
+
+      <ExtraWindowsCard />
 
       <AboutCard />
 

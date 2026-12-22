@@ -356,12 +356,12 @@ def test_live_grid_is_kept_per_user(tmp_path, monkeypatch):
 
     prefs = Preferences()
     prefs._store = QSettings(str(tmp_path / "prefs.ini"), QSettings.Format.IniFormat)
-    prefs.save_live_layout(9, [1, 2] + [None] * 14)
+    prefs.save_live_layout("3x3", [1, 2] + [None] * 14)
     prefs.set_profile("server-7")
-    assert prefs.live_layout() == (4, [None] * 16)  # a new user starts empty
-    prefs.save_live_layout(1, [5] + [None] * 15)
+    assert prefs.live_layout() == ("2x2", [None] * 16)  # a new user starts empty
+    prefs.save_live_layout("1", [5] + [None] * 15)
     prefs.set_profile("")
-    assert prefs.live_layout()[0] == 9  # auth off: the shared grid as before
+    assert prefs.live_layout()[0] == "3x3"  # auth off: the shared grid as before
 
 
 def test_a_second_launch_activates_the_first(monkeypatch):

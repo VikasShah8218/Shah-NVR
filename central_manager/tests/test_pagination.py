@@ -57,6 +57,29 @@ def test_camera_options_are_small_rows():
                                   "kind": "fixed", "field_state": None}]
 
 
+def test_camera_options_online_only():
+    """Live camera tour "skip offline": only cameras with a stream recording, streaming or idle; total and pages follow."""
+    from app.cameras.models import CameraStream, StreamStatus
+
+    with _client() as client:
+        rec, idle, off, disabled, live = _seed(client, ["A rec", "B idle", "C off", "D disabled", "E live"])
+        client.patch(f"/api/v1/cameras/{disabled}", json={"enabled": False})
+
+        async def set_status():
+            for cam, st in ((rec, StreamStatus.RECORDING), (idle, StreamStatus.IDLE), (off, StreamStatus.CONNECTING),
+                            (disabled, StreamStatus.RECORDING), (live, StreamStatus.STREAMING)):
+                await CameraStream.filter(camera_id=cam).update(status=st)
+
+        client.portal.call(set_status)
+        opts = lambda **p: client.get("/api/v1/cameras/options", params=p).json()
+        everything = opts(enabled=True, online=True)
+        assert [c["name"] for c in everything["items"]] == ["A rec", "B idle", "E live"] and everything["total"] == 3
+        page2 = opts(enabled=True, online=True, limit=2, offset=2)
+        assert [c["name"] for c in page2["items"]] == ["E live"] and page2["total"] == 3
+        assert [c["name"] for c in opts(online=True, ids=f"{live},{off},{rec}")["items"]] == ["A rec", "E live"]
+        assert opts(enabled=True)["total"] == 4  # without the flag nothing changes
+
+
 def test_alerts_are_paged_danger_first_with_counts():
     with _client() as client:
         ids = _seed(client, ["B cam", "A cam", "C cam"])  # no nodes: all three are unassigned (danger)

@@ -10,6 +10,9 @@ import "../../video"
 // (name, REC, profile, menu), selection ring, drop target and the empty-tile hint.
 Rectangle {
     id: tile
+    objectName: "liveTile"
+    // the Live window this belongs to: the main one (Live) or a pop-out (Screens.storeFor(slot), Phase 3)
+    property var liveStore: Live
 
     required property int index
     property var cameraId: null         // null = empty tile
@@ -23,15 +26,16 @@ Rectangle {
         Cameras.revision // re-evaluate when the camera cache changes (tiles are tracked by LiveStore)
         return cameraId ? Cameras.byId(cameraId) : null
     }
-    readonly property bool selected: Live.selected === index
+    readonly property bool selected: liveStore.selected === index
     property string protocolOverride: "" // "" = same as the grid
     readonly property string protocol: protocolOverride || gridProtocol
-    // Fixed policy: one-up uses main; every multi-camera grid uses sub when present.
-    readonly property string profile: camera && Live.layout > 1
+    // Big tiles (more than a quarter of the grid, e.g. layout 1, the big tile of 1 + 5) play main; the others use
+    // sub when the camera has one (docs/CUSTOM_GRID_PLAN.md D4).
+    readonly property string profile: camera && !(liveStore.bigTiles[index] ?? false)
         && camera.streams.some(s => s.profile === "sub") ? "sub" : "main"
     readonly property var urls: {
-        Live.urlsRevision // re-evaluate when the URLs refresh
-        return cameraId ? Live.sources(cameraId, profile, protocol) : ({})
+        liveStore.urlsRevision // re-evaluate when the URLs refresh
+        return cameraId ? liveStore.sources(cameraId, profile, protocol) : ({})
     }
     readonly property bool recording: !!camera && camera.streams.some(s => s.record && s.status === "RECORDING")
     // event recording mode, waiting for an event (docs/EVENT_RECORDING_PLAN.md E7)
@@ -53,8 +57,8 @@ Rectangle {
             fallbackSource: tile.camera ? tile.urls.fallback ?? "" : ""
             waitingText: tile.urls.error ? tile.urls.error : "Loading stream URLs…"
             suspended: tile.suspended
-            showInfo: hover.hovered || Live.layout <= 4
-            player.muted: Live.activeAudioCameraId !== tile.cameraId
+            showInfo: hover.hovered || liveStore.tileCount <= 4
+            player.muted: liveStore.activeAudioCameraId !== tile.cameraId
             player.volume: Prefs.liveVolume
         }
     }
@@ -92,7 +96,7 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
-        onClicked: Live.select(tile.index)
+        onClicked: liveStore.select(tile.index)
         onDoubleClicked: if (tile.camera) tile.expand(tile.cameraId)
     }
 
@@ -160,11 +164,11 @@ Rectangle {
                 font.pixelSize: Theme.textXs
             }
             AppButton {
-                visible: Auth.allowed["7"] === true && (hover.hovered || Live.activeAudioCameraId === tile.cameraId) && (tile.urls.audio_state === "available" || tile.urls.audio_state === "advertised_not_observed")
+                visible: Auth.allowed["7"] === true && (hover.hovered || liveStore.activeAudioCameraId === tile.cameraId) && (tile.urls.audio_state === "available" || tile.urls.audio_state === "advertised_not_observed")
                 variant: "ghost"; size: "icon"; implicitWidth: 24; implicitHeight: 24
-                iconName: Live.activeAudioCameraId === tile.cameraId ? "volume-2" : "volume-x"
-                tip: Live.activeAudioCameraId === tile.cameraId ? "Mute audio" : "Listen to this camera"
-                onClicked: Live.toggleAudio(tile.cameraId)
+                iconName: liveStore.activeAudioCameraId === tile.cameraId ? "volume-2" : "volume-x"
+                tip: liveStore.activeAudioCameraId === tile.cameraId ? "Mute audio" : "Listen to this camera"
+                onClicked: liveStore.toggleAudio(tile.cameraId)
             }
             RefreshButton {
                 objectName: "tileRefresh"
@@ -182,7 +186,10 @@ Rectangle {
                 iconName: "ellipsis-vertical"
                 implicitWidth: 24
                 implicitHeight: 24
-                onClicked: menu.popup(menuButton, menuButton.width - menu.width, menuButton.height + 4)
+                onClicked: {
+                    liveStore.touch()  // using the grid pauses a tour
+                    menu.popup(menuButton, menuButton.width - menu.width, menuButton.height + 4)
+                }
             }
         }
     }
@@ -201,9 +208,9 @@ Rectangle {
         anchors.fill: parent
         keys: ["camera", "group", "location"]
         // a camera goes into this tile; a group / location fills the grid with its cameras (Play group / location)
-        onDropped: drop => drop.source.kind === "group" ? Live.playGroup(drop.source.groupId, drop.source.label)
-                         : drop.source.kind === "location" ? Live.playLocation(drop.source.locationId, drop.source.label)
-                         : Live.place(drop.source.cameraId, tile.index)
+        onDropped: drop => drop.source.kind === "group" ? liveStore.playGroup(drop.source.groupId, drop.source.label)
+                         : drop.source.kind === "location" ? liveStore.playLocation(drop.source.locationId, drop.source.label)
+                         : liveStore.place(drop.source.cameraId, tile.index)
     }
 
     AppMenu {
@@ -224,7 +231,7 @@ Rectangle {
             text: "Snapshot"
             iconName: "image-down"
             onTriggered: {
-                const path = Live.snapshotPath(tile.camera.name)
+                const path = liveStore.snapshotPath(tile.camera.name)
                 if (tile.video && tile.video.player.playState === "playing" && tile.video.player.screenshot(path))
                     Toasts.success("Snapshot saved to " + path)
                 else
@@ -246,7 +253,7 @@ Rectangle {
         }
         AppMenuItem { text: "Camera details"; iconName: "external-link"; onTriggered: Router.go("camera", tile.cameraId) }
         MenuSeparator {}
-        AppMenuItem { text: "Remove from view"; iconName: "x"; onTriggered: Live.clearTile(tile.index) }
+        AppMenuItem { text: "Remove from view"; iconName: "x"; onTriggered: liveStore.clearTile(tile.index) }
     }
 
     component MenuSectionLabel: Text {

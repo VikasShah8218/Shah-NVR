@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { lazy } from "react"
+import { lazy, Suspense } from "react"
 import { BrowserRouter, Route, Routes } from "react-router"
+import { Loading } from "@/components/common"
 import { AppLayout } from "@/components/layout/AppLayout"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -31,6 +32,7 @@ const FieldStreamsPage = lazy(() => import("@/features/field/FieldStreamsPage").
 const AuditPage = lazy(() => import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })))
 const EventsPage = lazy(() => import("@/features/events/EventsPage").then((m) => ({ default: m.EventsPage })))
 const SchedulesPage = lazy(() => import("@/features/schedules/SchedulesPage").then((m) => ({ default: m.SchedulesPage })))
+const ScreenPage = lazy(() => import("@/features/live/ScreenPage").then((m) => ({ default: m.ScreenPage })))
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })))
 
 const queryClient = new QueryClient({
@@ -46,6 +48,8 @@ export default function App() {
             {/* sign-in gate: when central requires it, nothing below renders before sign-in */}
             <AuthProvider>
               <Routes>
+                {/* pop-out Live window: no menu (docs/CUSTOM_GRID_PLAN.md §11.3) */}
+                <Route path="live/screen/:slot" element={<RequirePerm any={[Perm.LIVE]}><Suspense fallback={<div className="grid h-dvh place-items-center"><Loading /></div>}><ScreenPage /></Suspense></RequirePerm>} />
                 <Route element={<AppLayout />}>
                   <Route index element={<HomeRoute perms={[Perm.DASHBOARD]}><DashboardPage /></HomeRoute>} />
                   <Route path="live" element={<RequirePerm any={[Perm.LIVE]}><LivePage /></RequirePerm>} />

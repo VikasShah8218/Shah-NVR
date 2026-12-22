@@ -721,6 +721,132 @@ Item {
             assert first.property("cameraName") == "Gate renamed"
             assert texts().count("Gate renamed") >= 2  # list AND existing tile
 
+            # Custom grids (docs/CUSTOM_GRID_PLAN.md Phase 1): any layout moves the same 16 tiles (never re-created,
+            # so playing tiles never reconnect); the editor and the views menu load.
+            from shiboken6 import getCppPointer
+            live_store = stores["Live"]
+
+            def live_tiles():
+                return [o for o in walk(window) if o.objectName() == "liveTile"]
+
+            before = {getCppPointer(o)[0] for o in live_tiles()}
+            assert len(before) == 16, len(before)
+            live_store.setLayoutId("1+5")
+            settle()
+            tiles_now = live_tiles()
+            assert {getCppPointer(o)[0] for o in tiles_now} == before  # same 16 objects
+            shown = sorted((o for o in tiles_now if o.property("visible")), key=lambda o: o.property("index"))
+            assert len(shown) == 6 and shown[0].property("width") > 1.8 * shown[1].property("width") > 0
+            assert shown[0].property("profile") == "main"  # big tile: main stream
+            assert window.grabWindow().save(str(output / "live-1+5.png"))
+            assert live_store.saveLayout({"name": "Corridor pair", "cols": 2, "rows": 1,
+                                          "tiles": [[0, 0, 1, 1], [0, 1, 1, 1]]}) == ""
+            assert live_store.saveView("Gate view") == ""
+            settle()
+            assert visible("livelayoutPicker") and visible("liveViewsMenu"), texts()
+            assert "Gate view" in texts() and "Corridor pair" in texts(), texts()
+            assert sum(1 for o in live_tiles() if o.property("visible")) == 2
+            assert {getCppPointer(o)[0] for o in live_tiles()} == before
+            for name in ("livelayoutPicker", "liveViewsMenu"):  # open each dropdown once (bindings of the popups)
+                button = next(o for o in walk(window) if o.objectName() == name)
+                QMetaObject.invokeMethod(button, "clicked")
+                settle()
+                assert window.grabWindow().save(str(output / f"{name}.png"))
+                QMetaObject.invokeMethod(button, "clicked")
+                settle()
+            editor = window.findChild(QObject, "layoutEditor")
+            QMetaObject.invokeMethod(editor, "openNew")
+            settle()
+            assert editor.property("opened") and editor.property("cols") == 2 and len(editor.property("tiles").toVariant()) == 2
+            assert window.grabWindow().save(str(output / "live-layout-editor.png"))
+            QMetaObject.invokeMethod(editor, "close")
+            live_store.setLayoutId("2x2")
+            settle()
+            assert window.grabWindow().save(str(output / "live-custom-grid.png"))
+
+            # Camera tour (docs/CUSTOM_GRID_PLAN.md Phase 2): a 10 s tour over a fake two-page list moves the cameras
+            # through the same 16 tiles; the toolbar shows the tour; the settings dialog loads.
+            pages = {1: [1, 2], 2: [2, 1]}
+            live_store._tour_loader = lambda page: (lambda: (page, pages[page], 8, None))  # 8 cameras, 4 tiles
+            live_store.fetch = lambda name, fn, on_ok, track_error=True, on_err=None: \
+                on_ok(fn()) if name.startswith("tour-") else None
+            assert live_store.startTour({"source": "all", "seconds": 10, "skipOffline": True, "pauseOnUse": True}) == ""
+            settle()
+            assert live_store.touring and live_store.tourPages == 2 and live_store._tour_timer.isActive()
+            assert visible("tourChip") and visible("tourStop") and not visible("tourStart"), texts()
+            assert live_store.tiles[:2] == [1, 2]
+            for _ in range(10):
+                live_store._tour_tick()
+            settle()
+            assert live_store.tourPage == 2 and live_store.tiles[:2] == [2, 1], live_store.tiles
+            assert {getCppPointer(o)[0] for o in live_tiles()} == before  # the same 16 tiles, never re-created
+            assert any(isinstance(t, str) and "page 2 / 2" in t for t in texts()), texts()
+            assert window.grabWindow().save(str(output / "live-tour.png"))
+            tour_settings = window.findChild(QObject, "tourSettingsDialog")
+            QMetaObject.invokeMethod(tour_settings, "openWith", Q_ARG("QVariant", ""))
+            settle()
+            assert tour_settings.property("opened") and tour_settings.property("seconds") == 10
+            assert window.grabWindow().save(str(output / "live-tour-settings.png"))
+            QMetaObject.invokeMethod(tour_settings, "close")
+            live_store.stopTour()
+            settle()
+            assert not live_store.touring and visible("tourStart")
+            del live_store.fetch, live_store._tour_loader
+
+            # Pop-out Live windows (docs/CUSTOM_GRID_PLAN.md Phase 3): off by default; Pop out moves the grid into a
+            # window of its own (16 more tiles); a view opens in a second one (48 tiles in all); a layout switch in
+            # a pop-out moves its tiles without re-creating them; closing frees the players, then the window goes.
+            from PySide6.QtGui import QGuiApplication
+            screens = stores["Screens"]
+            assert not visible("livePopOut") and screens.allowedWindows == 0
+            screens.setAllowed(2)
+            live_store.place(1, 0)
+            settle()
+            assert visible("livePopOut"), texts()
+
+            def screen_windows():
+                return [w for w in QGuiApplication.topLevelWindows() if w.objectName() == "screenWindow"]
+
+            def tiles_in(win):
+                return [o for o in walk(win) if o.objectName() == "liveTile"]
+
+            assert screens.popOut() == ""
+            settle()
+            assert len(screen_windows()) == 1 and live_store.onView == [], screen_windows()
+            pop_window = screen_windows()[0]
+            assert pop_window.property("title").startswith("Live 2 · ") and pop_window.isVisible()
+            pop_store = screens.storeFor(2)
+            assert pop_store.onView and pop_store.onView[0] == 1, pop_store.onView  # what the main grid showed
+            gate_view = next(v["id"] for v in live_store.views if v["name"] == "Gate view")
+            assert screens.openView(gate_view) == ""
+            settle()
+            windows_now = screen_windows()
+            assert len(windows_now) == 2
+            counts = [len(live_tiles())] + [len(tiles_in(w)) for w in windows_now]
+            assert len({getCppPointer(o)[0] for w in [window, *windows_now] for o in tiles_in(w)}) == 48, counts
+            pop_tiles = {getCppPointer(o)[0] for o in tiles_in(pop_window)}
+            pop_store.setLayoutId("1+5")
+            settle()
+            assert {getCppPointer(o)[0] for o in tiles_in(pop_window)} == pop_tiles  # same 16, not re-created
+            assert sum(1 for o in tiles_in(pop_window) if o.property("visible")) == 6
+            assert pop_window.grabWindow().save(str(output / "live-popout.png"))
+            assert screens.popOut().startswith("All 2 extra Live windows are open")
+            settle()
+            assert window.grabWindow().save(str(output / "live-after-popout.png"))
+            pop_window.close()  # tiles pause, players are freed one per frame, then Screens.close
+            for _ in range(100):
+                if screens.openCount == 1:
+                    break
+                settle()
+            settle()
+            assert screens.openCount == 1 and screens.openSlots == [3] and len(screen_windows()) == 1
+            assert not pop_store.active
+            screens.closeAll()
+            settle()
+            assert screen_windows() == [] and [s["slot"] for s in stores["Prefs"].live_screens()] == [3]
+            screens.setAllowed(0)
+            settle()
+
             # Device tab, including nullable device fields, and all camera-detail tabs.
             detail = stores["CameraDetail"]
             router.go("camera", 1, {"tab": "device"})
@@ -965,6 +1091,7 @@ Item {
             router.go("settings")
             settle()
             assert visible("accountCard") and "Live view" in texts() and "Playback" in texts(), texts()
+            assert visible("extraLiveWindows") and "Extra Live windows" in texts(), texts()
             assert window.grabWindow().save(str(output / "settings-account.png"))
             # About card + sidebar line (docs/VERSIONING_PLAN.md V1)
             stores["About"]._set("1.0.0 (61c3017)", "2026-12-19T10:00:00Z")

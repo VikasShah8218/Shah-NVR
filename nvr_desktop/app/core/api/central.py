@@ -186,10 +186,13 @@ class CentralApi:
     def camera_options(self, *, q: str | None = None, enabled: bool | None = None, node_id: int | None = None,
                        limit: int = 50, offset: int = 0, group_id: int | None = None, ungrouped: bool = False,
                        recursive: bool = False, location_node_id: int | None = None, location_direct: bool = False,
-                       unplaced: bool = False) -> tuple[list[CameraOption], int]:
-        """Small searchable camera rows for pickers, the live sidebar and the group tree. Returns (rows, total)."""
+                       unplaced: bool = False, ids: list[int] | None = None,
+                       online: bool = False) -> tuple[list[CameraOption], int]:
+        """Small searchable camera rows for pickers, the live sidebar and the group tree. Returns (rows, total).
+        `ids`: only these cameras (max 200); `online`: only cameras with a stream that is up (camera tour)."""
         params = _clean({"q": (q or "").strip(), "enabled": enabled, "node_id": node_id, "limit": limit,
-                         "offset": offset,
+                         "offset": offset, "ids": ",".join(map(str, ids)) if ids else None,
+                         "online": True if online else None,
                          **_scope(group_id, ungrouped, recursive, location_node_id, location_direct, unplaced)})
         return _page(self._request("GET", "/api/v1/cameras/options", params=params), CameraOption)
 
