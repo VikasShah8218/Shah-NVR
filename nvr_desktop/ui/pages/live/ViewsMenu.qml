@@ -8,6 +8,8 @@ import "../../components"
 // Saved views of the Live toolbar (docs/CUSTOM_GRID_PLAN.md Phase 1): a view = layout + the camera in each tile +
 // the played group / location. Click = show it (the view itself never changes); "Update" writes the grid into the
 // view last opened; Save view… / Rename… / Delete…
+// A view can carry a camera tour (Phase 2): ▶ marks it, opening it starts the tour; "Save view" while a tour runs
+// offers "Include the tour" (on by default).
 AppButton {
     id: menu
     objectName: "liveViewsMenu"
@@ -80,6 +82,11 @@ AppButton {
                         anchors.rightMargin: 4
                         spacing: 8
                         Icon { name: row.current ? "check" : ""; size: 14; color: Theme.primary; Layout.preferredWidth: 14 }
+                        Icon {
+                            objectName: "viewTourMark"
+                            visible: row.modelData.tour
+                            name: "play"; size: 12; color: Theme.primary
+                        }
                         LayoutThumb {
                             layout: Live.layoutById(row.modelData.layoutId) ?? Live.layoutById("4x4")
                             active: row.current
@@ -93,6 +100,7 @@ AppButton {
                             AppText {
                                 text: row.modelData.cameras + (row.modelData.cameras === 1 ? " camera" : " cameras")
                                       + (row.modelData.scopeName ? " · " + row.modelData.scopeName : "")
+                                      + (row.modelData.tour ? " · tour every " + Live.formatSeconds(row.modelData.tourSeconds) : "")
                                 variant: "small"
                                 Layout.fillWidth: true
                             }
@@ -148,6 +156,7 @@ AppButton {
 
         function openSave() {
             viewId = ""
+            includeTour.checked = true
             error = ""
             nameField.text = ""
             open()
@@ -161,7 +170,8 @@ AppButton {
             nameField.forceActiveFocus()
         }
         function submit() {
-            error = viewId === "" ? Live.saveView(nameField.text) : Live.renameView(viewId, nameField.text)
+            error = viewId === "" ? Live.saveView(nameField.text, Live.touring && includeTour.checked)
+                                  : Live.renameView(viewId, nameField.text)
             if (error === "")
                 close()
         }
@@ -180,6 +190,14 @@ AppButton {
                 placeholderText: "e.g. Main gate"
                 maximumLength: 40
                 onAccepted: nameDialog.submit()
+            }
+            AppCheckBox {
+                id: includeTour
+                objectName: "viewIncludeTour"
+                visible: nameDialog.viewId === "" && Live.touring
+                text: "Include the tour (" + Live.tourLabel + ", every " + Live.formatSeconds(Live.tourSettings.seconds) + ")"
+                checked: true
+                Layout.topMargin: 4
             }
             AppText { visible: nameDialog.error !== ""; text: nameDialog.error; color: Theme.danger; Layout.fillWidth: true }
         }

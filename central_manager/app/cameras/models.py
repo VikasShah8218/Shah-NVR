@@ -18,6 +18,10 @@ class StreamStatus(str, Enum):
     EVENT_STANDBY = "EVENT_STANDBY"  # event mode, no event now: chunks are held on the node, kept only around events
 
 
+# A camera counts as online when one of its streams is in one of these (group tree counts, Live "skip offline").
+ONLINE_STATUSES = (StreamStatus.RECORDING, StreamStatus.STREAMING, StreamStatus.IDLE)
+
+
 class Camera(Model):
     id = fields.IntField(primary_key=True)
     name = fields.CharField(max_length=128)

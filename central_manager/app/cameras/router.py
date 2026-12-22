@@ -8,7 +8,7 @@ from tortoise.expressions import Q, Subquery
 from app.license.service import check_camera_slot
 from app.eventstream import producers as live
 from app.assignments.models import CameraAssignment
-from app.cameras.models import Camera, CameraStream, StreamStatus
+from app.cameras.models import ONLINE_STATUSES, Camera, CameraStream, StreamStatus
 from app.cameras.schemas import (
     CameraCreate,
     CameraOption,
@@ -153,10 +153,14 @@ async def camera_options(
     location_node_id: int | None = Query(default=None, description="Cameras at this location or anywhere below it"),
     unplaced: bool = Query(default=False, description="Only cameras on no location"),
     location_direct: bool = Query(default=False, description="With location_node_id: only cameras on that location itself"),
+    online: bool = Query(default=False, description="Only online cameras (a stream recording, streaming or idle); "
+                                                     "the Live camera tour's \"skip offline\""),
 ):
     """`id`, `name` and what a picker or a live tile needs, without the full camera (streams, ONVIF details)."""
     scope = _and(await camera_scope(group_id, ungrouped, recursive), await location_scope(location_node_id, unplaced, location_direct))
     qs = _camera_query(q, enabled, node_id, None, _parse_ids(ids), "name", scope)
+    if online:
+        qs = qs.filter(id__in=Subquery(CameraStream.filter(status__in=ONLINE_STATUSES).values("camera_id")))
     if (visible := await access.camera_q()) is not None:
         qs = qs.filter(visible)
     return await paginate(qs, page, camera_options_out)

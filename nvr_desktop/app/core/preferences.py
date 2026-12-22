@@ -11,6 +11,7 @@ import json
 from PySide6.QtCore import Property, QObject, QRect, QSettings, Signal, Slot
 
 from app.features.live import layouts
+from app.features.live.tour import clean_tour
 from app.video import gpu_preference
 from settings.settings import settings
 
@@ -200,6 +201,13 @@ class Preferences(QObject):
 
     def save_live_views(self, items: list[dict]) -> None:
         self._store.setValue(f"{self._profile}live/views", json.dumps(items))
+
+    def live_tour(self) -> dict | None:
+        """The last camera tour settings (docs/CUSTOM_GRID_PLAN.md Phase 2), or None."""
+        return clean_tour(self._json(f"{self._profile}live/tour", None))
+
+    def save_live_tour(self, settings: dict | None) -> None:
+        self._store.setValue(f"{self._profile}live/tour", json.dumps(settings))
 
     def group_tree_expanded(self, key: str) -> str:
         """Expanded group keys of one group tree (a JSON list; app/features/groups/tree_store.py)."""

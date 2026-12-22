@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import secrets
 
+from app.features.live.tour import clean_tour
+
 MAX_TILES = 16
 MAX_SIDE = 6  # columns / rows in the editor
 MAX_CUSTOM_LAYOUTS = 50
@@ -177,7 +179,7 @@ def clean_views(raw) -> list[dict]:
         seen.add(view_id)
         out.append({"id": view_id, "name": name, "layoutId": str(item.get("layoutId") or DEFAULT_LAYOUT_ID),
                     "tiles": clean_tiles(tiles, min(len(tiles), MAX_TILES)), "scope": clean_scope(item.get("scope")),
-                    "tour": item.get("tour") if isinstance(item.get("tour"), dict) else None})
+                    "tour": clean_tour(item.get("tour"))})
         if len(out) >= MAX_VIEWS:
             break
     return out

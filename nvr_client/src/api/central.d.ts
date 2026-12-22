@@ -9762,6 +9762,8 @@ export interface operations {
                 unplaced?: boolean;
                 /** @description With location_node_id: only cameras on that location itself */
                 location_direct?: boolean;
+                /** @description Only online cameras (a stream recording, streaming or idle); the Live camera tour's "skip offline" */
+                online?: boolean;
                 /** @description Rows per page */
                 limit?: number;
                 /** @description Rows to skip */

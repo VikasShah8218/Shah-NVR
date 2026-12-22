@@ -1013,6 +1013,18 @@
             "description": "With location_node_id: only cameras on that location itself"
           },
           {
+            "name": "online",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only online cameras (a stream recording, streaming or idle); the Live camera tour's \"skip offline\"",
+              "default": false,
+              "title": "Online"
+            },
+            "description": "Only online cameras (a stream recording, streaming or idle); the Live camera tour's \"skip offline\""
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,

@@ -112,6 +112,12 @@ class Prefs(QObject):
     def save_live_views(self, items):
         pass
 
+    def live_tour(self):
+        return None
+
+    def save_live_tour(self, settings):
+        pass
+
     def save_live_layout(self, layout, tiles):
         pass
 

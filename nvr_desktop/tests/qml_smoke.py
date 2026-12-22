@@ -764,6 +764,35 @@ Item {
             settle()
             assert window.grabWindow().save(str(output / "live-custom-grid.png"))
 
+            # Camera tour (docs/CUSTOM_GRID_PLAN.md Phase 2): a 10 s tour over a fake two-page list moves the cameras
+            # through the same 16 tiles; the toolbar shows the tour; the settings dialog loads.
+            pages = {1: [1, 2], 2: [2, 1]}
+            live_store._tour_loader = lambda page: (lambda: (page, pages[page], 8, None))  # 8 cameras, 4 tiles
+            live_store.fetch = lambda name, fn, on_ok, track_error=True, on_err=None: \
+                on_ok(fn()) if name.startswith("tour-") else None
+            assert live_store.startTour({"source": "all", "seconds": 10, "skipOffline": True, "pauseOnUse": True}) == ""
+            settle()
+            assert live_store.touring and live_store.tourPages == 2 and live_store._tour_timer.isActive()
+            assert visible("tourChip") and visible("tourStop") and not visible("tourStart"), texts()
+            assert live_store.tiles[:2] == [1, 2]
+            for _ in range(10):
+                live_store._tour_tick()
+            settle()
+            assert live_store.tourPage == 2 and live_store.tiles[:2] == [2, 1], live_store.tiles
+            assert {getCppPointer(o)[0] for o in live_tiles()} == before  # the same 16 tiles, never re-created
+            assert any(isinstance(t, str) and "page 2 / 2" in t for t in texts()), texts()
+            assert window.grabWindow().save(str(output / "live-tour.png"))
+            tour_settings = window.findChild(QObject, "tourSettingsDialog")
+            QMetaObject.invokeMethod(tour_settings, "openWith", Q_ARG("QVariant", ""))
+            settle()
+            assert tour_settings.property("opened") and tour_settings.property("seconds") == 10
+            assert window.grabWindow().save(str(output / "live-tour-settings.png"))
+            QMetaObject.invokeMethod(tour_settings, "close")
+            live_store.stopTour()
+            settle()
+            assert not live_store.touring and visible("tourStart")
+            del live_store.fetch, live_store._tour_loader
+
             # Device tab, including nullable device fields, and all camera-detail tabs.
             detail = stores["CameraDetail"]
             router.go("camera", 1, {"tab": "device"})

@@ -46,8 +46,12 @@ import { LayoutPicker } from "./LayoutPicker"
 import { LivePlayer } from "./LivePlayer"
 import {
   addView, type GridScope, type LiveState, readLayouts, readState, readViews, removeLayout, removeView, renameView,
-  type SavedView, stateFromView, updateView, upsertLayout, viewsUsingLayout, writeLayouts, writeState, writeViews,
+  readTour, type SavedView, stateFromView, updateView, upsertLayout, viewsUsingLayout, writeLayouts, writeState, writeTour,
+  writeViews,
 } from "./liveStore"
+import type { TourSettings } from "./tour"
+import { TourControls } from "./TourControls"
+import { useTour } from "./useTour"
 import { FieldBadge, LiveTile } from "./LiveTile"
 import { ViewsMenu } from "./ViewsMenu"
 import { PtzOverlay } from "./PtzOverlay"
@@ -96,9 +100,11 @@ export function LivePage() {
   const userKey = authEnabled && user?.id ? String(user.id) : null
   const [customLayouts, setCustomLayouts] = useState<GridLayout[]>(() => readLayouts(localStorage, userKey))
   const [views, setViews] = useState<SavedView[]>(() => readViews(localStorage, userKey))
+  const [lastTour, setLastTour] = useState<TourSettings>(() => readTour(localStorage, userKey))
   useEffect(() => {
     setCustomLayouts(readLayouts(localStorage, userKey))
     setViews(readViews(localStorage, userKey))
+    setLastTour(readTour(localStorage, userKey))
   }, [userKey])
   const [editor, setEditor] = useState<{ editing: GridLayout | null } | null>(null)
   const layout = findLayout(state.layoutId, customLayouts, FALLBACK_LAYOUT_ID)
@@ -133,7 +139,29 @@ export function LivePage() {
     }
   }, [isMobile])
 
-  const pickLayout = (layoutId: string) => save({ ...state, layoutId, page: undefined, viewId: undefined })
+  // camera tour (Phase 2): the grid shows the next cameras every N seconds; a user change of the grid stops it
+  const tour = useTour({
+    tiles: perPage,
+    hold: fullscreenCam != null,
+    apply: (ids) => {
+      const tiles: (number | null)[] = Array(16).fill(null)
+      ids.slice(0, 16).forEach((id, i) => { tiles[i] = id })
+      save({ ...state, tiles, page: undefined })
+    },
+  })
+  const startTour = (s: TourSettings, tilesPerPage = perPage) => {
+    setLastTour(s)
+    writeTour(localStorage, userKey, s)
+    setSelected(0)
+    tour.start(s, tilesPerPage)
+  }
+  /** the operator used the grid: a running tour pauses (if its setting says so) */
+  const touchTour = () => { if (tour.running) tour.touch() }
+
+  const pickLayout = (layoutId: string) => {
+    tour.stop()
+    save({ ...state, layoutId, page: undefined, viewId: undefined })
+  }
   const saveLayouts = (list: GridLayout[]) => {
     setCustomLayouts(list)
     writeLayouts(localStorage, userKey, list)
@@ -145,6 +173,8 @@ export function LivePage() {
   const openView = (v: SavedView) => {
     save(stateFromView(v))
     setSelected(0)
+    if (v.tour) startTour(v.tour, findLayout(v.layoutId, customLayouts, FALLBACK_LAYOUT_ID).tiles.length)
+    else tour.stop()
   }
 
   const visible = state.tiles.slice(0, perPage)
@@ -163,6 +193,7 @@ export function LivePage() {
   const gridPages = grid.total != null ? pageCount(grid.total, perPage) : null
   const [paging, setPaging] = useState(false)
   const showGridPage = async (page: number, scope: GridScope | undefined = state.scope) => {
+    tour.stop()
     let target = page
     if (scopeKey(scope) === scopeKey(state.scope)) {
       if (gridPages == null) return
@@ -222,6 +253,7 @@ export function LivePage() {
   }, [scopeGone])
 
   const place = (cameraId: number, index?: number) => {
+    tour.stop()
     const tiles = [...state.tiles]
     let target = index ?? (visible[selected] == null ? selected : visible.findIndex((t) => t == null))
     if (target < 0) target = selected
@@ -231,6 +263,7 @@ export function LivePage() {
     setSelected(Math.min(perPage - 1, target + 1))
   }
   const clearTile = (index: number) => {
+    touchTour()
     const tiles = [...state.tiles]
     tiles[index] = null
     save({ ...state, tiles })
@@ -325,10 +358,11 @@ export function LivePage() {
           <ViewsMenu
             views={views}
             currentId={state.viewId ?? null}
+            tourRunning={tour.running}
             layoutOf={(v) => findLayout(v.layoutId, customLayouts, FALLBACK_LAYOUT_ID)}
             onOpen={openView}
-            onSave={(name) => {
-              const r = addView(views, name, state)
+            onSave={(name, includeTour) => {
+              const r = addView(views, name, state, includeTour ? tour.settings : null)
               if ("error" in r) return r.error
               saveViews(r.list)
               save({ ...state, viewId: r.id })
@@ -336,7 +370,7 @@ export function LivePage() {
               return null
             }}
             onUpdate={(v) => {
-              saveViews(updateView(views, v.id, state))
+              saveViews(updateView(views, v.id, state, tour.running ? tour.settings : undefined))
               toast.success(`View “${v.name}” updated`)
             }}
             onRename={(v, name) => {
@@ -375,7 +409,8 @@ export function LivePage() {
                 onClick={() => save({ ...state, scope: undefined, page: undefined })}><X /></Button>
             </span>
           )}
-          {gridPages != null && grid.total! > 0 && (
+          <TourControls tour={tour} lastSettings={lastTour} compact={isMobile} hasLocations={hasLocations} onStart={(s) => startTour(s)} />
+          {!tour.running && gridPages != null && grid.total! > 0 && (
             <div className="flex items-center gap-0.5 rounded-lg border px-0.5"
               title={state.scope ? `Fill the grid with the next cameras of ${state.scope.name}` : "Fill the grid with the next cameras (by name)"}>
               <Button variant="ghost" size="icon-sm" aria-label="Previous cameras" disabled={paging}
@@ -388,7 +423,7 @@ export function LivePage() {
             </div>
           )}
           <div className="ml-auto flex gap-1 sm:gap-2">
-            <Button variant="outline" size="sm" onClick={() => save({ ...state, tiles: Array(16).fill(null), page: undefined })}>
+            <Button variant="outline" size="sm" onClick={() => { tour.stop(); save({ ...state, tiles: Array(16).fill(null), page: undefined }) }}>
               <Trash2 className="size-4" /> <span className="hidden sm:inline">Clear</span>
             </Button>
             <Button variant="outline" size="sm" onClick={() => gridRef.current?.requestFullscreen?.()}>
@@ -419,6 +454,7 @@ export function LivePage() {
                   key={i}
                   style={isMobile ? undefined : cssArea(layout.tiles[i])}
                   onClick={() => setSelected(i)}
+                  onPointerDown={touchTour}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     const id = Number(e.dataTransfer.getData("text/camera-id"))

@@ -14,6 +14,8 @@ import "../../video"
 // Sidebar tabs (docs/GROUPING_PLAN.md): Groups = the lazy group tree (LiveGroups: each expanded group loads its own
 // sub-groups and cameras), All cameras = the flat list. ▶ / dragging a group onto a tile plays the group: ‹ › then
 // page through that group's cameras.
+// Camera tour (Phase 2, TourControls): pages through cameras every N seconds; leaving Live stops it, a minimised
+// window keeps counting without loading video (Live.setTourHidden).
 Item {
     id: root
     objectName: "livePage"
@@ -43,6 +45,7 @@ Item {
         LiveGroups.setActive(!away)
         LiveLocations.setActive(!away)
         if (away) {
+            Live.stopTour()
             expandDialog.close()
             Live.muteAll()
             Ptz.close()
@@ -74,16 +77,22 @@ Item {
     }
 
     function expand(cameraId) {
+        Live.touch()  // using the grid pauses a tour
         expandedZoom.reset()
         expandedCamera = Cameras.byId(cameraId)  // on view, so cached; PtzOverlay resets itself on cameraId change
         expandDialog.open()
     }
 
     Component.onCompleted: { LiveGroups.setActive(true); LiveLocations.setActive(true); for (const id of Live.onView) Live.ensureUrls(id) }
-    Component.onDestruction: { LiveGroups.setActive(false); LiveLocations.setActive(false); Live.muteAll(); Ptz.close(); PtzWs.close(); if (appWindow) appWindow.immersive = false }
+    Component.onDestruction: { Live.stopTour(); Live.setTourHidden(false); LiveGroups.setActive(false); LiveLocations.setActive(false); Live.muteAll(); Ptz.close(); PtzWs.close(); if (appWindow) appWindow.immersive = false }
     Connections {
         target: Qt.application
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) Live.muteAll() }
+    }
+    // a minimised window: the tour keeps counting but loads no video until the window is back (D7)
+    Connections {
+        target: root.appWindow
+        function onVisibilityChanged() { Live.setTourHidden(root.appWindow.visibility === Window.Minimized) }
     }
 
     RowLayout {
@@ -386,7 +395,7 @@ Item {
                     }
                     // grid pages: the next enabled cameras by name (as many as the layout has tiles)
                     RowLayout {
-                        visible: Live.gridTotal > 0
+                        visible: Live.gridTotal > 0 && !Live.touring  // a running tour shows its own pages
                         spacing: 2
                         AppButton {
                             objectName: "gridPrev"
@@ -411,6 +420,7 @@ Item {
                             onClicked: Live.nextGridPage()
                         }
                     }
+                    TourControls { compact: toolbarRow.compact }
                     Item { Layout.fillWidth: true }
                     // the recordings of the cameras on this grid (first 6) in sync, from one minute ago
                     AppButton {

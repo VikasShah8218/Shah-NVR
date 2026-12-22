@@ -1,4 +1,4 @@
-import { Bookmark, Check, ChevronDown, Pencil, Save, Trash2, Upload } from "lucide-react"
+import { Bookmark, Check, ChevronDown, Pencil, Repeat, Save, Trash2, Upload } from "lucide-react"
 import { useState } from "react"
 import { ConfirmDialog } from "@/components/common"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { type GridLayout, MAX_NAME } from "./layouts"
 import { LayoutThumb } from "./LayoutPicker"
@@ -16,14 +17,16 @@ import type { SavedView } from "./liveStore"
  * Saved views (layout + the camera in each tile + played group / location): pick one and the whole grid switches.
  * Opening a view never changes it; "Update" writes the current grid into it.
  */
-export function ViewsMenu({ views, currentId, layoutOf, onOpen, onSave, onUpdate, onRename, onDelete }: {
+export function ViewsMenu({ views, currentId, tourRunning, layoutOf, onOpen, onSave, onUpdate, onRename, onDelete }: {
   views: SavedView[]
   /** the view last opened (null after the user picked another layout) */
   currentId: string | null
+  /** a camera tour runs: saving offers to include it */
+  tourRunning: boolean
   layoutOf: (view: SavedView) => GridLayout
   onOpen: (view: SavedView) => void
   /** these return an error text, or null when done */
-  onSave: (name: string) => string | null
+  onSave: (name: string, includeTour: boolean) => string | null
   onUpdate: (view: SavedView) => void
   onRename: (view: SavedView, name: string) => string | null
   onDelete: (view: SavedView) => void
@@ -51,6 +54,7 @@ export function ViewsMenu({ views, currentId, layoutOf, onOpen, onSave, onUpdate
             <DropdownMenuItem key={v.id} onClick={() => onOpen(v)}>
               <LayoutThumb layout={layoutOf(v)} />
               <span className="min-w-0 flex-1 truncate">{v.name}</span>
+              {v.tour && <span title="Starts a camera tour"><Repeat className="size-3.5 text-primary" aria-label="with a tour" /></span>}
               <Check className={cn("size-3.5", v.id === currentId ? "opacity-100" : "opacity-0")} />
             </DropdownMenuItem>
           ))}
@@ -80,7 +84,8 @@ export function ViewsMenu({ views, currentId, layoutOf, onOpen, onSave, onUpdate
         title={naming?.mode === "rename" ? "Rename view" : "Save view"}
         description={naming?.mode === "rename" ? undefined : "Saves the layout, the camera in each tile and the played group or location."}
         initial={naming?.mode === "rename" ? naming.view.name : ""}
-        onSubmit={(name) => (naming?.mode === "rename" ? onRename(naming.view, name) : onSave(name))}
+        offerTour={naming?.mode === "save" && tourRunning}
+        onSubmit={(name, includeTour) => (naming?.mode === "rename" ? onRename(naming.view, name) : onSave(name, includeTour))}
       />
       <ConfirmDialog
         open={deleting != null}
@@ -98,35 +103,39 @@ export function ViewsMenu({ views, currentId, layoutOf, onOpen, onSave, onUpdate
   )
 }
 
-function NameDialog({ open, onOpenChange, title, description, initial, onSubmit }: {
+function NameDialog({ open, onOpenChange, title, description, initial, offerTour, onSubmit }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
   initial: string
-  onSubmit: (name: string) => string | null
+  offerTour: boolean
+  onSubmit: (name: string, includeTour: boolean) => string | null
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
-        {open && <NameForm title={title} description={description} initial={initial} onSubmit={onSubmit} onDone={() => onOpenChange(false)} />}
+        {open && <NameForm title={title} description={description} initial={initial} offerTour={offerTour} onSubmit={onSubmit}
+          onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function NameForm({ title, description, initial, onSubmit, onDone }: {
+function NameForm({ title, description, initial, offerTour, onSubmit, onDone }: {
   title: string
   description?: string
   initial: string
-  onSubmit: (name: string) => string | null
+  offerTour: boolean
+  onSubmit: (name: string, includeTour: boolean) => string | null
   onDone: () => void
 }) {
   const [name, setName] = useState(initial)
+  const [includeTour, setIncludeTour] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    const err = onSubmit(name)
+    const err = onSubmit(name, offerTour && includeTour)
     if (err) setError(err)
     else onDone()
   }
@@ -141,6 +150,12 @@ function NameForm({ title, description, initial, onSubmit, onDone }: {
           onChange={(e) => { setName(e.target.value); setError(null) }} />
         {error && <p className="text-xs font-medium text-danger" role="alert">{error}</p>}
       </div>
+      {offerTour && (
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>Include the running tour<span className="block text-xs text-muted-foreground">Opening the view starts it</span></span>
+          <Switch checked={includeTour} onCheckedChange={setIncludeTour} data-testid="view-include-tour" />
+        </label>
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={!name.trim()}>Save</Button>

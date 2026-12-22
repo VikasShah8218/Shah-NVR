@@ -12,6 +12,9 @@ Custom grids (docs/CUSTOM_GRID_PLAN.md Phase 1): the grid has a layout id (ready
 features/live/layouts.py); `tileRects` place the 16 fixed QML tiles, `bigTiles` pick the main stream. Saved views =
 layout + the camera in each tile + the played group / location; opening one never changes it ("Update view" does).
 Custom layouts and views are kept per signed-in user (Preferences).
+
+Camera tour (Phase 2): startTour(settings) pages through all cameras / a group / a location / a hand-picked list
+every N seconds, forever (features/live/tour.py). A manual change of the grid stops it; using the grid pauses it.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Property, QStandardPaths, Signal, Slot
+from PySide6.QtCore import Property, QStandardPaths, QTimer, Signal, Slot
 
 from app.core.api.errors import ApiError
 from app.core.context import AppContext
@@ -27,6 +30,7 @@ from app.core.paging import page_count
 from app.core.poller import Poller
 from app.core.store import BaseStore
 from app.features.live import layouts as lay
+from app.features.live import tour as tours
 from app.features.live.sources import pick_sources, streams_by_profile
 from app.features.cameras.store import CamerasStore
 from app.features.nodes.store import NodesStore
@@ -68,6 +72,8 @@ class LiveStore(BaseStore):
     pagesChanged = Signal()
     layoutsChanged = Signal()
     viewsChanged = Signal()
+    tourChanged = Signal()
+    tourTick = Signal()
 
     def __init__(self, ctx: AppContext, cameras: CamerasStore, nodes: NodesStore, parent=None):
         super().__init__(ctx, parent)
@@ -85,6 +91,23 @@ class LiveStore(BaseStore):
         self._grid_page = 0  # 0 = the grid was filled by hand
         self._paging = False
         self._scope: dict | None = ctx.prefs.live_scope()  # {"groupId", "name"}: grid pages run in this group
+        # camera tour: settings while running (None = off), countdown clock, pages, the page loaded ahead
+        self._tour: dict | None = None
+        self._last_tour: dict | None = ctx.prefs.live_tour()
+        self._last_skip = True
+        self._clock = tours.start_clock(60, True)
+        self._tour_page = self._tour_pages = 0
+        self._tour_total: int | None = None
+        self._tour_online: list[int] | None = None  # hand-picked list: who is online this loop
+        self._tour_next = None  # (page, ids, total, online) loaded ahead
+        self._tour_due = False  # a switch passed while hidden
+        self._tour_hidden = False
+        self._tour_failures = 0
+        self._tour_error = ""
+        self._tour_token = 0  # bumped on start / stop: answers of an older tour are dropped
+        self._tour_timer = QTimer(self)
+        self._tour_timer.setInterval(1000)
+        self._tour_timer.timeout.connect(self._tour_tick)
         self.urlsChanged.connect(self._bump_revision)
         self.gridChanged.connect(self._track_tiles)
         self._poller = Poller(self.refresh, 15, self)
@@ -94,6 +117,8 @@ class LiveStore(BaseStore):
         self._poller.start()
 
     def _reload_grid(self) -> None:
+        self.stopTour()  # another user / server
+        self._last_tour = self.ctx.prefs.live_tour()
         customs, views = self.ctx.prefs.custom_layouts(), self.ctx.prefs.live_views()
         if (customs, views) != (self._custom_layouts, self._views):
             self._custom_layouts, self._views, self._view_id = customs, views, ""
@@ -203,6 +228,7 @@ class LiveStore(BaseStore):
     @Slot(str)
     def setLayoutId(self, layout_id: str) -> None:
         if lay.find_layout(self._all_layouts(), layout_id):
+            self._stop_tour_for_edit()
             self._view_id = ""
             self.viewsChanged.emit()
             self._apply_layout(layout_id)
@@ -210,12 +236,14 @@ class LiveStore(BaseStore):
     @Slot(int)
     def select(self, index: int) -> None:
         self._selected = index
+        self.touch()
         self.gridChanged.emit()
 
     @Slot(int)
     @Slot(int, int)
     def place(self, camera_id: int, index: int = -1) -> None:
         """Put a camera in a tile: the given one, else the selected one if empty, else the first empty one."""
+        self._stop_tour_for_edit()
         visible = self._tiles[: self._n()]
         if index < 0:
             index = self._selected if visible[self._selected] is None else next(
@@ -228,6 +256,7 @@ class LiveStore(BaseStore):
 
     @Slot(int)
     def clearTile(self, index: int) -> None:
+        self.touch()
         if self._tiles[index] == self._active_audio_camera_id:
             self.muteAll()
         self._tiles[index] = None
@@ -235,6 +264,7 @@ class LiveStore(BaseStore):
 
     @Slot()
     def clearAll(self) -> None:
+        self._stop_tour_for_edit()
         self.muteAll()
         self._tiles = [None] * 16
         self._grid_page = 0
@@ -255,12 +285,14 @@ class LiveStore(BaseStore):
     def playGroup(self, group_id: int, name: str) -> None:
         """Fill the grid with the first page of a group's enabled cameras (sub-groups included)."""
         if group_id > 0 and not self._paging:
+            self._stop_tour_for_edit()
             self._show_page(1, {"groupId": group_id, "name": name})
 
     @Slot(int, str)
     def playLocation(self, node_id: int, name: str) -> None:
         """Fill the grid with the first page of a location's enabled cameras (everything below it included)."""
         if node_id > 0 and not self._paging:
+            self._stop_tour_for_edit()
             self._show_page(1, {"locationId": node_id, "name": name})
 
     @Slot()
@@ -290,13 +322,7 @@ class LiveStore(BaseStore):
                 self.ctx.prefs.save_live_scope(scope)
             self._grid_total = total
             if layout_id == self._layout_id:
-                self.muteAll()
-                self._tiles = [r["id"] for r in rows][:16] + [None] * (16 - min(16, len(rows)))
-                self._selected = 0
-                self._grid_page = target
-                for camera_id in self._tiles[:layout]:
-                    self.ensureUrls(camera_id)
-                self._save()
+                self._apply_ids([r["id"] for r in rows], target)
             self.pagesChanged.emit()
 
         def err(exc):
@@ -311,12 +337,27 @@ class LiveStore(BaseStore):
 
         self.fetch(f"grid-page-{_scope_key(scope)}-{target}-{layout_id}", load, ok, track_error=False, on_err=err)
 
+    def _apply_ids(self, ids: list[int], page: int) -> None:
+        """Fill the grid with these cameras in tile order (‹ › pages and the tour)."""
+        self.muteAll()
+        self._tiles = list(ids)[:16] + [None] * (16 - min(16, len(ids)))
+        self._selected = 0
+        self._grid_page = page
+        for camera_id in self._tiles[: self._n()]:
+            if camera_id:
+                self.ensureUrls(camera_id)
+        self._save()
+
     @Slot()
     def nextGridPage(self) -> None:
+        if self._tour is not None:
+            return self._tour_jump(self._tour_page + 1)
         self.showGridPage(self._grid_page + 1 if self._grid_page else 1)
 
     @Slot()
     def prevGridPage(self) -> None:
+        if self._tour is not None:
+            return self._tour_jump(self._tour_page - 1 if self._tour_page > 1 else max(1, self._tour_pages))
         self.showGridPage(self._grid_page - 1 if self._grid_page else self._grid_pages())
 
     gridTotal = Property(int, lambda self: self._grid_total if self._grid_total is not None else -1, notify=pagesChanged)
@@ -350,6 +391,7 @@ class LiveStore(BaseStore):
         layout, error = lay.validate_layout(_from_qml(raw))
         if error:
             return error
+        self._stop_tour_for_edit()
         index = next((i for i, c in enumerate(self._custom_layouts) if c["id"] == layout["id"]), -1)
         if index < 0:
             if len(self._custom_layouts) >= lay.MAX_CUSTOM_LAYOUTS:
@@ -372,6 +414,7 @@ class LiveStore(BaseStore):
         self._custom_layouts = [c for c in self._custom_layouts if c["id"] != layout_id]
         self._save_custom_layouts()
         if self._layout_id == layout_id:
+            self._stop_tour_for_edit()
             self._apply_layout(lay.DEFAULT_LAYOUT_ID)
 
     @Slot(str, result=int)
@@ -401,10 +444,12 @@ class LiveStore(BaseStore):
 
     @Slot(str)
     def openView(self, view_id: str) -> None:
-        """Show a saved view: its layout (4 × 4 if that layout was deleted), cameras and played group."""
+        """Show a saved view: its layout (4 × 4 if that layout was deleted), cameras and played group. A view saved
+        with a tour starts that tour (D17)."""
         view = self._view(view_id)
         if not view:
             return
+        self._stop_tour_for_edit()
         layout_id = view["layoutId"] if lay.find_layout(self._all_layouts(), view["layoutId"]) \
             else lay.VIEW_FALLBACK_LAYOUT_ID
         self.muteAll()
@@ -418,16 +463,20 @@ class LiveStore(BaseStore):
             self.refresh()
         self._selected = 0
         self._apply_layout(layout_id)
+        if view.get("tour"):
+            self.startTour(view["tour"])
 
     @Slot(str, result=str)
-    def saveView(self, name: str) -> str:
-        """Save the grid as a new view. Returns "" or the error to show."""
+    @Slot(str, bool, result=str)
+    def saveView(self, name: str, include_tour: bool = False) -> str:
+        """Save the grid as a new view (with the running tour if asked). Returns "" or the error to show."""
         text, error = lay.clean_name(name)
         if error:
             return error
         if len(self._views) >= lay.MAX_VIEWS:
             return f"You can keep at most {lay.MAX_VIEWS} views. Delete one first."
-        view = {"id": lay.new_id("v"), "name": text, **self._grid_as_view(), "tour": None}
+        tour = dict(self._tour) if include_tour and self._tour else None
+        view = {"id": lay.new_id("v"), "name": text, **self._grid_as_view(), "tour": tour}
         self._views.append(view)
         self._view_id = view["id"]
         self._save_views()
@@ -438,6 +487,8 @@ class LiveStore(BaseStore):
         view = self._view(view_id)
         if view:
             view.update(self._grid_as_view())
+            if self._tour is not None:  # a running tour is part of what is on screen
+                view["tour"] = dict(self._tour)
             self._save_views()
             self.ctx.toasts.success(f"View \"{view['name']}\" updated")
 
@@ -460,7 +511,8 @@ class LiveStore(BaseStore):
 
     views = Property("QVariantList", lambda self: [
         {"id": v["id"], "name": v["name"], "layoutId": v["layoutId"],
-         "cameras": sum(1 for t in v["tiles"] if t), "scopeName": (v["scope"] or {}).get("name", "")}
+         "cameras": sum(1 for t in v["tiles"] if t), "scopeName": (v["scope"] or {}).get("name", ""),
+         "tour": bool(v.get("tour")), "tourSeconds": (v.get("tour") or {}).get("seconds", 0)}
         for v in self._views], notify=viewsChanged)
     currentViewId = Property(str, lambda self: self._view_id, notify=viewsChanged)
     currentViewName = Property(str, lambda self: (self._view(self._view_id) or {}).get("name", ""), notify=viewsChanged)
@@ -468,6 +520,7 @@ class LiveStore(BaseStore):
 
     @Slot(int)
     def toggleAudio(self, camera_id: int) -> None:
+        self.touch()
         self._active_audio_camera_id = 0 if self._active_audio_camera_id == camera_id else camera_id
         self.audioChanged.emit()
 
@@ -478,6 +531,229 @@ class LiveStore(BaseStore):
             self.audioChanged.emit()
 
     activeAudioCameraId = Property(int, lambda self: self._active_audio_camera_id, notify=audioChanged)
+
+    # ------------------------------------------------------------------ camera tour (CUSTOM_GRID_PLAN.md Phase 2)
+    # The grid moves to the next cameras every N seconds and loops forever (rules: features/live/tour.py, the same
+    # as the web). The next page's cameras and live URLs are loaded ahead (prefetch), so each tile goes from one
+    # camera to the next without a black gap (mpv keeps the last picture until the new stream's first frame).
+    def _tour_params(self, settings: dict) -> dict:
+        if settings["source"] == "group":
+            return {"group_id": settings["groupId"], "recursive": True}
+        if settings["source"] == "location":
+            return {"location_node_id": settings["locationId"]}
+        return {}
+
+    def _tour_loader(self, page: int):
+        """A background job for one tour page: (page, camera ids, total, online ids of a list or None)."""
+        settings, per_page, online = dict(self._tour), self._n(), self._tour_online
+        api = self.api
+
+        def load():
+            if settings["source"] == "list":
+                ids = settings["ids"]
+                known = online
+                if settings["skipOffline"] and (page == 1 or known is None):  # who is online: once per loop
+                    rows, _ = api.camera_options(ids=ids, online=True, limit=tours.TOUR_MAX_LIST)
+                    known = [r.to_qml()["id"] for r in rows]
+                shown = known if settings["skipOffline"] else None
+                return page, tours.list_page(ids, shown, page, per_page), tours.list_total(ids, shown), known
+            rows, total = api.camera_options(enabled=True, limit=per_page, offset=(page - 1) * per_page,
+                                             online=settings["skipOffline"], **self._tour_params(settings))
+            return page, [r.to_qml()["id"] for r in rows], total, None
+        return load
+
+    def _tour_fetch(self, page: int, then) -> None:
+        """Load tour page `page` in the background; `then(result)` on success. Failures count towards tourError."""
+        token = self._tour_token
+
+        def ok(result):
+            if token != self._tour_token:  # the tour stopped or restarted meanwhile
+                return
+            page_, ids, total, online = result
+            self._tour_failures = 0
+            if self._tour_error:
+                self._tour_error = ""
+                self.tourChanged.emit()
+            self._tour_online = online
+            self._tour_total = total
+            if total == 0 or not ids:
+                if page_ > 1 and total > 0:  # the list shrank under us: start the loop again
+                    self._tour_fetch(1, then)
+                    return
+                label = self._tour_label()
+                self.stopTour()
+                where = "" if label == "All cameras" else f" ({label})"
+                self.ctx.toasts.info(f"Tour stopped: no {'online ' if self._last_skip else ''}cameras to show{where}")
+                return
+            then(result)
+
+        def err(exc):
+            if token != self._tour_token:
+                return
+            self._tour_failures += 1
+            if self._tour_failures >= 2:
+                self._tour_error = "Tour: can't load the next cameras, retrying"
+                self.tourChanged.emit()
+
+        self.fetch(f"tour-{token}-{page}", self._tour_loader(page), ok, track_error=False, on_err=err)
+
+    def _tour_show(self, result) -> None:
+        """Put a loaded tour page on the grid (the same path as ‹ ›: tiles in order, URLs, saved)."""
+        page, ids, total, _online = result
+        self._tour_page = page
+        self._tour_pages = tours.page_count(total, self._n())
+        self._tour_next = None
+        self._tour_due = False
+        self._apply_ids(ids, 0)
+        self.tourChanged.emit()
+
+    def _tour_target(self) -> int:
+        return tours.next_page(self._tour_page, self._tour_pages) or 1
+
+    def _tour_prefetch(self) -> None:
+        target = self._tour_target()
+
+        def keep(result):
+            self._tour_next = result
+            for camera_id in result[1]:
+                self.ensureUrls(camera_id)
+
+        self._tour_next = None
+        self._tour_fetch(target, keep)
+
+    def _tour_switch(self) -> None:
+        target = self._tour_target()
+        ready = self._tour_next
+        if ready is not None and ready[0] == target:
+            self._tour_show(ready)
+        else:
+            self._tour_fetch(target, self._tour_show)
+
+    def _tour_tick(self) -> None:
+        if self._tour is None:
+            self._tour_timer.stop()
+            return
+        self._clock, due = tours.tick(self._clock)
+        if due == "switch":
+            if self._tour_hidden:  # D7: keep counting, load nothing; the due page is shown on return
+                self._tour_page = self._tour_target()
+                self._tour_next = None
+                self._tour_due = True
+                self.tourChanged.emit()
+            else:
+                self._tour_switch()
+        elif due == "prefetch" and not self._tour_hidden:
+            self._tour_prefetch()
+        self.tourTick.emit()
+
+    def _tour_label(self) -> str:
+        return tours.tour_label(self._tour)
+
+    @Slot("QVariant", result=str)
+    def startTour(self, raw) -> str:
+        """Start a tour with these settings (saved as the last used ones). Returns "" or the error to show."""
+        settings = tours.clean_tour(_from_qml(raw))
+        if settings is None:
+            return tours.validate_tour(_from_qml(raw)) or "Broken tour settings."
+        self._tour_token += 1
+        self._tour, self._last_skip = settings, settings["skipOffline"]
+        self.ctx.prefs.save_live_tour(settings)
+        self._clock = tours.start_clock(settings["seconds"], settings["pauseOnUse"])
+        self._tour_page, self._tour_pages, self._tour_total = 0, 0, None
+        self._tour_online, self._tour_next, self._tour_due = None, None, False
+        self._tour_failures, self._tour_error = 0, ""
+        self.muteAll()
+        self._tour_timer.start()
+        self._tour_fetch(1, self._tour_show)
+        self.tourChanged.emit()
+        self.tourTick.emit()
+        return ""
+
+    @Slot()
+    def stopTour(self) -> None:
+        """⏹ (or a manual change of the grid): the grid keeps the page it shows."""
+        if self._tour is None:
+            return
+        self._tour = None
+        self._tour_token += 1
+        self._tour_timer.stop()
+        self._tour_next, self._tour_due, self._tour_error = None, False, ""
+        self.tourChanged.emit()
+        self.tourTick.emit()
+
+    @Slot()
+    def pauseTour(self) -> None:
+        if self._tour is not None:
+            self._clock = tours.pause(self._clock)
+            self.tourChanged.emit()
+
+    @Slot()
+    def resumeTour(self) -> None:
+        if self._tour is not None:
+            self._clock = tours.resume(self._clock)
+            self.tourChanged.emit()
+
+    @Slot()
+    def nextTourPage(self) -> None:
+        """⏭: the next page now, the countdown starts again."""
+        if self._tour is not None:
+            self._clock = tours.restart(self._clock)
+            self._tour_switch()
+            self.tourTick.emit()
+
+    def _tour_jump(self, page: int) -> None:
+        """‹ › while touring: that page now, the countdown starts again."""
+        pages = max(1, self._tour_pages)
+        self._clock = tours.restart(self._clock)
+        self._tour_next = None
+        self._tour_fetch((page - 1) % pages + 1, self._tour_show)
+        self.tourTick.emit()
+
+    @Slot()
+    def touch(self) -> None:
+        """The operator used the grid: the tour pauses until one interval passes without use (if set)."""
+        if self._tour is not None:
+            before = self._clock["paused"]
+            self._clock = tours.touch(self._clock)
+            if self._clock["paused"] != before:
+                self.tourChanged.emit()
+            self.tourTick.emit()
+
+    @Slot(bool)
+    def setTourHidden(self, hidden: bool) -> None:
+        """The window is minimised (D7): the countdown goes on without loading video; on return the due page."""
+        if hidden == self._tour_hidden:
+            return
+        self._tour_hidden = hidden
+        if not hidden and self._tour is not None and self._tour_due:
+            self._tour_due = False
+            self._tour_fetch(self._tour_page or 1, self._tour_show)
+
+    def _stop_tour_for_edit(self) -> None:
+        """A manual change of the grid ends the tour (D: drop a camera, pick a layout / view, Clear, play a group)."""
+        if self._tour is not None:
+            self.stopTour()
+
+    touring = Property(bool, lambda self: self._tour is not None, notify=tourChanged)
+    tourPaused = Property(str, lambda self: self._clock["paused"] if self._tour else "", notify=tourChanged)
+    tourPage = Property(int, lambda self: self._tour_page if self._tour else 0, notify=tourChanged)
+    tourPages = Property(int, lambda self: self._tour_pages if self._tour else 0, notify=tourChanged)
+    tourSecondsLeft = Property(int, lambda self: self._clock["secondsLeft"] if self._tour else 0, notify=tourTick)
+    tourLeftText = Property(str, lambda self: tours.format_left(self._clock["secondsLeft"]) if self._tour else "",
+                            notify=tourTick)
+    tourResumeIn = Property(int, lambda self: self._clock["resumeIn"] if self._tour else 0, notify=tourTick)
+    tourSettings = Property("QVariant", lambda self: dict(self._tour or self._last_tour or tours.DEFAULT_TOUR),
+                            notify=tourChanged)
+    tourLabel = Property(str, lambda self: self._tour_label() if self._tour else "", notify=tourChanged)
+    tourError = Property(str, lambda self: self._tour_error, notify=tourChanged)
+    tourPresets = Property("QVariantList", lambda self: list(tours.TOUR_PRESETS), constant=True)
+    tourMinSeconds = Property(int, lambda self: tours.TOUR_MIN_SECONDS, constant=True)
+    tourMaxSeconds = Property(int, lambda self: tours.TOUR_MAX_SECONDS, constant=True)
+    tourMaxList = Property(int, lambda self: tours.TOUR_MAX_LIST, constant=True)
+
+    @Slot(int, result=str)
+    def formatSeconds(self, seconds: int) -> str:
+        return tours.format_left(int(seconds))
 
     # ------------------------------------------------------------------ snapshots
     @Slot(str, result=str)

@@ -7,13 +7,13 @@ from tortoise.expressions import Q, Subquery
 from tortoise.functions import Count
 from tortoise.transactions import in_transaction
 
-from app.cameras.models import Camera, CameraStream, StreamStatus
+from app.cameras.models import ONLINE_STATUSES, Camera, CameraStream, StreamStatus
 from app.groups.models import CameraGroup, path_ids
 from app.groups.schemas import GroupDetail, GroupOut, GroupRef
 
 MAX_DEPTH = 8  # levels: depth 0..7
 SEPARATOR = " › "
-ONLINE = (StreamStatus.RECORDING, StreamStatus.STREAMING, StreamStatus.IDLE)
+ONLINE = ONLINE_STATUSES
 
 
 def _err(code: int, message: str) -> HTTPException:

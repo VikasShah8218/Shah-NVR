@@ -184,7 +184,10 @@ Rectangle {
                 iconName: "ellipsis-vertical"
                 implicitWidth: 24
                 implicitHeight: 24
-                onClicked: menu.popup(menuButton, menuButton.width - menu.width, menuButton.height + 4)
+                onClicked: {
+                    Live.touch()  // using the grid pauses a tour
+                    menu.popup(menuButton, menuButton.width - menu.width, menuButton.height + 4)
+                }
             }
         }
     }

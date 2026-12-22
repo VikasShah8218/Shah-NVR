@@ -6,6 +6,7 @@
 import {
   type GridLayout, MAX_CUSTOM_LAYOUTS, MAX_NAME, MAX_TILES, migrateLayoutId, newId, sortTiles, validateLayout,
 } from "./layouts.ts"
+import { cleanTour, DEFAULT_TOUR, type TourSettings } from "./tour.ts"
 
 export interface GridScope {
   /** a camera group (and its sub-groups), or a location (and everything below it) */
@@ -32,8 +33,8 @@ export interface SavedView {
   layoutId: string
   tiles: (number | null)[]
   scope: GridScope | null
-  /** tour settings come with Phase 2 */
-  tour: null
+  /** opening the view starts this camera tour (Phase 2) */
+  tour: TourSettings | null
 }
 
 export const MAX_VIEWS = 100
@@ -44,6 +45,7 @@ export interface KeyValueStorage {
 }
 
 const LAYOUTS_KEY = "shah-nvr.live.layouts"
+const TOUR_KEY = "shah-nvr.live.tour"
 const VIEWS_KEY = "shah-nvr.live.views"
 const keyFor = (base: string, userKey?: string | null) => (userKey ? `${base}.${userKey}` : base)
 
@@ -139,7 +141,7 @@ export function readViews(storage: KeyValueStorage, userKey?: string | null): Sa
     .filter((v): v is SavedView => !!v && typeof v === "object" && typeof v.id === "string" && typeof v.name === "string"
       && typeof v.layoutId === "string")
     .map((v) => ({ id: v.id, name: v.name.trim().slice(0, MAX_NAME), layoutId: v.layoutId, tiles: sixteen(v.tiles),
-      scope: validScope(v.scope) ?? null, tour: null }))
+      scope: validScope(v.scope) ?? null, tour: cleanTour(v.tour) }))
     .slice(0, MAX_VIEWS)
 }
 
@@ -156,18 +158,19 @@ function checkName(list: SavedView[], name: string, selfId?: string): string | n
 
 const snapshot = (state: LiveState) => ({ layoutId: state.layoutId, tiles: sixteen(state.tiles), scope: state.scope ?? null })
 
-/** Save the current grid as a new view. */
-export function addView(list: SavedView[], name: string, state: LiveState): { list: SavedView[]; id: string } | { error: string } {
+/** Save the current grid (and the running tour, if asked) as a new view. */
+export function addView(list: SavedView[], name: string, state: LiveState, tour: TourSettings | null = null):
+  { list: SavedView[]; id: string } | { error: string } {
   const error = checkName(list, name)
   if (error) return { error }
   if (list.length >= MAX_VIEWS) return { error: `You can keep at most ${MAX_VIEWS} views.` }
   const id = newId("v")
-  return { list: [...list, { id, name: name.trim(), ...snapshot(state), tour: null }], id }
+  return { list: [...list, { id, name: name.trim(), ...snapshot(state), tour: cleanTour(tour) }], id }
 }
 
-/** Write the current grid into an existing view. */
-export const updateView = (list: SavedView[], id: string, state: LiveState): SavedView[] =>
-  list.map((v) => (v.id === id ? { ...v, ...snapshot(state) } : v))
+/** Write the current grid into an existing view; `tour` undefined keeps the view's tour, null removes it. */
+export const updateView = (list: SavedView[], id: string, state: LiveState, tour?: TourSettings | null): SavedView[] =>
+  list.map((v) => (v.id === id ? { ...v, ...snapshot(state), ...(tour !== undefined ? { tour: cleanTour(tour) } : {}) } : v))
 
 export function renameView(list: SavedView[], id: string, name: string): { list: SavedView[] } | { error: string } {
   const error = checkName(list, name, id)
@@ -183,3 +186,12 @@ export const viewsUsingLayout = (list: SavedView[], layoutId: string) => list.fi
 export const stateFromView = (view: SavedView): LiveState => ({
   layoutId: view.layoutId, tiles: sixteen(view.tiles), ...(view.scope ? { scope: view.scope } : {}), viewId: view.id,
 })
+
+// ---------------------------------------------------------------- last tour settings
+
+export function readTour(storage: KeyValueStorage, userKey?: string | null): TourSettings {
+  return cleanTour(readJson(storage, keyFor(TOUR_KEY, userKey))) ?? DEFAULT_TOUR
+}
+
+export const writeTour = (storage: KeyValueStorage, userKey: string | null | undefined, tour: TourSettings) =>
+  writeJson(storage, keyFor(TOUR_KEY, userKey), cleanTour(tour))
