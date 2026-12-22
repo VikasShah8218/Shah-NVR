@@ -10,6 +10,8 @@ import "../../components"
 AppButton {
     id: picker
     objectName: "livelayoutPicker"
+    // the Live window this belongs to: the main one (Live) or a pop-out (Screens.storeFor(slot), Phase 3)
+    property var liveStore: Live
 
     signal editRequested(string layoutId)  // "" = a new layout
 
@@ -24,9 +26,9 @@ AppButton {
             id: pickerRow
             anchors.centerIn: parent
             spacing: 8
-            LayoutThumb { layout: Live.layoutById(Live.layoutId); active: true; implicitWidth: 28; implicitHeight: 16 }
+            LayoutThumb { layout: liveStore.layoutById(liveStore.layoutId); active: true; implicitWidth: 28; implicitHeight: 16 }
             Text {
-                text: Live.layoutName
+                text: liveStore.layoutName
                 color: Theme.foreground
                 font: picker.font
                 elide: Text.ElideRight
@@ -39,7 +41,7 @@ AppButton {
     component LayoutCell: Rectangle {
         id: cell
         required property var modelData
-        readonly property bool current: modelData.id === Live.layoutId
+        readonly property bool current: modelData.id === liveStore.layoutId
         objectName: "layout-" + modelData.id
         width: 86
         height: 66
@@ -54,7 +56,7 @@ AppButton {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 popup.close()
-                Live.setLayoutId(cell.modelData.id)
+                liveStore.setLayoutId(cell.modelData.id)
             }
         }
         ColumnLayout {
@@ -111,19 +113,19 @@ AppButton {
                 Layout.fillWidth: true
                 spacing: 4
                 Repeater {
-                    model: Live.layouts.filter(l => !l.custom)
+                    model: liveStore.layouts.filter(l => !l.custom)
                     delegate: LayoutCell {}
                 }
             }
             AppText {
-                visible: Live.layouts.some(l => l.custom)
+                visible: liveStore.layouts.some(l => l.custom)
                 text: "MY LAYOUTS"
                 variant: "small"
                 font.letterSpacing: 0.6
                 Layout.topMargin: 4
             }
             Flickable {
-                visible: Live.layouts.some(l => l.custom)
+                visible: liveStore.layouts.some(l => l.custom)
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(myFlow.implicitHeight, 3 * 70)
                 contentHeight: myFlow.implicitHeight
@@ -135,7 +137,7 @@ AppButton {
                     width: parent.width
                     spacing: 4
                     Repeater {
-                        model: Live.layouts.filter(l => l.custom)
+                        model: liveStore.layouts.filter(l => l.custom)
                         delegate: LayoutCell {}
                     }
                 }
@@ -148,9 +150,9 @@ AppButton {
                 iconName: "plus"
                 variant: "ghost"
                 size: "sm"
-                enabled: Live.layouts.filter(l => l.custom).length < Live.maxCustomLayouts
+                enabled: liveStore.layouts.filter(l => l.custom).length < liveStore.maxCustomLayouts
                 tip: enabled ? "Make your own layout: merge cells into bigger tiles"
-                             : "You can keep at most " + Live.maxCustomLayouts + " layouts"
+                             : "You can keep at most " + liveStore.maxCustomLayouts + " layouts"
                 onClicked: {
                     popup.close()
                     picker.editRequested("")

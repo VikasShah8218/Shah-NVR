@@ -11,6 +11,8 @@ import "../../components"
 AppDialog {
     id: editor
     objectName: "layoutEditor"
+    // the Live window this belongs to: the main one (Live) or a pop-out (Screens.storeFor(slot), Phase 3)
+    property var liveStore: Live
 
     property string editId: ""  // the custom layout being edited; "" = a new one
     property int cols: 2
@@ -53,11 +55,11 @@ AppDialog {
     // a new layout, starting from the current grid layout
     function openNew() {
         editId = ""
-        const n = Live.layouts.filter(l => l.custom).length + 1
-        load(Live.layoutById(Live.layoutId), "My layout " + n)
+        const n = liveStore.layouts.filter(l => l.custom).length + 1
+        load(liveStore.layoutById(liveStore.layoutId), "My layout " + n)
     }
     function openEdit(layoutId) {
-        const layout = Live.layoutById(layoutId)
+        const layout = liveStore.layoutById(layoutId)
         if (!layout || !layout.custom)
             return openNew()
         editId = layoutId
@@ -112,7 +114,7 @@ AppDialog {
     function save(asNew) {
         if (problem !== "")
             return
-        error = Live.saveLayout(layoutData(asNew ? "" : editId))
+        error = liveStore.saveLayout(layoutData(asNew ? "" : editId))
         if (error === "")
             close()
     }
@@ -298,7 +300,7 @@ AppDialog {
         property int usedBy: 0
         function openFor(id) {
             layoutId = id
-            usedBy = Live.viewsUsingLayout(id)
+            usedBy = liveStore.viewsUsingLayout(id)
             open()
         }
         title: "Delete layout?"
@@ -308,7 +310,7 @@ AppDialog {
         confirmLabel: "Delete"
         destructive: true
         onConfirmed: {
-            Live.deleteLayout(layoutId)
+            liveStore.deleteLayout(layoutId)
             editor.close()
         }
     }

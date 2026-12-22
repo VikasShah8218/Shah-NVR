@@ -11,12 +11,14 @@ import "../../components"
 RowLayout {
     id: root
     objectName: "liveTourControls"
+    // the Live window this belongs to: the main one (Live) or a pop-out (Screens.storeFor(slot), Phase 3)
+    property var liveStore: Live
 
     property bool compact: false  // narrow toolbar: countdown and buttons only
     spacing: 4
 
     function start() {
-        const error = Live.startTour(Live.tourSettings)
+        const error = liveStore.startTour(liveStore.tourSettings)
         if (error !== "")
             settingsDialog.openWith(error)
     }
@@ -24,12 +26,12 @@ RowLayout {
     // ---- not touring: ▶ Tour + ⚙
     AppButton {
         objectName: "tourStart"
-        visible: !Live.touring
+        visible: !liveStore.touring
         text: "Tour"
         iconName: "play"
         variant: "outline"
         size: "sm"
-        tip: "Camera tour: show the next cameras every " + Live.formatSeconds(Live.tourSettings.seconds)
+        tip: "Camera tour: show the next cameras every " + liveStore.formatSeconds(liveStore.tourSettings.seconds)
              + ", forever"
         onClicked: root.start()
     }
@@ -37,68 +39,68 @@ RowLayout {
     // ---- touring: status chip
     Rectangle {
         objectName: "tourChip"
-        visible: Live.touring
+        visible: liveStore.touring
         implicitHeight: 30
         implicitWidth: chipRow.implicitWidth + 16
         radius: Theme.radiusSm
-        color: Live.tourError !== "" ? Theme.alpha(Theme.danger, 0.18)
-               : Live.tourPaused !== "" ? Theme.alpha(Theme.warning, 0.16) : Theme.alpha(Theme.primary, 0.14)
-        border.color: Live.tourError !== "" ? Theme.alpha(Theme.danger, 0.5) : Theme.alpha(Theme.primary, 0.4)
+        color: liveStore.tourError !== "" ? Theme.alpha(Theme.danger, 0.18)
+               : liveStore.tourPaused !== "" ? Theme.alpha(Theme.warning, 0.16) : Theme.alpha(Theme.primary, 0.14)
+        border.color: liveStore.tourError !== "" ? Theme.alpha(Theme.danger, 0.5) : Theme.alpha(Theme.primary, 0.4)
 
         HoverHandler { id: chipHover }
-        ToolTip.visible: chipHover.hovered && (Live.tourError !== "" || root.compact)
+        ToolTip.visible: chipHover.hovered && (liveStore.tourError !== "" || root.compact)
         ToolTip.delay: 400
-        ToolTip.text: Live.tourError !== "" ? Live.tourError : "Tour · " + Live.tourLabel
+        ToolTip.text: liveStore.tourError !== "" ? liveStore.tourError : "Tour · " + liveStore.tourLabel
 
         RowLayout {
             id: chipRow
             anchors.centerIn: parent
             spacing: 6
             Icon {
-                name: Live.tourPaused !== "" ? "pause" : "play"
+                name: liveStore.tourPaused !== "" ? "pause" : "play"
                 size: 13
-                color: Live.tourError !== "" ? Theme.danger : Theme.primary
+                color: liveStore.tourError !== "" ? Theme.danger : Theme.primary
             }
             AppText {
                 visible: !root.compact
-                text: "Tour · " + Live.tourLabel
+                text: "Tour · " + liveStore.tourLabel
                 font.weight: Font.Medium
                 Layout.maximumWidth: 150
             }
             AppText {
                 objectName: "tourStatus"
                 text: (root.compact ? "" : "· ")
-                      + (Live.tourPages > 0 ? "page " + Live.tourPage + " / " + Live.tourPages + " · " : "")
-                      + (Live.tourPaused === "manual" ? "paused"
-                         : Live.tourPaused === "use" ? "paused while in use (" + Live.tourResumeIn + " s)"
-                         : Live.tourLeftText)
+                      + (liveStore.tourPages > 0 ? "page " + liveStore.tourPage + " / " + liveStore.tourPages + " · " : "")
+                      + (liveStore.tourPaused === "manual" ? "paused"
+                         : liveStore.tourPaused === "use" ? "paused while in use (" + liveStore.tourResumeIn + " s)"
+                         : liveStore.tourLeftText)
                 variant: "small"
             }
         }
     }
     AppButton {
         objectName: "tourPause"
-        visible: Live.touring
+        visible: liveStore.touring
         variant: "ghost"; size: "icon"; implicitHeight: 30
-        iconName: Live.tourPaused !== "" ? "play" : "pause"
-        tip: Live.tourPaused !== "" ? "Resume the tour" : "Pause the tour"
-        onClicked: Live.tourPaused !== "" ? Live.resumeTour() : Live.pauseTour()
+        iconName: liveStore.tourPaused !== "" ? "play" : "pause"
+        tip: liveStore.tourPaused !== "" ? "Resume the tour" : "Pause the tour"
+        onClicked: liveStore.tourPaused !== "" ? liveStore.resumeTour() : liveStore.pauseTour()
     }
     AppButton {
         objectName: "tourNext"
-        visible: Live.touring
+        visible: liveStore.touring
         variant: "ghost"; size: "icon"; implicitHeight: 30
         iconName: "skip-forward"
         tip: "Next cameras now"
-        onClicked: Live.nextTourPage()
+        onClicked: liveStore.nextTourPage()
     }
     AppButton {
         objectName: "tourStop"
-        visible: Live.touring
+        visible: liveStore.touring
         variant: "ghost"; size: "icon"; implicitHeight: 30
         iconName: "square"
         tip: "Stop the tour (the cameras on screen stay)"
-        onClicked: Live.stopTour()
+        onClicked: liveStore.stopTour()
     }
     AppButton {
         objectName: "tourSettingsButton"
@@ -134,7 +136,7 @@ RowLayout {
             return camera ? camera.name : "Camera #" + id
         }
         function openWith(message) {
-            const s = Live.tourSettings
+            const s = liveStore.tourSettings
             source = s.source
             groupId = s.source === "group" ? s.groupId : 0
             groupLabel = s.source === "group" ? (s.name || "") : ""
@@ -156,7 +158,7 @@ RowLayout {
             return s
         }
         function submit() {
-            error = Live.startTour(settings())
+            error = liveStore.startTour(settings())
             if (error === "")
                 close()
         }
@@ -206,7 +208,7 @@ RowLayout {
                     spacing: 6
                     CameraPicker {
                         objectName: "tourCameraPicker"
-                        enabled: settingsDialog.cameras.length < Live.tourMaxList
+                        enabled: settingsDialog.cameras.length < liveStore.tourMaxList
                         store: EncoderCameras
                         triggerText: "Add a camera"
                         exclude: settingsDialog.cameras.map(c => c.id)
@@ -271,12 +273,12 @@ RowLayout {
             ColumnLayout {
                 spacing: 6
                 Layout.fillWidth: true
-                AppText { text: "Time per page (" + Live.tourMinSeconds + " s – " + (Live.tourMaxSeconds / 60) + " min)"; font.weight: Font.Medium }
+                AppText { text: "Time per page (" + liveStore.tourMinSeconds + " s – " + (liveStore.tourMaxSeconds / 60) + " min)"; font.weight: Font.Medium }
                 RowLayout {
                     spacing: 8
                     ToggleGroup {
                         objectName: "tourSeconds"
-                        options: Live.tourPresets.map(s => ({ value: s, label: s < 60 ? s + " s" : (s / 60) + " min" }))
+                        options: liveStore.tourPresets.map(s => ({ value: s, label: s < 60 ? s + " s" : (s / 60) + " min" }))
                         value: settingsDialog.seconds
                         onPicked: v => { settingsDialog.seconds = v; secondsField.text = String(v); settingsDialog.error = "" }
                     }
@@ -330,7 +332,7 @@ RowLayout {
             AppButton { text: "Cancel"; variant: "outline"; onClicked: settingsDialog.close() },
             AppButton {
                 objectName: "tourStartButton"
-                text: Live.touring ? "Restart tour" : "Start tour"
+                text: liveStore.touring ? "Restart tour" : "Start tour"
                 iconName: "play"
                 onClicked: settingsDialog.submit()
             }

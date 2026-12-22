@@ -16,12 +16,13 @@ import "../../video"
 // page through that group's cameras.
 // Camera tour (Phase 2, TourControls): pages through cameras every N seconds; leaving Live stops it, a minimised
 // window keeps counting without loading video (Live.setTourHidden).
+// Pop-out windows (Phase 3, Settings → Extra Live windows): ⧉ Pop out moves this grid into a new window
+// (ScreenWindow.qml); the tile area (LiveGrid) and the main-stream view (MainStreamDialog) are shared with them.
 Item {
     id: root
     objectName: "livePage"
 
     property string protocol: Prefs.liveProtocol
-    property var expandedCamera: null
     readonly property var appWindow: ApplicationWindow.window
 
     // Set by Main.qml: the page is kept loaded but hidden after leaving Live View. Tiles pause (no network,
@@ -49,7 +50,8 @@ Item {
             expandDialog.close()
             Live.muteAll()
             Ptz.close()
-            PtzWs.close()
+            if (Screens.releasePtz(0))  // a pop-out window's PTZ panel stays open
+                PtzWs.close()
             if (appWindow)
                 appWindow.immersive = false
         } else {
@@ -77,14 +79,11 @@ Item {
     }
 
     function expand(cameraId) {
-        Live.touch()  // using the grid pauses a tour
-        expandedZoom.reset()
-        expandedCamera = Cameras.byId(cameraId)  // on view, so cached; PtzOverlay resets itself on cameraId change
-        expandDialog.open()
+        expandDialog.openFor(cameraId)
     }
 
     Component.onCompleted: { LiveGroups.setActive(true); LiveLocations.setActive(true); for (const id of Live.onView) Live.ensureUrls(id) }
-    Component.onDestruction: { Live.stopTour(); Live.setTourHidden(false); LiveGroups.setActive(false); LiveLocations.setActive(false); Live.muteAll(); Ptz.close(); PtzWs.close(); if (appWindow) appWindow.immersive = false }
+    Component.onDestruction: { Live.stopTour(); Live.setTourHidden(false); LiveGroups.setActive(false); LiveLocations.setActive(false); Live.muteAll(); Ptz.close(); if (Screens.releasePtz(0)) PtzWs.close(); if (appWindow) appWindow.immersive = false }
     Connections {
         target: Qt.application
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) Live.muteAll() }
@@ -422,6 +421,24 @@ Item {
                     }
                     TourControls { compact: toolbarRow.compact }
                     Item { Layout.fillWidth: true }
+                    // ⧉ this grid into its own window for another monitor (D9: it moves; this grid is left empty)
+                    AppButton {
+                        objectName: "livePopOut"
+                        visible: Screens.allowedWindows > 0
+                        opacity: Screens.canPopOut ? 1 : 0.45  // stays hoverable so the tip says why
+                        text: toolbarRow.compact ? "" : "Pop out"
+                        iconName: "external-link"
+                        variant: "outline"
+                        size: toolbarRow.compact ? "icon" : "sm"
+                        implicitHeight: 30
+                        tip: Screens.canPopOut ? "Move this grid into a new window (for another monitor)"
+                                               : "All " + Screens.allowedWindows + " extra Live windows are open (Settings → Live)"
+                        onClicked: {
+                            const error = Screens.popOut()
+                            if (error)
+                                Toasts.error(error)
+                        }
+                    }
                     // the recordings of the cameras on this grid (first 6) in sync, from one minute ago
                     AppButton {
                         objectName: "liveToPlayback"
@@ -462,36 +479,15 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                // A plain Item, not a Grid: each tile is placed from Live.tileRects (fractions of this area), so any
-                // layout (1+5, corridors, custom) is drawn by moving and resizing the same 16 tiles.
-                Item {
-                    id: grid
-                    objectName: "liveGrid"
+                LiveGrid {
                     anchors.fill: parent
                     anchors.margins: 4
-                    readonly property real spacing: 4
-
-                    // 16 fixed tiles; the layout only places/shows/hides them. Changing the layout or placing a
-                    // camera never recreates the other tiles, so they keep playing (docs/memory/11 §8).
-                    // A hidden tile has no camera, which stops its video.
-                    Repeater {
-                        model: 16
-                        delegate: LiveTile {
-                            readonly property var rect: index < Live.tileCount ? Live.tileRects[index] : null
-                            visible: !!rect
-                            cameraId: rect ? Live.tiles[index] ?? null : null
-                            gridProtocol: root.protocol
-                            // the big main-stream view gets the whole network and decoder; hidden page: pause
-                            suspended: expandDialog.visible || root.away
-                            released: index < root.releasedTiles
-                            // a cell is (area + spacing) × fraction; each tile gives back one spacing as the gap
-                            x: rect ? Math.round(rect.x * (grid.width + grid.spacing)) : 0
-                            y: rect ? Math.round(rect.y * (grid.height + grid.spacing)) : 0
-                            width: rect ? Math.max(0, Math.round((rect.x + rect.w) * (grid.width + grid.spacing)) - grid.spacing - x) : 0
-                            height: rect ? Math.max(0, Math.round((rect.y + rect.h) * (grid.height + grid.spacing)) - grid.spacing - y) : 0
-                            onExpand: id => root.expand(id)
-                        }
-                    }
+                    liveStore: Live
+                    protocol: root.protocol
+                    // the big main-stream view gets the whole network and decoder; hidden page: pause
+                    suspended: expandDialog.visible || root.away
+                    releasedTiles: root.releasedTiles
+                    onExpand: id => root.expand(id)
                 }
             }
         }
@@ -503,82 +499,10 @@ Item {
     LayoutEditorDialog { id: layoutEditor }
 
     // main stream of one camera (double-click a tile / "Open main stream")
-    AppDialog {
+    MainStreamDialog {
         id: expandDialog
-        width: Math.min(root.width * 0.92, 1600)
-        title: (root.expandedCamera ? root.expandedCamera.name : "") + " · main stream"
-        onClosed: {
-            ptzOverlay.open = false   // stops the camera and closes the WS session
-            expandedZoom.reset()
-            root.expandedCamera = null
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-        Rectangle {
-            id: expandedViewport
-            Layout.fillWidth: true
-            Layout.preferredHeight: width * 9 / 16
-            radius: Theme.radiusSm
-            color: Theme.video
-            clip: true
-
-            VideoView {
-                id: expandedVideo
-                readonly property var urls: {
-                    Live.urlsRevision
-                    return root.expandedCamera ? Live.sources(root.expandedCamera.id, "main", root.protocol) : ({})
-                }
-                anchors.fill: parent
-                radius: Theme.radiusSm
-                scale: expandedZoom.zoom
-                transformOrigin: Item.Center
-                transform: Translate {
-                    x: expandedZoom.panX
-                    y: expandedZoom.panY
-                }
-                source: expandDialog.opened && root.expandedCamera ? urls.source ?? "" : ""
-                fallbackSource: expandDialog.opened && root.expandedCamera ? urls.fallback ?? "" : ""
-                player.muted: !root.expandedCamera || Live.activeAudioCameraId !== root.expandedCamera.id
-                player.volume: Prefs.liveVolume
-                waitingText: "Loading stream URLs…"
-            }
-
-            DigitalZoom {
-                id: expandedZoom
-                anchors.fill: parent
-                z: 2
-            }
-
-            // ↻ fresh connection for the main stream (above the zoom / PTZ layers)
-            RefreshButton {
-                objectName: "expandRefresh"
-                anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.margins: 8
-                z: 4
-                player: expandedVideo.player
-            }
-
-            PtzOverlay {
-                id: ptzOverlay
-                anchors.fill: parent
-                z: 3
-                visible: !!root.expandedCamera && root.expandedCamera.has_ptz && Auth.allowed["5"] === true
-                cameraId: root.expandedCamera ? root.expandedCamera.id : 0
-                profile: "main"
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            AppButton {
-                text: root.expandedCamera && Live.activeAudioCameraId === root.expandedCamera.id ? "Mute audio" : "Listen"
-                iconName: root.expandedCamera && Live.activeAudioCameraId === root.expandedCamera.id ? "volume-2" : "volume-x"
-                visible: Auth.allowed["7"] === true && (expandedVideo.urls.audio_state === "available" || expandedVideo.urls.audio_state === "advertised_not_observed")
-                onClicked: if (root.expandedCamera) Live.toggleAudio(root.expandedCamera.id)
-            }
-            Item { Layout.fillWidth: true }
-        }
-        }
+        liveStore: Live
+        protocol: root.protocol
+        slot: 0
     }
 }

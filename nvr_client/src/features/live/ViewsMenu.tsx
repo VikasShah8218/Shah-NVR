@@ -1,10 +1,11 @@
-import { Bookmark, Check, ChevronDown, Pencil, Repeat, Save, Trash2, Upload } from "lucide-react"
+import { Bookmark, Check, ChevronDown, Pencil, Repeat, Save, SquareArrowOutUpRight, Trash2, Upload } from "lucide-react"
 import { useState } from "react"
 import { ConfirmDialog } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
+  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -17,7 +18,7 @@ import type { SavedView } from "./liveStore"
  * Saved views (layout + the camera in each tile + played group / location): pick one and the whole grid switches.
  * Opening a view never changes it; "Update" writes the current grid into it.
  */
-export function ViewsMenu({ views, currentId, tourRunning, layoutOf, onOpen, onSave, onUpdate, onRename, onDelete }: {
+export function ViewsMenu({ views, currentId, tourRunning, layoutOf, onOpen, onOpenNew, onSave, onUpdate, onRename, onDelete }: {
   views: SavedView[]
   /** the view last opened (null after the user picked another layout) */
   currentId: string | null
@@ -25,6 +26,8 @@ export function ViewsMenu({ views, currentId, tourRunning, layoutOf, onOpen, onS
   tourRunning: boolean
   layoutOf: (view: SavedView) => GridLayout
   onOpen: (view: SavedView) => void
+  /** open the view in a new pop-out Live window (missing = not possible now) */
+  onOpenNew?: (view: SavedView) => void
   /** these return an error text, or null when done */
   onSave: (name: string, includeTour: boolean) => string | null
   onUpdate: (view: SavedView) => void
@@ -58,6 +61,22 @@ export function ViewsMenu({ views, currentId, tourRunning, layoutOf, onOpen, onS
               <Check className={cn("size-3.5", v.id === currentId ? "opacity-100" : "opacity-0")} />
             </DropdownMenuItem>
           ))}
+          {onOpenNew && views.length > 0 && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger data-testid="view-open-new">
+                <SquareArrowOutUpRight className="size-4" /> Open in new window
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-[60dvh] w-56 overflow-y-auto">
+                {views.map((v) => (
+                  <DropdownMenuItem key={v.id} onClick={() => onOpenNew(v)}>
+                    <LayoutThumb layout={layoutOf(v)} />
+                    <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                    {v.tour && <Repeat className="size-3.5 text-primary" aria-label="with a tour" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setNaming({ mode: "save" })} data-testid="view-save">
             <Save className="size-4" /> Save as new view…

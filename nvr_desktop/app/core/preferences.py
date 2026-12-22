@@ -33,6 +33,7 @@ class Preferences(QObject):
     liveVolumeChanged = Signal()
     playbackVolumeChanged = Signal()
     liveSidebarTabChanged = Signal()
+    liveExtraWindowsChanged = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -177,16 +178,21 @@ class Preferences(QObject):
         except (TypeError, ValueError):
             return default
 
-    def live_layout(self) -> tuple[str, list[int | None]]:
+    def _live(self, name: str, slot: int = 0) -> str:
+        """Key of a per-window Live value: the main window keeps the old keys (slot 0), pop-out window n (2–5) has
+        its own `live/screen<n>/…` (docs/CUSTOM_GRID_PLAN.md Phase 3)."""
+        return f"{self._profile}live/{name}" if not slot else f"{self._profile}live/screen{int(slot)}/{name}"
+
+    def live_layout(self, slot: int = 0) -> tuple[str, list[int | None]]:
         """(layout id, 16 tiles). Grids saved before custom layouts hold 1 / 4 / 9 / 16: read as "1" / "2x2" / …;
         an unknown or deleted layout falls back to 2×2 (docs/CUSTOM_GRID_PLAN.md §3)."""
         known = layouts.BUILTIN_IDS | {layout["id"] for layout in self.custom_layouts()}
-        layout_id = layouts.migrate_layout_id(self._store.value(f"{self._profile}live/layout", None), known)
-        return layout_id, layouts.clean_tiles(self._json(f"{self._profile}live/tiles", None))
+        layout_id = layouts.migrate_layout_id(self._store.value(self._live("layout", slot), None), known)
+        return layout_id, layouts.clean_tiles(self._json(self._live("tiles", slot), None))
 
-    def save_live_layout(self, layout_id: str, tiles: list[int | None]) -> None:
-        self._store.setValue(f"{self._profile}live/layout", str(layout_id))
-        self._store.setValue(f"{self._profile}live/tiles", json.dumps(tiles))
+    def save_live_layout(self, layout_id: str, tiles: list[int | None], slot: int = 0) -> None:
+        self._store.setValue(self._live("layout", slot), str(layout_id))
+        self._store.setValue(self._live("tiles", slot), json.dumps(tiles))
 
     def custom_layouts(self) -> list[dict]:
         """The user's own grid layouts (validated; broken entries are dropped)."""
@@ -216,10 +222,10 @@ class Preferences(QObject):
     def save_group_tree_expanded(self, key: str, raw: str) -> None:
         self._store.setValue(f"groupTrees/{key}", raw)
 
-    def live_scope(self) -> dict | None:
+    def live_scope(self, slot: int = 0) -> dict | None:
         """The group or location played on the grid ({"groupId" | "locationId", "name"}), or None."""
         try:
-            scope = json.loads(self._store.value(f"{self._profile}live/scope", "null"))
+            scope = json.loads(self._store.value(self._live("scope", slot), "null"))
         except (TypeError, ValueError):
             return None
         if isinstance(scope, dict) and isinstance(scope.get("groupId"), int) and scope["groupId"] > 0:
@@ -228,8 +234,46 @@ class Preferences(QObject):
             return {"locationId": scope["locationId"], "name": str(scope.get("name") or "")}
         return None
 
-    def save_live_scope(self, scope: dict | None) -> None:
-        self._store.setValue(f"{self._profile}live/scope", json.dumps(scope))
+    def save_live_scope(self, scope: dict | None, slot: int = 0) -> None:
+        self._store.setValue(self._live("scope", slot), json.dumps(scope))
+
+    # ------------------------------------------------------------------ pop-out Live windows (Phase 3)
+    def _get_live_extra_windows(self) -> int:
+        return max(0, min(4, self._get("live/extraWindows", 0, int)))
+
+    def _set_live_extra_windows(self, value: int) -> None:
+        self._set("live/extraWindows", max(0, min(4, int(value))), self.liveExtraWindowsChanged)
+
+    # per PC (not per user): how many windows this PC can drive depends on its hardware
+    liveExtraWindows = Property(int, _get_live_extra_windows, _set_live_extra_windows, notify=liveExtraWindowsChanged)
+
+    def live_screens(self) -> list[dict]:
+        """The pop-out windows open at the last quit / sign-out of this user: [{slot, monitor, geometry, fullscreen}]."""
+        items = self._json(f"{self._profile}live/screens", [])
+        out, seen = [], set()
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict) or item.get("slot") not in (2, 3, 4, 5) or item["slot"] in seen:
+                continue
+            geometry = item.get("geometry")
+            if not (isinstance(geometry, list) and len(geometry) == 4 and all(isinstance(v, int) for v in geometry)):
+                geometry = None
+            seen.add(item["slot"])
+            out.append({"slot": item["slot"], "monitor": str(item.get("monitor") or ""), "geometry": geometry,
+                        "fullscreen": bool(item.get("fullscreen"))})
+        return out
+
+    def save_live_screens(self, items: list[dict]) -> None:
+        self._store.setValue(f"{self._profile}live/screens", json.dumps(items))
+
+    def live_screen_extra(self, slot: int) -> dict:
+        """What a pop-out window shows besides its grid: the opened view and the running tour (restored on restart)."""
+        value = self._json(self._live("extra", slot), {})
+        if not isinstance(value, dict):
+            return {"viewId": "", "tour": None}
+        return {"viewId": str(value.get("viewId") or ""), "tour": clean_tour(value.get("tour"))}
+
+    def save_live_screen_extra(self, slot: int, view_id: str, tour: dict | None) -> None:
+        self._store.setValue(self._live("extra", slot), json.dumps({"viewId": view_id, "tour": tour}))
 
     # ------------------------------------------------------------------ window state
     def window_state(self) -> tuple[QRect | None, bool]:
@@ -250,5 +294,5 @@ class Preferences(QObject):
                        self.hlsBufferSecondsChanged,
                        self.hwdecChanged, self.sidebarCollapsedChanged,
                        self.renderModeChanged, self.nodeAccessChanged, self.liveVolumeChanged,
-                       self.playbackVolumeChanged, self.liveSidebarTabChanged):
+                       self.playbackVolumeChanged, self.liveSidebarTabChanged, self.liveExtraWindowsChanged):
             signal.emit()

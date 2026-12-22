@@ -5,6 +5,7 @@ import App
 import "theme"
 import "layout"
 import "components"
+import "pages/live"
 
 // App shell (port of AppLayout.tsx): sidebar + top bar + the current page, toasts on top.
 // Sign-in (docs/DESKTOP_AUTH_PLAN.md): until Auth.isReady (signed in, or auth off) only AuthGate is shown and no
@@ -54,6 +55,9 @@ ApplicationWindow {
             visibility = visibilityBeforeImmersive === Window.FullScreen ? Window.Windowed : visibilityBeforeImmersive
         }
     }
+
+    // closing the main window closes the pop-out Live windows too (they come back at the next start, D13)
+    onClosing: Screens.closeAll()
 
     width: 1480
     height: 920
@@ -118,6 +122,31 @@ ApplicationWindow {
                     spacing: 8
                     Icon { name: "triangle-alert"; color: Theme.danger }
                     AppText { text: About.compatNote; color: Theme.danger; Layout.fillWidth: true; elide: Text.ElideRight }
+                }
+            }
+
+            // all Live windows together play many cameras (docs/CUSTOM_GRID_PLAN.md D14): once per session
+            Rectangle {
+                objectName: "liveLoadBanner"
+                visible: !window.immersive && Screens.loadWarning
+                Layout.fillWidth: true
+                implicitHeight: 36
+                color: Theme.alpha(Theme.warning, 0.12)
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.alpha(Theme.warning, 0.4) }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 8
+                    Icon { name: "triangle-alert"; color: Theme.warning }
+                    AppText {
+                        text: Screens.totalTiles + " cameras are playing in all Live windows (more than " + Screens.loadWarningTiles
+                              + "). Video may stutter or freeze on this PC."
+                        color: Theme.warning
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    AppButton { variant: "ghost"; size: "icon"; iconName: "x"; implicitHeight: 26; tip: "Hide"; onClicked: Screens.dismissLoadWarning() }
                 }
             }
 
@@ -186,6 +215,20 @@ ApplicationWindow {
         interval: window.liveKeepAliveMs
         onTriggered: if (livePage.item) livePage.item.releasePlayers()
     }
+
+    // pop-out Live windows (docs/CUSTOM_GRID_PLAN.md Phase 3): one per open slot 2–5, created / destroyed as
+    // Screens opens / closes it, so opening one never touches the others
+    component ScreenSlot: Instantiator {
+        id: slotInst
+        property int slot: 2
+        model: 1
+        active: Auth.isReady && Screens.openSlots.indexOf(slot) >= 0
+        delegate: ScreenWindow { slot: slotInst.slot }
+    }
+    ScreenSlot { slot: 2 }
+    ScreenSlot { slot: 3 }
+    ScreenSlot { slot: 4 }
+    ScreenSlot { slot: 5 }
 
     Toaster {
         parent: Overlay.overlay

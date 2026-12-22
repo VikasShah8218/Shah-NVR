@@ -15,6 +15,11 @@ Custom layouts and views are kept per signed-in user (Preferences).
 
 Camera tour (Phase 2): startTour(settings) pages through all cameras / a group / a location / a hand-picked list
 every N seconds, forever (features/live/tour.py). A manual change of the grid stops it; using the grid pauses it.
+
+Pop-out windows (Phase 3): one LiveStore per window. `slot` 0 = the main window (the old preference keys), 2–5 =
+pop-out windows with their own `live/screen<n>/…` keys. Custom layouts, views and the last tour settings are shared
+by all windows of a user (`sharedSaved` → ScreensStore → `reloadShared` on the others). `takeGrid` / `loadGrid`
+move a grid between windows (features/live/screens.py).
 """
 
 from __future__ import annotations
@@ -74,14 +79,17 @@ class LiveStore(BaseStore):
     viewsChanged = Signal()
     tourChanged = Signal()
     tourTick = Signal()
+    sharedSaved = Signal()  # custom layouts or views changed: the other Live windows re-read them
+    audioTaken = Signal()  # this window turned a tile's sound on: the others mute (one tile with sound, D11)
 
-    def __init__(self, ctx: AppContext, cameras: CamerasStore, nodes: NodesStore, parent=None):
+    def __init__(self, ctx: AppContext, cameras: CamerasStore, nodes: NodesStore, parent=None, slot: int = 0):
         super().__init__(ctx, parent)
         self._cameras, self._nodes = cameras, nodes
+        self._slot = slot
         self._custom_layouts: list[dict] = ctx.prefs.custom_layouts()
         self._views: list[dict] = ctx.prefs.live_views()
         self._view_id = ""  # the saved view last opened ("Update view" writes the grid into it)
-        self._layout_id, self._tiles = ctx.prefs.live_layout()
+        self._layout_id, self._tiles = self._prefs_layout()
         self._selected = 0
         self._urls: dict[int, dict] = {}  # camera id -> {profile: {"rtsp": ..., "hls": ...}}
         self._url_errors: dict[int, str] = {}
@@ -90,7 +98,7 @@ class LiveStore(BaseStore):
         self._grid_total: int | None = None  # enabled cameras (for "Page 2 / 63")
         self._grid_page = 0  # 0 = the grid was filled by hand
         self._paging = False
-        self._scope: dict | None = ctx.prefs.live_scope()  # {"groupId", "name"}: grid pages run in this group
+        self._scope: dict | None = self._prefs_scope()  # {"groupId", "name"}: grid pages run in this group
         # camera tour: settings while running (None = off), countdown clock, pages, the page loaded ahead
         self._tour: dict | None = None
         self._last_tour: dict | None = ctx.prefs.live_tour()
@@ -111,12 +119,38 @@ class LiveStore(BaseStore):
         self.urlsChanged.connect(self._bump_revision)
         self.gridChanged.connect(self._track_tiles)
         self._poller = Poller(self.refresh, 15, self)
+        self._active = True  # a closed pop-out window's store is kept for reuse but does nothing
         ctx.centralChanged.connect(self._reload_grid)  # another user / server: their own saved grid
         ctx.centralChanged.connect(self.refresh)
+        if slot:
+            self.viewsChanged.connect(self._save_extra)
+            self.tourChanged.connect(self._save_extra)
         self._track_tiles()
         self._poller.start()
 
+    # ------------------------------------------------------------------ preferences of this window
+    def _prefs_layout(self):
+        return self.ctx.prefs.live_layout(self._slot) if self._slot else self.ctx.prefs.live_layout()
+
+    def _prefs_scope(self):
+        return self.ctx.prefs.live_scope(self._slot) if self._slot else self.ctx.prefs.live_scope()
+
+    def _save_scope(self) -> None:
+        if self._slot:
+            self.ctx.prefs.save_live_scope(self._scope, self._slot)
+        else:
+            self.ctx.prefs.save_live_scope(self._scope)
+
+    def _save_extra(self) -> None:
+        """A pop-out window remembers its view and running tour, so a restart brings them back (D10)."""
+        if self._slot and self._active:
+            self.ctx.prefs.save_live_screen_extra(self._slot, self._view_id, dict(self._tour) if self._tour else None)
+
+    slot = Property(int, lambda self: self._slot, constant=True)
+
     def _reload_grid(self) -> None:
+        if not self._active:  # a closed pop-out window: activate() reads the grid when it opens again
+            return
         self.stopTour()  # another user / server
         self._last_tour = self.ctx.prefs.live_tour()
         customs, views = self.ctx.prefs.custom_layouts(), self.ctx.prefs.live_views()
@@ -124,8 +158,8 @@ class LiveStore(BaseStore):
             self._custom_layouts, self._views, self._view_id = customs, views, ""
             self.layoutsChanged.emit()
             self.viewsChanged.emit()
-        layout_id, tiles = self.ctx.prefs.live_layout()
-        scope = self.ctx.prefs.live_scope()
+        layout_id, tiles = self._prefs_layout()
+        scope = self._prefs_scope()
         if (layout_id, tiles, scope) == (self._layout_id, self._tiles, self._scope):
             return
         self._layout_id, self._tiles, self._scope = layout_id, tiles, scope
@@ -138,12 +172,13 @@ class LiveStore(BaseStore):
         self.pagesChanged.emit()
 
     def _track_tiles(self) -> None:
-        self._cameras.track("live", [t for t in self._tiles[: self._n()] if t])
+        key = f"live{self._slot}" if self._slot else "live"
+        self._cameras.track(key, [t for t in self._tiles[: self._n()] if t] if self._active else [])
 
     # ------------------------------------------------------------------ live URLs
     @Slot()
     def refresh(self) -> None:
-        if not self.allowed(1):  # Perm.LIVE; polls in the background
+        if not self._active or not self.allowed(1):  # Perm.LIVE; polls in the background
             return
         for camera_id in {t for t in self._tiles if t}:
             self.ensureUrls(camera_id, force=True)
@@ -212,7 +247,10 @@ class LiveStore(BaseStore):
         return lay.tile_count(self._current())
 
     def _save(self) -> None:
-        self.ctx.prefs.save_live_layout(self._layout_id, self._tiles)
+        if self._slot:
+            self.ctx.prefs.save_live_layout(self._layout_id, self._tiles, self._slot)
+        else:
+            self.ctx.prefs.save_live_layout(self._layout_id, self._tiles)
         self.gridChanged.emit()
         self.pagesChanged.emit()  # a manual change ends the grid page
 
@@ -301,7 +339,7 @@ class LiveStore(BaseStore):
             self._scope = None
             self._grid_total = None
             self._grid_page = 0
-            self.ctx.prefs.save_live_scope(None)
+            self._save_scope()
             self.pagesChanged.emit()
             self.refresh()
 
@@ -319,7 +357,7 @@ class LiveStore(BaseStore):
                 return
             if scope != self._scope:
                 self._scope = scope
-                self.ctx.prefs.save_live_scope(scope)
+                self._save_scope()
             self._grid_total = total
             if layout_id == self._layout_id:
                 self._apply_ids([r["id"] for r in rows], target)
@@ -383,6 +421,7 @@ class LiveStore(BaseStore):
     def _save_custom_layouts(self) -> None:
         self.ctx.prefs.save_custom_layouts(self._custom_layouts)
         self.layoutsChanged.emit()
+        self.sharedSaved.emit()
 
     @Slot("QVariant", result=str)
     def saveLayout(self, raw) -> str:
@@ -434,6 +473,7 @@ class LiveStore(BaseStore):
     def _save_views(self) -> None:
         self.ctx.prefs.save_live_views(self._views)
         self.viewsChanged.emit()
+        self.sharedSaved.emit()
 
     def _view(self, view_id: str) -> dict | None:
         return next((v for v in self._views if v["id"] == view_id), None)
@@ -458,7 +498,7 @@ class LiveStore(BaseStore):
         self._tiles = lay.clean_tiles(view["tiles"])
         if view["scope"] != self._scope:
             self._scope = dict(view["scope"]) if view["scope"] else None
-            self.ctx.prefs.save_live_scope(self._scope)
+            self._save_scope()
             self._grid_total = None
             self.refresh()
         self._selected = 0
@@ -523,6 +563,8 @@ class LiveStore(BaseStore):
         self.touch()
         self._active_audio_camera_id = 0 if self._active_audio_camera_id == camera_id else camera_id
         self.audioChanged.emit()
+        if self._active_audio_camera_id:
+            self.audioTaken.emit()
 
     @Slot()
     def muteAll(self) -> None:
@@ -650,7 +692,7 @@ class LiveStore(BaseStore):
         return tours.tour_label(self._tour)
 
     @Slot("QVariant", result=str)
-    def startTour(self, raw) -> str:
+    def startTour(self, raw, first_page: int = 1) -> str:
         """Start a tour with these settings (saved as the last used ones). Returns "" or the error to show."""
         settings = tours.clean_tour(_from_qml(raw))
         if settings is None:
@@ -664,7 +706,7 @@ class LiveStore(BaseStore):
         self._tour_failures, self._tour_error = 0, ""
         self.muteAll()
         self._tour_timer.start()
-        self._tour_fetch(1, self._tour_show)
+        self._tour_fetch(max(1, int(first_page)), self._tour_show)
         self.tourChanged.emit()
         self.tourTick.emit()
         return ""
@@ -754,6 +796,106 @@ class LiveStore(BaseStore):
     @Slot(int, result=str)
     def formatSeconds(self, seconds: int) -> str:
         return tours.format_left(int(seconds))
+
+    # ------------------------------------------------------------------ pop-out windows (CUSTOM_GRID_PLAN.md Phase 3)
+    @Slot(result="QVariant")
+    def takeGrid(self) -> dict:
+        """What this window shows (layout, cameras, played group / location, opened view, running tour); the grid
+        is then left empty, so a camera moved to another window never plays twice (D9)."""
+        state = {"layoutId": self._layout_id, "tiles": list(self._tiles),
+                 "scope": dict(self._scope) if self._scope else None, "viewId": self._view_id,
+                 "tour": dict(self._tour) if self._tour else None, "tourPage": self._tour_page if self._tour else 0}
+        self.stopTour()
+        self.muteAll()
+        self._tiles = [None] * 16
+        self._selected = 0
+        self._grid_page = 0
+        self._view_id = ""
+        self.viewsChanged.emit()
+        if self._scope is not None:
+            self._scope = None
+            self._grid_total = None
+            self._save_scope()
+            self.refresh()
+        self._save()
+        return state
+
+    @Slot("QVariant")
+    def loadGrid(self, raw) -> None:
+        """Show a grid taken from another window (takeGrid); a running tour goes on from the same page."""
+        state = _from_qml(raw) or {}
+        self.stopTour()
+        self.muteAll()
+        layout_id = state.get("layoutId")
+        if not lay.find_layout(self._all_layouts(), layout_id):
+            layout_id = lay.VIEW_FALLBACK_LAYOUT_ID
+        self._tiles = lay.clean_tiles(state.get("tiles"))
+        scope = state.get("scope") or None
+        if scope != self._scope:
+            self._scope = dict(scope) if scope else None
+            self._save_scope()
+            self._grid_total = None
+            self.refresh()
+        self._view_id = state.get("viewId") if self._view(state.get("viewId") or "") else ""
+        self.viewsChanged.emit()
+        self._selected = 0
+        self._apply_layout(layout_id)
+        if state.get("tour"):
+            self.startTour(state["tour"], state.get("tourPage") or 1)
+
+    def activate(self, state: dict | None = None) -> None:
+        """A pop-out window opens on this store: this user's saved grid of the slot, or `state` (takeGrid)."""
+        self._active = True
+        self._custom_layouts, self._views = self.ctx.prefs.custom_layouts(), self.ctx.prefs.live_views()
+        self._last_tour = self.ctx.prefs.live_tour()
+        self._layout_id, self._tiles = self._prefs_layout()
+        self._scope = self._prefs_scope()
+        self._view_id, self._grid_total, self._grid_page, self._selected = "", None, 0, 0
+        self._urls.clear()
+        self._url_errors.clear()
+        for signal in (self.layoutsChanged, self.viewsChanged, self.gridChanged, self.urlsChanged, self.pagesChanged):
+            signal.emit()
+        self._poller.start()
+        if state is not None:
+            self.loadGrid(state)
+
+    def restore_extra(self, extra: dict) -> None:
+        """After a restart: the view this window had open and its running tour (D10). `extra` is read before
+        activate(), which saves the window's (still empty) view / tour."""
+        if self._view(extra.get("viewId") or ""):
+            self._view_id = extra["viewId"]
+            self.viewsChanged.emit()
+        if extra.get("tour"):
+            self.startTour(extra["tour"])
+
+    def deactivate(self) -> None:
+        """The window closed: no tour, no polling, no tracked cameras (the store is kept for the next window).
+        Inactive first: the saved view / tour stay as they were, for a restore at the next sign-in."""
+        self._active = False
+        self.stopTour()
+        self.muteAll()
+        self._poller.stop()
+        self._track_tiles()
+
+    active = Property(bool, lambda self: self._active, notify=gridChanged)
+
+    @Slot()
+    def reloadShared(self) -> None:
+        """Another window saved custom layouts or views: read them again (the opened view stays if it still exists)."""
+        customs, views = self.ctx.prefs.custom_layouts(), self.ctx.prefs.live_views()
+        if customs != self._custom_layouts:
+            self._custom_layouts = customs
+            self.layoutsChanged.emit()
+            if not lay.find_layout(self._all_layouts(), self._layout_id):  # its layout was deleted elsewhere
+                self.stopTour()
+                self._apply_layout(lay.DEFAULT_LAYOUT_ID)
+            else:
+                self.gridChanged.emit()  # an edited layout moves this window's tiles too
+        if views != self._views:
+            self._views = views
+            if not self._view(self._view_id):
+                self._view_id = ""
+            self.viewsChanged.emit()
 
     # ------------------------------------------------------------------ snapshots
     @Slot(str, result=str)

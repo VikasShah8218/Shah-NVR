@@ -7,7 +7,10 @@ import {
   Folder,
   History,
   Maximize,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
+  SquareArrowOutUpRight,
   Plus,
   Search,
   Settings2,
@@ -36,6 +39,10 @@ import { LocationTree } from "@/features/hierarchy/LocationTree"
 import { useTreeExpanded } from "@/features/groups/useTreeExpanded"
 import { revealKeys } from "@/lib/groupTree"
 import { type Paged, pageCount } from "@/lib/pager"
+import {
+  announcePtz, type HandedGrid, onGridBack, onRemotePtz, popOut, screenTitle, sendBack, setMainTiles, setPopoutInfo,
+  takeHandover, useScreens,
+} from "@/lib/screens"
 import { type LiveProtocol, readStored, useSettings, writeStored } from "@/lib/settings"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { useDebounced } from "@/lib/usePaged"
@@ -45,11 +52,12 @@ import { LayoutEditor } from "./LayoutEditor"
 import { LayoutPicker } from "./LayoutPicker"
 import { LivePlayer } from "./LivePlayer"
 import {
-  addView, type GridScope, type LiveState, readLayouts, readState, readViews, removeLayout, removeView, renameView,
-  readTour, type SavedView, stateFromView, updateView, upsertLayout, viewsUsingLayout, writeLayouts, writeState, writeTour,
-  writeViews,
+  addView, type GridScope, type LiveState, migrateState, readLayouts, readState, readViews, removeLayout, removeView,
+  renameView, readTour, type SavedView, stateFromView, updateView, upsertLayout, viewsUsingLayout, writeLayouts, writeState,
+  writeTour, writeViews,
 } from "./liveStore"
-import type { TourSettings } from "./tour"
+import { cleanTour, type TourSettings } from "./tour"
+import { ScreenControls } from "./ScreenControls"
 import { TourControls } from "./TourControls"
 import { useTour } from "./useTour"
 import { FieldBadge, LiveTile } from "./LiveTile"
@@ -59,6 +67,28 @@ import { playbackLinkFor } from "../playback/syncUrl"
 
 const STORAGE_KEY = "shah-nvr.live"
 const MOBILE_STORAGE_KEY = "shah-nvr.live.mobile"
+/** a pop-out window's grid and tour: in its own sessionStorage (F5 keeps it, closing the window ends it) */
+const SCREEN_KEY = "shah-nvr.live.screen"
+const SCREEN_TOUR_KEY = "shah-nvr.live.screen.tour"
+
+function readScreenTour(): TourSettings | null {
+  try {
+    return cleanTour(JSON.parse(sessionStorage.getItem(SCREEN_TOUR_KEY) ?? "null"))
+  } catch {
+    return null
+  }
+}
+
+/** A pop-out's first grid: the one handed over by the main window, else the one saved before an F5. */
+function screenStart(): { state: LiveState; tour: TourSettings | null } {
+  const handed = takeHandover()
+  if (handed) {
+    const state = migrateState(handed.state, "2x2")
+    writeState(sessionStorage, SCREEN_KEY, state)
+    return { state, tour: cleanTour(handed.tour) }
+  }
+  return { state: readState(sessionStorage, SCREEN_KEY, "2x2"), tour: readScreenTour() }
+}
 
 const SIDEBAR_TAB_KEY = "shah-nvr.live.sidebarTab"
 type SidebarTab = "groups" | "locations" | "all"
@@ -89,11 +119,13 @@ function useGridPages(scope?: GridScope) {
   return { total: count.data?.total, error: count.error, fetchPage }
 }
 
-export function LivePage() {
+/** The Live page; with `screen` it is a pop-out Live window (docs/CUSTOM_GRID_PLAN.md §11): no menu, its own grid. */
+export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
   const { can, enabled: authEnabled, user } = useAuth()
   const { settings } = useSettings()
-  const isMobile = useMediaQuery("(max-width: 767px)")
-  const [desktopState, setDesktopState] = useState<LiveState>(() => readState(localStorage, STORAGE_KEY, "2x2"))
+  const isMobile = useMediaQuery("(max-width: 767px)") && !screen
+  const [screenFirst] = useState(() => (screen ? screenStart() : null))
+  const [desktopState, setDesktopState] = useState<LiveState>(() => screenFirst?.state ?? readState(localStorage, STORAGE_KEY, "2x2"))
   const [mobileState, setMobileState] = useState<LiveState>(() => readState(localStorage, MOBILE_STORAGE_KEY, "1"))
   const state = isMobile ? mobileState : desktopState
   // custom layouts and views: per browser and per signed-in user (docs/CUSTOM_GRID_PLAN.md D1)
@@ -105,6 +137,17 @@ export function LivePage() {
     setCustomLayouts(readLayouts(localStorage, userKey))
     setViews(readViews(localStorage, userKey))
     setLastTour(readTour(localStorage, userKey))
+  }, [userKey])
+  // another window (pop-out or main) saved layouts, views or the last tour: read them again
+  useEffect(() => {
+    const reread = (event: StorageEvent) => {
+      if (!event.key?.startsWith("shah-nvr.live.")) return
+      if (event.key.includes(".layouts")) setCustomLayouts(readLayouts(localStorage, userKey))
+      else if (event.key.includes(".views")) setViews(readViews(localStorage, userKey))
+      else if (event.key.includes(".tour")) setLastTour(readTour(localStorage, userKey))
+    }
+    window.addEventListener("storage", reread)
+    return () => window.removeEventListener("storage", reread)
   }, [userKey])
   const [editor, setEditor] = useState<{ editing: GridLayout | null } | null>(null)
   const layout = findLayout(state.layoutId, customLayouts, FALLBACK_LAYOUT_ID)
@@ -130,14 +173,17 @@ export function LivePage() {
   const treeExpanded = useTreeExpanded("shah-nvr.live.groups.expanded")
 
   const save = useCallback((next: LiveState) => {
-    if (isMobile) {
+    if (screen) {
+      setDesktopState(next)
+      writeState(sessionStorage, SCREEN_KEY, next)
+    } else if (isMobile) {
       setMobileState(next)
       writeState(localStorage, MOBILE_STORAGE_KEY, next)
     } else {
       setDesktopState(next)
       writeState(localStorage, STORAGE_KEY, next)
     }
-  }, [isMobile])
+  }, [isMobile, screen])
 
   // camera tour (Phase 2): the grid shows the next cameras every N seconds; a user change of the grid stops it
   const tour = useTour({
@@ -157,6 +203,23 @@ export function LivePage() {
   }
   /** the operator used the grid: a running tour pauses (if its setting says so) */
   const touchTour = () => { if (tour.running) tour.touch() }
+  // a pop-out keeps its running tour in its own sessionStorage (F5), and starts the one it was given
+  useEffect(() => {
+    if (!screen) return
+    try {
+      if (tour.running && tour.settings) sessionStorage.setItem(SCREEN_TOUR_KEY, JSON.stringify(tour.settings))
+      else sessionStorage.removeItem(SCREEN_TOUR_KEY)
+    } catch {
+      /* ignore */
+    }
+  }, [screen, tour.running, tour.settings])
+  const firstTourStarted = useRef(false)
+  useEffect(() => {
+    if (firstTourStarted.current || !screenFirst?.tour) return
+    firstTourStarted.current = true
+    startTour(screenFirst.tour)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the grid the window was given
+  }, [])
 
   const pickLayout = (layoutId: string) => {
     tour.stop()
@@ -178,6 +241,66 @@ export function LivePage() {
   }
 
   const visible = state.tiles.slice(0, perPage)
+
+  // ---- pop-out windows (Phase 3)
+  const screens = useScreens()
+  const allowedWindows = settings.liveExtraWindows
+  const canPopOut = !screen && !isMobile && allowedWindows > 0 && screens.available
+  const atCap = screens.open >= allowedWindows
+  const playing = visible.filter((id) => id != null).length
+  const currentView = views.find((v) => v.id === state.viewId)
+  const windowName = currentView?.name ?? layout.name
+  useEffect(() => {
+    if (screen) {
+      setPopoutInfo(playing, windowName)
+      document.title = screenTitle(screen.slot, windowName)
+    } else {
+      setMainTiles(playing)
+    }
+  }, [screen, playing, windowName])
+  useEffect(() => (screen ? undefined : () => setMainTiles(0)), [screen])
+  const handGrid = (): HandedGrid => ({ state, tour: tour.running ? tour.settings : null })
+  const openInWindow = async (grid: HandedGrid, move: boolean) => {
+    const r = await popOut(grid, allowedWindows)
+    if (!r.ok) {
+      if (r.reason === "blocked") toast.error("The browser blocked the new window", { description: "Allow pop-ups for this site, then try again." })
+      else if (r.reason === "cap") toast.info(`All ${allowedWindows} extra Live windows are open`, { description: "Close one, or allow more in Settings." })
+      else toast.error("This browser cannot open Live windows")
+      return
+    }
+    if (move) {
+      // the grid moves (D9): this window is left empty, so no camera plays twice by accident
+      tour.stop()
+      save({ ...state, tiles: Array(16).fill(null), page: undefined, viewId: undefined, scope: undefined })
+    }
+    toast.success(`Opened Live ${r.slot}`, { description: "Drag that window to the other monitor." })
+  }
+  // the main window takes a grid back from a pop-out, but only into an empty grid
+  const takeBackRef = useRef<(grid: HandedGrid) => boolean>(() => false)
+  takeBackRef.current = (grid) => {
+    if (visible.some((id) => id != null)) return false
+    const next = migrateState(grid.state, "2x2")
+    save(next)
+    setSelected(0)
+    const t = cleanTour(grid.tour)
+    if (t) startTour(t, findLayout(next.layoutId, customLayouts, FALLBACK_LAYOUT_ID).tiles.length)
+    else tour.stop()
+    toast.info("A Live window moved back here")
+    return true
+  }
+  useEffect(() => {
+    if (screen) return
+    onGridBack((grid) => takeBackRef.current(grid))
+    return () => onGridBack(null)
+  }, [screen])
+  const backToMain = async () => {
+    if (await sendBack(handGrid())) window.close()
+    else toast.error("The main window can't take this grid", { description: "Open Live there and clear its grid first, or just close this window." })
+  }
+  const [sidebarOpen, setSidebarOpen] = useState(!screen)
+  // one PTZ panel in the whole app (D12): a panel opened in another window hides this one
+  const [ptzHidden, setPtzHidden] = useState(false)
+  useEffect(() => onRemotePtz(() => setPtzHidden(true)), [])
   // phones: one column for "1", else two equal columns that scroll (spans are ignored on a small screen)
   const mobileCols = layout.id === "1" ? 1 : 2
   // Only the cameras on screen are loaded in full (never the whole camera list).
@@ -290,7 +413,7 @@ export function LivePage() {
         <>
           <Button variant="ghost" size="icon-sm" title={`Play ${g.name} on the grid`} aria-label={`Play ${g.name}`}
             disabled={g.cameras_total === 0} onClick={() => playGroup(g)}><Play /></Button>
-          {!big && can(Perm.GROUPS_MANAGE) && (
+          {!big && !screen && can(Perm.GROUPS_MANAGE) && (
             <Button variant="ghost" size="icon-sm" title="Manage group" aria-label={`Manage ${g.name}`}
               onClick={() => navigate(`/groups?group=${g.id}`)}><Settings2 /></Button>
           )}
@@ -334,9 +457,9 @@ export function LivePage() {
   )
 
   return (
-    <div className="-m-3 flex min-h-full sm:-m-4 lg:-m-5 lg:h-[calc(100dvh-3.5rem)]">
-      {/* camera list */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r bg-card/30 md:flex">
+    <div className={screen ? "flex h-dvh" : "-m-3 flex min-h-full sm:-m-4 lg:-m-5 lg:h-[calc(100dvh-3.5rem)]"}>
+      {/* camera list (hidden by default in a pop-out window) */}
+      <aside className={cn("hidden w-64 shrink-0 flex-col border-r bg-card/30", sidebarOpen && "md:flex")} data-testid="live-sidebar">
         <div className="p-3">
           <div className="relative">
             <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
@@ -353,6 +476,13 @@ export function LivePage() {
           <Button variant="outline" size="sm" className="md:hidden" onClick={() => setCameraPicker(true)}>
             <CameraIcon className="size-4" /> Cameras
           </Button>
+          {screen && (
+            <Button variant="outline" size="sm" className="hidden md:inline-flex" data-testid="screen-cameras"
+              title={sidebarOpen ? "Hide the camera list" : "Show the camera list (drag cameras onto tiles)"}
+              onClick={() => setSidebarOpen((o) => !o)}>
+              {sidebarOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />} Cameras
+            </Button>
+          )}
           <LayoutPicker current={layout} custom={customLayouts} compact={isMobile} onPick={pickLayout}
             onNew={() => setEditor({ editing: null })} onEdit={(l) => setEditor({ editing: l })} />
           <ViewsMenu
@@ -361,6 +491,7 @@ export function LivePage() {
             tourRunning={tour.running}
             layoutOf={(v) => findLayout(v.layoutId, customLayouts, FALLBACK_LAYOUT_ID)}
             onOpen={openView}
+            onOpenNew={canPopOut && !atCap ? (v) => void openInWindow({ state: stateFromView(v), tour: v.tour }, false) : undefined}
             onSave={(name, includeTour) => {
               const r = addView(views, name, state, includeTour ? tour.settings : null)
               if ("error" in r) return r.error
@@ -394,7 +525,7 @@ export function LivePage() {
               <SelectItem value="hls">LL-HLS only</SelectItem>
             </SelectContent>
           </Select>
-          {can(Perm.PLAYBACK) && visible.some((id) => id != null) && (
+          {!screen && can(Perm.PLAYBACK) && visible.some((id) => id != null) && (
             <Button variant="outline" size="sm" data-testid="live-to-playback"
               title="Play the recordings of the cameras on this grid (first 6) in sync, from 1 minute ago"
               onClick={() => navigate(playbackLinkFor(visible.filter((id): id is number => id != null), new Date(Date.now() - 60_000)))}>
@@ -423,12 +554,21 @@ export function LivePage() {
             </div>
           )}
           <div className="ml-auto flex gap-1 sm:gap-2">
+            {canPopOut && (
+              <Button variant="outline" size="sm" data-testid="live-pop-out" disabled={atCap}
+                title={atCap ? `All ${allowedWindows} extra Live windows are open (Settings → Live on more screens)`
+                  : "Move this grid into its own window, for another monitor"}
+                onClick={() => void openInWindow(handGrid(), true)}>
+                <SquareArrowOutUpRight className="size-4" /> <span className="hidden sm:inline">Pop out</span>
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => { tour.stop(); save({ ...state, tiles: Array(16).fill(null), page: undefined }) }}>
               <Trash2 className="size-4" /> <span className="hidden sm:inline">Clear</span>
             </Button>
             <Button variant="outline" size="sm" onClick={() => gridRef.current?.requestFullscreen?.()}>
               <Maximize className="size-4" /> <span className="hidden sm:inline">Fullscreen</span>
             </Button>
+            {screen && <ScreenControls gridRef={gridRef} onBack={() => void backToMain()} />}
           </div>
         </div>
 
@@ -477,7 +617,11 @@ export function LivePage() {
                       protocol={protocol}
                       suspended={fullscreenCam != null}
                       onRemove={() => clearTile(i)}
-                      onExpand={() => setFullscreenCam(cam.id)}
+                      onExpand={() => {
+                        setFullscreenCam(cam.id)
+                        setPtzHidden(false)
+                        if (cam.has_ptz && can(Perm.PTZ)) announcePtz() // one PTZ panel in the whole app (D12)
+                      }}
                     />
                   ) : camId != null && tileCameras.isFetching ? (
                     <div className="grid size-full place-items-center bg-video"><Loading /></div>
@@ -535,7 +679,7 @@ export function LivePage() {
           {fullscreenCam != null && (
             <div className="relative flex min-h-0 flex-1 overflow-hidden">
               <DigitalZoomPlayer key={fullscreenCam} cameraId={fullscreenCam} protocol={protocol} />
-              {byId.get(fullscreenCam)?.has_ptz && can(Perm.PTZ) && <PtzOverlay key={`ptz-${fullscreenCam}`} cameraId={fullscreenCam} />}
+              {byId.get(fullscreenCam)?.has_ptz && can(Perm.PTZ) && !ptzHidden && <PtzOverlay key={`ptz-${fullscreenCam}`} cameraId={fullscreenCam} />}
             </div>
           )}
         </DialogContent>

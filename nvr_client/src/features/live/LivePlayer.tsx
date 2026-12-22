@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { useLive } from "@/api/queries"
 import type { LiveInfo } from "@/api/types"
 import { useSettings, type LiveProtocol } from "@/lib/settings"
+import { AUDIO_FOCUS_EVENT } from "@/lib/screens"
 import { saveFrame } from "@/lib/snapshot"
 import { cn } from "@/lib/utils"
 import { noPictureLimitMs, pushEvent, WATCHDOG_INTERVAL_MS } from "./watchdog"
@@ -23,7 +24,6 @@ export interface PlayerInfo {
 }
 
 const EMPTY: PlayerInfo = { protocol: null, phase: "loading", width: 0, height: 0, delayMs: null, error: null }
-const AUDIO_FOCUS_EVENT = "shah-nvr:live-audio-focus"
 
 /** Pick the stream URLs for `profile`, falling back to the camera's first stream. */
 export function pickStream(live: LiveInfo | undefined, profile: string) {

@@ -13,13 +13,15 @@ import "../../components"
 AppButton {
     id: menu
     objectName: "liveViewsMenu"
+    // the Live window this belongs to: the main one (Live) or a pop-out (Screens.storeFor(slot), Phase 3)
+    property var liveStore: Live
 
     variant: "outline"
     size: "sm"
     iconName: "bookmark"
     // the view last opened (long names shortened: the toolbar has little room)
-    text: Live.currentViewName === "" ? "Views"
-          : Live.currentViewName.length > 22 ? Live.currentViewName.slice(0, 21) + "…" : Live.currentViewName
+    text: liveStore.currentViewName === "" ? "Views"
+          : liveStore.currentViewName.length > 22 ? liveStore.currentViewName.slice(0, 21) + "…" : liveStore.currentViewName
     tip: "Saved views: a layout with its cameras"
     onClicked: popup.opened ? popup.close() : popup.open()
 
@@ -38,7 +40,7 @@ AppButton {
             spacing: 2
 
             AppText {
-                visible: Live.views.length === 0
+                visible: liveStore.views.length === 0
                 text: "No saved views yet. Arrange the grid, then save it as a view."
                 variant: "muted"
                 wrapMode: Text.WordWrap
@@ -49,17 +51,17 @@ AppButton {
 
             ListView {
                 id: list
-                visible: Live.views.length > 0
+                visible: liveStore.views.length > 0
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(contentHeight, 10 * 40)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: Live.views
+                model: liveStore.views
                 ScrollBar.vertical: AppScrollBar {}
                 delegate: Rectangle {
                     id: row
                     required property var modelData
-                    readonly property bool current: modelData.id === Live.currentViewId
+                    readonly property bool current: modelData.id === liveStore.currentViewId
                     objectName: "view-" + modelData.name
                     width: list.width
                     height: 40
@@ -73,7 +75,7 @@ AppButton {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             popup.close()
-                            Live.openView(row.modelData.id)
+                            liveStore.openView(row.modelData.id)
                         }
                     }
                     RowLayout {
@@ -88,7 +90,7 @@ AppButton {
                             name: "play"; size: 12; color: Theme.primary
                         }
                         LayoutThumb {
-                            layout: Live.layoutById(row.modelData.layoutId) ?? Live.layoutById("4x4")
+                            layout: liveStore.layoutById(row.modelData.layoutId) ?? liveStore.layoutById("4x4")
                             active: row.current
                             implicitWidth: 28
                             implicitHeight: 16
@@ -100,9 +102,23 @@ AppButton {
                             AppText {
                                 text: row.modelData.cameras + (row.modelData.cameras === 1 ? " camera" : " cameras")
                                       + (row.modelData.scopeName ? " · " + row.modelData.scopeName : "")
-                                      + (row.modelData.tour ? " · tour every " + Live.formatSeconds(row.modelData.tourSeconds) : "")
+                                      + (row.modelData.tour ? " · tour every " + liveStore.formatSeconds(row.modelData.tourSeconds) : "")
                                 variant: "small"
                                 Layout.fillWidth: true
+                            }
+                        }
+                        // a view in a pop-out window for another monitor (Phase 3; Settings → Extra Live windows)
+                        AppButton {
+                            objectName: "viewOpenInWindow"
+                            visible: Screens.allowedWindows > 0 && (rowArea.containsMouse || hovered)
+                            opacity: Screens.canPopOut ? 1 : 0.45  // stays hoverable so the tip says why
+                            variant: "ghost"; size: "icon"; iconName: "external-link"; implicitHeight: 26
+                            tip: Screens.canPopOut ? "Open in new window" : "All " + Screens.allowedWindows + " extra Live windows are open"
+                            onClicked: {
+                                popup.close()
+                                const error = Screens.openView(row.modelData.id)
+                                if (error)
+                                    Toasts.error(error)
                             }
                         }
                         AppButton {
@@ -129,20 +145,20 @@ AppButton {
                 iconName: "bookmark-plus"
                 variant: "ghost"
                 size: "sm"
-                enabled: Live.views.length < Live.maxViews
-                tip: enabled ? "Save this layout and its cameras as a view" : "You can keep at most " + Live.maxViews + " views"
+                enabled: liveStore.views.length < liveStore.maxViews
+                tip: enabled ? "Save this layout and its cameras as a view" : "You can keep at most " + liveStore.maxViews + " views"
                 onClicked: { popup.close(); nameDialog.openSave() }
             }
             AppButton {
                 objectName: "updateViewButton"
-                visible: Live.currentViewId !== ""
+                visible: liveStore.currentViewId !== ""
                 Layout.fillWidth: true
-                text: "Update \"" + Live.currentViewName + "\""
+                text: "Update \"" + liveStore.currentViewName + "\""
                 iconName: "save"
                 variant: "ghost"
                 size: "sm"
                 tip: "Save the grid as it is now into this view"
-                onClicked: { popup.close(); Live.updateView(Live.currentViewId) }
+                onClicked: { popup.close(); liveStore.updateView(liveStore.currentViewId) }
             }
         }
     }
@@ -170,8 +186,8 @@ AppButton {
             nameField.forceActiveFocus()
         }
         function submit() {
-            error = viewId === "" ? Live.saveView(nameField.text, Live.touring && includeTour.checked)
-                                  : Live.renameView(viewId, nameField.text)
+            error = viewId === "" ? liveStore.saveView(nameField.text, liveStore.touring && includeTour.checked)
+                                  : liveStore.renameView(viewId, nameField.text)
             if (error === "")
                 close()
         }
@@ -194,8 +210,8 @@ AppButton {
             AppCheckBox {
                 id: includeTour
                 objectName: "viewIncludeTour"
-                visible: nameDialog.viewId === "" && Live.touring
-                text: "Include the tour (" + Live.tourLabel + ", every " + Live.formatSeconds(Live.tourSettings.seconds) + ")"
+                visible: nameDialog.viewId === "" && liveStore.touring
+                text: "Include the tour (" + liveStore.tourLabel + ", every " + liveStore.formatSeconds(liveStore.tourSettings.seconds) + ")"
                 checked: true
                 Layout.topMargin: 4
             }
@@ -224,6 +240,6 @@ AppButton {
         description: "\"" + (view.name ?? "") + "\" will be removed. The cameras and recordings are not touched."
         confirmLabel: "Delete"
         destructive: true
-        onConfirmed: Live.deleteView(view.id)
+        onConfirmed: liveStore.deleteView(view.id)
     }
 }

@@ -9,6 +9,8 @@ export interface ClientSettings {
   liveProtocol: LiveProtocol
   hlsBufferSeconds: number
   nodeAccess: NodeAccessPreference
+  /** pop-out Live windows allowed on this browser: 0 = off … 4 (docs/CUSTOM_GRID_PLAN.md D8) */
+  liveExtraWindows: number
 }
 
 const STORAGE_KEY = "shah-nvr.settings"
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   liveProtocol: "auto",
   hlsBufferSeconds: 5,
   nodeAccess: "auto",
+  liveExtraWindows: 0,
 }
 
 /** localStorage can throw (private mode, blocked storage); the app must still work. */
