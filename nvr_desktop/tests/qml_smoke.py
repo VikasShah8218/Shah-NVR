@@ -721,6 +721,49 @@ Item {
             assert first.property("cameraName") == "Gate renamed"
             assert texts().count("Gate renamed") >= 2  # list AND existing tile
 
+            # Custom grids (docs/CUSTOM_GRID_PLAN.md Phase 1): any layout moves the same 16 tiles (never re-created,
+            # so playing tiles never reconnect); the editor and the views menu load.
+            from shiboken6 import getCppPointer
+            live_store = stores["Live"]
+
+            def live_tiles():
+                return [o for o in walk(window) if o.objectName() == "liveTile"]
+
+            before = {getCppPointer(o)[0] for o in live_tiles()}
+            assert len(before) == 16, len(before)
+            live_store.setLayoutId("1+5")
+            settle()
+            tiles_now = live_tiles()
+            assert {getCppPointer(o)[0] for o in tiles_now} == before  # same 16 objects
+            shown = sorted((o for o in tiles_now if o.property("visible")), key=lambda o: o.property("index"))
+            assert len(shown) == 6 and shown[0].property("width") > 1.8 * shown[1].property("width") > 0
+            assert shown[0].property("profile") == "main"  # big tile: main stream
+            assert window.grabWindow().save(str(output / "live-1+5.png"))
+            assert live_store.saveLayout({"name": "Corridor pair", "cols": 2, "rows": 1,
+                                          "tiles": [[0, 0, 1, 1], [0, 1, 1, 1]]}) == ""
+            assert live_store.saveView("Gate view") == ""
+            settle()
+            assert visible("livelayoutPicker") and visible("liveViewsMenu"), texts()
+            assert "Gate view" in texts() and "Corridor pair" in texts(), texts()
+            assert sum(1 for o in live_tiles() if o.property("visible")) == 2
+            assert {getCppPointer(o)[0] for o in live_tiles()} == before
+            for name in ("livelayoutPicker", "liveViewsMenu"):  # open each dropdown once (bindings of the popups)
+                button = next(o for o in walk(window) if o.objectName() == name)
+                QMetaObject.invokeMethod(button, "clicked")
+                settle()
+                assert window.grabWindow().save(str(output / f"{name}.png"))
+                QMetaObject.invokeMethod(button, "clicked")
+                settle()
+            editor = window.findChild(QObject, "layoutEditor")
+            QMetaObject.invokeMethod(editor, "openNew")
+            settle()
+            assert editor.property("opened") and editor.property("cols") == 2 and len(editor.property("tiles").toVariant()) == 2
+            assert window.grabWindow().save(str(output / "live-layout-editor.png"))
+            QMetaObject.invokeMethod(editor, "close")
+            live_store.setLayoutId("2x2")
+            settle()
+            assert window.grabWindow().save(str(output / "live-custom-grid.png"))
+
             # Device tab, including nullable device fields, and all camera-detail tabs.
             detail = stores["CameraDetail"]
             router.go("camera", 1, {"tab": "device"})

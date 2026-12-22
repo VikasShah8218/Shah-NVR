@@ -7,7 +7,8 @@ import "../../components"
 import "../../video"
 
 // Port of nvr_client/src/features/live/LivePage.tsx: camera list (click or drag onto a tile),
-// layouts 1 / 2×2 / 3×3 / 4×4, grid protocol, clear, fullscreen, double-click → main stream.
+// grid layouts (ready-made + the user's own, LayoutPicker / LayoutEditorDialog) and saved views (ViewsMenu)
+// (docs/CUSTOM_GRID_PLAN.md Phase 1), grid protocol, clear, fullscreen, double-click → main stream.
 // Layout and tiles are remembered (LiveStore → Preferences). The camera list is searched on the server and
 // loaded 50 at a time (LiveCameras); ‹ › fill the grid with the next page of cameras.
 // Sidebar tabs (docs/GROUPING_PLAN.md): Groups = the lazy group tree (LiveGroups: each expanded group loads its own
@@ -19,7 +20,6 @@ Item {
 
     property string protocol: Prefs.liveProtocol
     property var expandedCamera: null
-    readonly property int columns: Math.round(Math.sqrt(Live.layout))
     readonly property var appWindow: ApplicationWindow.window
 
     // Set by Main.qml: the page is kept loaded but hidden after leaving Live View. Tiles pause (no network,
@@ -339,18 +339,19 @@ Item {
                 color: "transparent"
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
                 RowLayout {
+                    id: toolbarRow
+                    // layout + views pickers made the row wider: shorten labels on narrower windows
+                    readonly property bool compact: width < 1500
                     anchors.fill: parent
                     anchors.leftMargin: 16
                     anchors.rightMargin: 16
-                    spacing: 12
-                    ToggleGroup {
-                        spacing: 6
-                        options: [{ value: 1, label: "1" }, { value: 4, label: "2×2" }, { value: 9, label: "3×3" }, { value: 16, label: "4×4" }]
-                        value: Live.layout
-                        onPicked: v => Live.setLayout(v)
+                    spacing: toolbarRow.compact ? 8 : 12
+                    LayoutPicker {
+                        onEditRequested: id => id === "" ? layoutEditor.openNew() : layoutEditor.openEdit(id)
                     }
+                    ViewsMenu {}
                     AppSelect {
-                        implicitWidth: 210
+                        implicitWidth: toolbarRow.compact ? 190 : 210
                         implicitHeight: 30
                         options: [
                             { value: "auto", label: "Auto (RTSP → LL-HLS)" },
@@ -383,7 +384,7 @@ Item {
                             }
                         }
                     }
-                    // grid pages: the next 4 / 9 / 16 enabled cameras by name
+                    // grid pages: the next enabled cameras by name (as many as the layout has tiles)
                     RowLayout {
                         visible: Live.gridTotal > 0
                         spacing: 2
@@ -415,7 +416,7 @@ Item {
                     AppButton {
                         objectName: "liveToPlayback"
                         visible: Auth.pages.playback === true && Live.onView.length > 0
-                        text: "Playback these cameras"
+                        text: toolbarRow.compact ? "Playback" : "Playback these cameras"
                         iconName: "history"
                         variant: "outline"
                         size: "sm"
@@ -451,29 +452,33 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Grid {
+                // A plain Item, not a Grid: each tile is placed from Live.tileRects (fractions of this area), so any
+                // layout (1+5, corridors, custom) is drawn by moving and resizing the same 16 tiles.
+                Item {
                     id: grid
+                    objectName: "liveGrid"
                     anchors.fill: parent
                     anchors.margins: 4
-                    columns: root.columns
-                    spacing: 4
-                    readonly property real cellW: Math.floor((gridArea.width - 8 - spacing * (columns - 1)) / columns)
-                    readonly property real cellH: Math.floor((gridArea.height - 8 - spacing * (columns - 1)) / columns)
+                    readonly property real spacing: 4
 
-                    // 16 fixed tiles; the layout only shows/hides them (Grid skips hidden ones). Changing the
-                    // layout or placing a camera never recreates the other tiles, so they keep playing.
+                    // 16 fixed tiles; the layout only places/shows/hides them. Changing the layout or placing a
+                    // camera never recreates the other tiles, so they keep playing (docs/memory/11 §8).
                     // A hidden tile has no camera, which stops its video.
                     Repeater {
                         model: 16
                         delegate: LiveTile {
-                            visible: index < Live.layout
-                            cameraId: index < Live.layout ? Live.tiles[index] ?? null : null
+                            readonly property var rect: index < Live.tileCount ? Live.tileRects[index] : null
+                            visible: !!rect
+                            cameraId: rect ? Live.tiles[index] ?? null : null
                             gridProtocol: root.protocol
                             // the big main-stream view gets the whole network and decoder; hidden page: pause
                             suspended: expandDialog.visible || root.away
                             released: index < root.releasedTiles
-                            width: grid.cellW
-                            height: grid.cellH
+                            // a cell is (area + spacing) × fraction; each tile gives back one spacing as the gap
+                            x: rect ? Math.round(rect.x * (grid.width + grid.spacing)) : 0
+                            y: rect ? Math.round(rect.y * (grid.height + grid.spacing)) : 0
+                            width: rect ? Math.max(0, Math.round((rect.x + rect.w) * (grid.width + grid.spacing)) - grid.spacing - x) : 0
+                            height: rect ? Math.max(0, Math.round((rect.y + rect.h) * (grid.height + grid.spacing)) - grid.spacing - y) : 0
                             onExpand: id => root.expand(id)
                         }
                     }
@@ -484,6 +489,8 @@ Item {
 
     // drag ghost: follows the mouse while a camera or a group is dragged from the sidebar onto a tile
     DragGhost { id: ghost }
+
+    LayoutEditorDialog { id: layoutEditor }
 
     // main stream of one camera (double-click a tile / "Open main stream")
     AppDialog {

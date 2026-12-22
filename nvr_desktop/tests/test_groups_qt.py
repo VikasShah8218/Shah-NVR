@@ -98,7 +98,19 @@ class Prefs(QObject):
         self.scope = None
 
     def live_layout(self):
-        return 4, [None] * 16
+        return "2x2", [None] * 16
+
+    def custom_layouts(self):
+        return []
+
+    def save_custom_layouts(self, items):
+        pass
+
+    def live_views(self):
+        return []
+
+    def save_live_views(self, items):
+        pass
 
     def save_live_layout(self, layout, tiles):
         pass

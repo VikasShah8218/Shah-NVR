@@ -21,6 +21,7 @@
     "test:sync": "node --experimental-strip-types --test tests/syncClock.test.ts",
     "test:snapshot": "node --experimental-strip-types --test tests/snapshot.test.ts",
     "test:version": "node --experimental-strip-types --test tests/version.test.ts",
+    "test:layouts": "node --experimental-strip-types --test tests/layouts.test.ts",
     "preview": "vite preview",
     "gen:api": "openapi-typescript openapi/central.json -o src/api/central.d.ts && openapi-typescript openapi/node.json -o src/api/node.d.ts"
   },

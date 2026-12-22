@@ -10,13 +10,13 @@ import json
 
 from PySide6.QtCore import Property, QObject, QRect, QSettings, Signal, Slot
 
+from app.features.live import layouts
 from app.video import gpu_preference
 from settings.settings import settings
 
 LIVE_PROTOCOLS = ("auto", "rtsp", "hls")
 RENDER_MODES = ("auto", "cpu", "gpu")  # see app/video/render_mode.py
 NODE_ACCESS_MODES = ("auto", "lan", "public")
-DEFAULT_TILES = [None] * 16
 
 
 class Preferences(QObject):
@@ -170,18 +170,36 @@ class Preferences(QObject):
         """Keep the Live grid per signed-in user (docs/DESKTOP_AUTH_PLAN.md DD4): "" = today's shared keys."""
         self._profile = f"profiles/{key}/" if key else ""
 
-    def live_layout(self) -> tuple[int, list[int | None]]:
-        layout = self._get(f"{self._profile}live/layout", 4, int)
+    def _json(self, key: str, default):
         try:
-            tiles = json.loads(self._store.value(f"{self._profile}live/tiles", "null")) or DEFAULT_TILES
+            return json.loads(self._store.value(key, "null"))
         except (TypeError, ValueError):
-            tiles = DEFAULT_TILES
-        tiles = (list(tiles) + DEFAULT_TILES)[:16]
-        return (layout if layout in (1, 4, 9, 16) else 4), tiles
+            return default
 
-    def save_live_layout(self, layout: int, tiles: list[int | None]) -> None:
-        self._store.setValue(f"{self._profile}live/layout", int(layout))
+    def live_layout(self) -> tuple[str, list[int | None]]:
+        """(layout id, 16 tiles). Grids saved before custom layouts hold 1 / 4 / 9 / 16: read as "1" / "2x2" / …;
+        an unknown or deleted layout falls back to 2×2 (docs/CUSTOM_GRID_PLAN.md §3)."""
+        known = layouts.BUILTIN_IDS | {layout["id"] for layout in self.custom_layouts()}
+        layout_id = layouts.migrate_layout_id(self._store.value(f"{self._profile}live/layout", None), known)
+        return layout_id, layouts.clean_tiles(self._json(f"{self._profile}live/tiles", None))
+
+    def save_live_layout(self, layout_id: str, tiles: list[int | None]) -> None:
+        self._store.setValue(f"{self._profile}live/layout", str(layout_id))
         self._store.setValue(f"{self._profile}live/tiles", json.dumps(tiles))
+
+    def custom_layouts(self) -> list[dict]:
+        """The user's own grid layouts (validated; broken entries are dropped)."""
+        return layouts.clean_custom_layouts(self._json(f"{self._profile}live/customLayouts", []))
+
+    def save_custom_layouts(self, items: list[dict]) -> None:
+        self._store.setValue(f"{self._profile}live/customLayouts", json.dumps(items))
+
+    def live_views(self) -> list[dict]:
+        """Saved views: layout + the camera in each tile + the played group / location."""
+        return layouts.clean_views(self._json(f"{self._profile}live/views", []))
+
+    def save_live_views(self, items: list[dict]) -> None:
+        self._store.setValue(f"{self._profile}live/views", json.dumps(items))
 
     def group_tree_expanded(self, key: str) -> str:
         """Expanded group keys of one group tree (a JSON list; app/features/groups/tree_store.py)."""

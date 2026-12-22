@@ -10,6 +10,7 @@ import "../../video"
 // (name, REC, profile, menu), selection ring, drop target and the empty-tile hint.
 Rectangle {
     id: tile
+    objectName: "liveTile"
 
     required property int index
     property var cameraId: null         // null = empty tile
@@ -26,8 +27,9 @@ Rectangle {
     readonly property bool selected: Live.selected === index
     property string protocolOverride: "" // "" = same as the grid
     readonly property string protocol: protocolOverride || gridProtocol
-    // Fixed policy: one-up uses main; every multi-camera grid uses sub when present.
-    readonly property string profile: camera && Live.layout > 1
+    // Big tiles (more than a quarter of the grid, e.g. layout 1, the big tile of 1 + 5) play main; the others use
+    // sub when the camera has one (docs/CUSTOM_GRID_PLAN.md D4).
+    readonly property string profile: camera && !(Live.bigTiles[index] ?? false)
         && camera.streams.some(s => s.profile === "sub") ? "sub" : "main"
     readonly property var urls: {
         Live.urlsRevision // re-evaluate when the URLs refresh
@@ -53,7 +55,7 @@ Rectangle {
             fallbackSource: tile.camera ? tile.urls.fallback ?? "" : ""
             waitingText: tile.urls.error ? tile.urls.error : "Loading stream URLs…"
             suspended: tile.suspended
-            showInfo: hover.hovered || Live.layout <= 4
+            showInfo: hover.hovered || Live.tileCount <= 4
             player.muted: Live.activeAudioCameraId !== tile.cameraId
             player.volume: Prefs.liveVolume
         }
