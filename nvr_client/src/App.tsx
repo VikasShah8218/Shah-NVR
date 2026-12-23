@@ -20,7 +20,6 @@ const CameraDetailPage = lazy(() => import("@/features/cameras/CameraDetailPage"
 const CamerasPage = lazy(() => import("@/features/cameras/CamerasPage").then((m) => ({ default: m.CamerasPage })))
 const DiscoverPage = lazy(() => import("@/features/onvif/DiscoverPage").then((m) => ({ default: m.DiscoverPage })))
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })))
-const LivePage = lazy(() => import("@/features/live/LivePage").then((m) => ({ default: m.LivePage })))
 const NodeDetailPage = lazy(() => import("@/features/nodes/NodeDetailPage").then((m) => ({ default: m.NodeDetailPage })))
 const NodesPage = lazy(() => import("@/features/nodes/NodesPage").then((m) => ({ default: m.NodesPage })))
 const ExportsPage = lazy(() => import("@/features/exports/ExportsPage").then((m) => ({ default: m.ExportsPage })))
@@ -52,7 +51,8 @@ export default function App() {
                 <Route path="live/screen/:slot" element={<RequirePerm any={[Perm.LIVE]}><Suspense fallback={<div className="grid h-dvh place-items-center"><Loading /></div>}><ScreenPage /></Suspense></RequirePerm>} />
                 <Route element={<AppLayout />}>
                   <Route index element={<HomeRoute perms={[Perm.DASHBOARD]}><DashboardPage /></HomeRoute>} />
-                  <Route path="live" element={<RequirePerm any={[Perm.LIVE]}><LivePage /></RequirePerm>} />
+                  {/* rendered by AppLayout (KeptLive): kept alive 120 s after leaving (docs/LIVE_PAUSE_RESUME_PLAN.md) */}
+                  <Route path="live" element={null} />
                   <Route path="playback" element={<RequirePerm any={[Perm.PLAYBACK]}><PlaybackPage /></RequirePerm>} />
                   <Route path="exports" element={<RequirePerm any={[Perm.EXPORT]}><RequireFeature feature={Feature.EVIDENCE}><ExportsPage /></RequireFeature></RequirePerm>} />
                   <Route path="events" element={<RequirePerm any={[Perm.PLAYBACK]}><RequireFeature feature={Feature.EVENTS}><EventsPage /></RequireFeature></RequirePerm>} />

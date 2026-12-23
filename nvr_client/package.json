@@ -24,6 +24,7 @@
     "test:layouts": "node --experimental-strip-types --test tests/layouts.test.ts",
     "test:tour": "node --experimental-strip-types --test tests/tour.test.ts",
     "test:screens": "node --experimental-strip-types --test tests/screens.test.ts",
+    "test:live-resume": "node --experimental-strip-types --test tests/liveResume.test.ts",
     "preview": "vite preview",
     "gen:api": "openapi-typescript openapi/central.json -o src/api/central.d.ts && openapi-typescript openapi/node.json -o src/api/node.d.ts"
   },

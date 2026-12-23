@@ -23,6 +23,7 @@ import { LicenseBanner } from "@/features/license/LicenseBanner"
 import { UpdateBar } from "./UpdateBar"
 import { useFeatures } from "@/lib/features"
 import { NAV } from "./nav"
+import { KeptLive } from "@/features/live/KeptLive"
 
 const COLLAPSE_KEY = "shah-nvr.sidebar"
 
@@ -100,6 +101,7 @@ export function AppLayout() {
         <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:p-5 lg:pb-5">
           <Suspense fallback={<Loading />}>
             <Outlet />
+            <KeptLive />
           </Suspense>
         </main>
       </div>

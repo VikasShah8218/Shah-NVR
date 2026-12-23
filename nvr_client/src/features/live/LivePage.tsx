@@ -51,6 +51,7 @@ import { FALLBACK_LAYOUT_ID, findLayout, type GridLayout, cssArea, isBigTile } f
 import { LayoutEditor } from "./LayoutEditor"
 import { LayoutPicker } from "./LayoutPicker"
 import { LivePlayer } from "./LivePlayer"
+import { copyFrame } from "./liveResume"
 import {
   addView, type GridScope, type LiveState, migrateState, readLayouts, readState, readViews, removeLayout, removeView,
   renameView, readTour, type SavedView, stateFromView, updateView, upsertLayout, viewsUsingLayout, writeLayouts, writeState,
@@ -119,8 +120,12 @@ function useGridPages(scope?: GridScope) {
   return { total: count.data?.total, error: count.error, fetchPage }
 }
 
-/** The Live page; with `screen` it is a pop-out Live window (docs/CUSTOM_GRID_PLAN.md §11): no menu, its own grid. */
-export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
+/**
+ * The Live page; with `screen` it is a pop-out Live window (docs/CUSTOM_GRID_PLAN.md §11): no menu, its own grid.
+ * `away`: the page is kept alive but hidden after leaving Live (KeptLive, docs/LIVE_PAUSE_RESUME_PLAN.md): tiles
+ * pause, the main-stream view closes and a running tour stops (as on the desktop).
+ */
+export function LivePage({ screen, away = false }: { screen?: { slot: number }; away?: boolean } = {}) {
   const { can, enabled: authEnabled, user } = useAuth()
   const { settings } = useSettings()
   const isMobile = useMediaQuery("(max-width: 767px)") && !screen
@@ -156,6 +161,7 @@ export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
   const [protocol, setProtocol] = useState<LiveProtocol>(settings.liveProtocol)
   const [search, setSearch] = useState("")
   const [fullscreenCam, setFullscreenCam] = useState<number | null>(null)
+  const [startFrame, setStartFrame] = useState<HTMLCanvasElement | null>(null)
   const [cameraPicker, setCameraPicker] = useState(false)
   const gridRef = useRef<HTMLDivElement>(null)
   const { api } = useCentral()
@@ -255,9 +261,9 @@ export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
       setPopoutInfo(playing, windowName)
       document.title = screenTitle(screen.slot, windowName)
     } else {
-      setMainTiles(playing)
+      setMainTiles(away ? 0 : playing)
     }
-  }, [screen, playing, windowName])
+  }, [screen, playing, windowName, away])
   useEffect(() => (screen ? undefined : () => setMainTiles(0)), [screen])
   const handGrid = (): HandedGrid => ({ state, tour: tour.running ? tour.settings : null })
   const openInWindow = async (grid: HandedGrid, move: boolean) => {
@@ -301,6 +307,14 @@ export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
   // one PTZ panel in the whole app (D12): a panel opened in another window hides this one
   const [ptzHidden, setPtzHidden] = useState(false)
   useEffect(() => onRemotePtz(() => setPtzHidden(true)), [])
+  const leftLive = useRef(away)
+  useEffect(() => { // left Live (page kept alive): close the main-stream view, stop a tour
+    if (away === leftLive.current) return
+    leftLive.current = away
+    if (!away) return
+    setFullscreenCam(null)
+    if (tour.running) tour.stop()
+  }, [away, tour])
   // phones: one column for "1", else two equal columns that scroll (spans are ignored on a small screen)
   const mobileCols = layout.id === "1" ? 1 : 2
   // Only the cameras on screen are loaded in full (never the whole camera list).
@@ -615,9 +629,10 @@ export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
                       // big tiles (more than a quarter of the grid) play main; smaller ones sub when the camera has it
                       profile={!isBigTile(layout, i) && cam.streams.some((s) => s.profile === "sub") ? "sub" : "main"}
                       protocol={protocol}
-                      suspended={fullscreenCam != null}
+                      suspended={fullscreenCam != null || away}
                       onRemove={() => clearTile(i)}
-                      onExpand={() => {
+                      onExpand={(video) => {
+                        setStartFrame(copyFrame(video)) // the view starts from this tile's frame (plan Phase C)
                         setFullscreenCam(cam.id)
                         setPtzHidden(false)
                         if (cam.has_ptz && can(Perm.PTZ)) announcePtz() // one PTZ panel in the whole app (D12)
@@ -678,7 +693,7 @@ export function LivePage({ screen }: { screen?: { slot: number } } = {}) {
           </DialogHeader>
           {fullscreenCam != null && (
             <div className="relative flex min-h-0 flex-1 overflow-hidden">
-              <DigitalZoomPlayer key={fullscreenCam} cameraId={fullscreenCam} protocol={protocol} />
+              <DigitalZoomPlayer key={fullscreenCam} cameraId={fullscreenCam} protocol={protocol} startFrame={startFrame} />
               {byId.get(fullscreenCam)?.has_ptz && can(Perm.PTZ) && !ptzHidden && <PtzOverlay key={`ptz-${fullscreenCam}`} cameraId={fullscreenCam} />}
             </div>
           )}
@@ -777,10 +792,10 @@ function CameraOptionList({
   )
 }
 
-function DigitalZoomPlayer({ cameraId, protocol }: { cameraId: number; protocol: LiveProtocol }) {
+function DigitalZoomPlayer({ cameraId, protocol, startFrame }: { cameraId: number; protocol: LiveProtocol; startFrame: HTMLCanvasElement | null }) {
   return (
     <DigitalZoom className="min-h-0 w-full flex-1 rounded-md bg-video">
-      {(videoStyle) => <LivePlayer cameraId={cameraId} profile="main" protocol={protocol} className="size-full" videoStyle={videoStyle} showRefresh />}
+      {(videoStyle) => <LivePlayer cameraId={cameraId} profile="main" protocol={protocol} className="size-full" videoStyle={videoStyle} showRefresh startFrame={startFrame} />}
     </DigitalZoom>
   )
 }

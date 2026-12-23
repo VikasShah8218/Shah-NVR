@@ -8,6 +8,7 @@ import { useSettings, type LiveProtocol } from "@/lib/settings"
 import { AUDIO_FOCUS_EVENT } from "@/lib/screens"
 import { saveFrame } from "@/lib/snapshot"
 import { cn } from "@/lib/utils"
+import { keepMs, type LiveMode, QUIET_RECONNECT_MS, QUIET_RETRY_MS, reloadQueue, resumeAction } from "./liveResume"
 import { noPictureLimitMs, pushEvent, WATCHDOG_INTERVAL_MS } from "./watchdog"
 import { startWhep, webrtcDelayMs, type WhepSession } from "./whep"
 import { withoutToken } from "@/api/client"
@@ -51,6 +52,7 @@ export function LivePlayer({
   suspended = false,
   showRefresh = false,
   reconnectSignal = 0,
+  startFrame = null,
 }: {
   cameraId: number
   profile: string
@@ -59,12 +61,14 @@ export function LivePlayer({
   videoStyle?: CSSProperties
   onVideo?: (video: HTMLVideoElement | null) => void
   overlay?: boolean
-  /** The expand / main-stream dialog is open: tear the stream down (no network, no decode) until it closes. */
+  /** Main-stream view open or Live page left: pause (frame kept, connection kept a short time; liveResume.ts). */
   suspended?: boolean
   /** ↻ in the top-right corner (on hover). Tiles put theirs in their own header and use `reconnectSignal`. */
   showRefresh?: boolean
   /** Bump to force a fresh connection from outside (a tile's header button). */
   reconnectSignal?: number
+  /** A picture to show until the first frame (main-stream view: the tile's last sub frame, upscaled). */
+  startFrame?: HTMLCanvasElement | null
 }) {
   const { settings } = useSettings()
   const hlsBufferSeconds = Math.max(2, Math.min(10, Number(settings.hlsBufferSeconds) || 5))
@@ -94,29 +98,42 @@ export function LivePlayer({
   const events = useRef<string[]>([]) // recent player steps, logged when the watchdog fires (diagnosis)
   // Hold last frame (docs/CUSTOM_GRID_PLAN.md Phase 2): when the tile's camera changes (camera tour, ‹ ›), the old
   // picture stays on a canvas until the new stream plays (max 5 s), so a page switch never flashes black.
+  // Pause / resume (docs/LIVE_PAUSE_RESUME_PLAN.md) uses the same canvas: the frame stays while paused and through
+  // the quiet window of a reload after the resume. `holdMs` = how long the held frame may stay once not paused.
   const holdRef = useRef<HTMLCanvasElement>(null)
   const shownCamera = useRef(cameraId)
   const [holding, setHolding] = useState(false)
+  const holdingRef = useRef(false)
+  const holdMs = useRef(5000)
+  const holdFrom = useCallback((source: CanvasImageSource | null, ms: number): boolean => {
+    const canvas = holdRef.current
+    const w = source instanceof HTMLVideoElement ? source.videoWidth : (source as HTMLCanvasElement | null)?.width ?? 0
+    const h = source instanceof HTMLVideoElement ? source.videoHeight : (source as HTMLCanvasElement | null)?.height ?? 0
+    if (!source || !canvas || !w || (source instanceof HTMLVideoElement && source.readyState < 2)) return false
+    try {
+      canvas.width = w
+      canvas.height = h
+      canvas.getContext("2d")?.drawImage(source, 0, 0)
+    } catch {
+      return false // no frame to keep: the normal "Connecting…" shows
+    }
+    holdMs.current = ms
+    holdingRef.current = true
+    setHolding(true)
+    return true
+  }, [])
+  const dropHold = useCallback(() => {
+    holdingRef.current = false
+    setHolding(false)
+  }, [])
   useLayoutEffect(() => { // layout effect: runs before the player effect's cleanup drops the old stream
     if (shownCamera.current === cameraId) return
     shownCamera.current = cameraId
-    const video = videoRef.current
-    const canvas = holdRef.current
-    if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return
-    try {
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
-      canvas.getContext("2d")?.drawImage(video, 0, 0)
-      setHolding(true)
-    } catch {
-      setHolding(false) // no frame to keep: the normal "Connecting…" shows
-    }
-  }, [cameraId])
-  useEffect(() => {
-    if (!holding) return
-    const t = window.setTimeout(() => setHolding(false), 5000)
-    return () => window.clearTimeout(t)
-  }, [holding])
+    if (!holdFrom(videoRef.current, 5000)) dropHold()
+  }, [cameraId, holdFrom, dropHold])
+  useLayoutEffect(() => {
+    if (startFrame) holdFrom(startFrame, QUIET_RECONNECT_MS)
+  }, [startFrame, holdFrom])
   const startedAt = useRef(0) // when the current connection attempt started (step times are relative to it)
 
   /** ↻: drop the connection and start a fresh one now (preferred protocol, no backoff). */
@@ -172,9 +189,74 @@ export function LivePlayer({
     return () => onVideo?.(null)
   }, [onVideo])
 
+  // ---- Pause / resume (liveResume.ts). `paused` never tears the connection down by itself: WebRTC stays warm,
+  // hls.js stops loading; only when the keep time runs out is the connection closed (`wantConn` false), with the
+  // last frame kept on the canvas. Resume: continue the kept connection, or reload (staggered) behind that frame.
+  const paused = suspended || !active
+  const pausedRef = useRef(paused)
+  const [wantConn, setWantConn] = useState(!paused)
+  const wantConnRef = useRef(wantConn)
+  const conn = useRef<{ mode: LiveMode; whep: WhepSession | null; hls: Hls | null } | null>(null)
+  const playingRef = useRef(false)
+  const pausedAt = useRef(0)
+  const quietUntil = useRef(0)
+  useLayoutEffect(() => { // layout effects run before the effects below read these
+    pausedRef.current = paused
+    wantConnRef.current = wantConn
+  }, [paused, wantConn])
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !webrtcUrl || !hlsUrl || !active || suspended) return
+    if (!video) return
+    if (paused) {
+      pausedAt.current = performance.now()
+      const c = conn.current
+      const keep = keepMs(c?.mode ?? null, playingRef.current)
+      if (keep && c) {
+        video.pause()
+        if (c.mode === "hls") c.hls?.stopLoad()
+      }
+      const drop = () => {
+        holdFrom(video, QUIET_RECONNECT_MS)
+        setWantConn(false)
+      }
+      if (!keep) {
+        drop()
+        return
+      }
+      const t = window.setTimeout(drop, keep)
+      return () => window.clearTimeout(t)
+    }
+    if (pausedAt.current === 0) return // first render, never paused
+    const c = conn.current
+    if (wantConnRef.current && resumeAction(c?.mode ?? null, performance.now() - pausedAt.current, !!c) === "unpause" && c) {
+      if (c.mode === "hls" && c.hls) {
+        c.hls.startLoad(-1)
+        if (c.hls.liveSyncPosition) video.currentTime = c.hls.liveSyncPosition
+      }
+      video.play().catch(() => {})
+      return
+    }
+    // Reload behind the frozen frame: quiet window, staggered start.
+    if (holdingRef.current) {
+      holdMs.current = QUIET_RECONNECT_MS
+      quietUntil.current = performance.now() + QUIET_RECONNECT_MS
+    }
+    failures.current = 0
+    const t = window.setTimeout(() => {
+      if (wantConnRef.current) setAttempt((a) => a + 1)
+      else setWantConn(true)
+    }, reloadQueue.delay(performance.now()))
+    return () => window.clearTimeout(t)
+  }, [paused, holdFrom])
+  useEffect(() => { // a held frame (camera change, resume, start frame) gives up after its time once not paused
+    if (!holding || paused) return
+    const t = window.setTimeout(dropHold, holdMs.current)
+    return () => window.clearTimeout(t)
+  }, [holding, paused, dropHold])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || !webrtcUrl || !hlsUrl || !wantConn || pausedRef.current) return
     let cancelled = false
     let retrying = false // one retry per attempt (a lost WebRTC link and the watchdog may both fire)
     let whep: WhepSession | null = null
@@ -192,7 +274,8 @@ export function LivePlayer({
       retrying = true
       note(`retry(${message})`)
       setInfo((i) => ({ ...i, phase: "error", error: message }))
-      const backoff = Math.min(30_000, 2000 * 2 ** Math.min(failures.current++, 4))
+      const quiet = holdingRef.current && performance.now() < quietUntil.current // after a resume: frozen frame, quick retries
+      const backoff = quiet ? QUIET_RETRY_MS : Math.min(30_000, 2000 * 2 ** Math.min(failures.current++, 4))
       retryTimer = setTimeout(() => !cancelled && setAttempt((a) => a + 1), backoff)
     }
 
@@ -222,11 +305,13 @@ export function LivePlayer({
             clearTimeout(hlsStartTimer)
             hls?.destroy()
             hls = null
+            conn.current = null
             retry(`HLS: ${data.details}`)
           }
         })
         hls.loadSource(latest.current.hls ?? hlsUrl)
         hls.attachMedia(video)
+        conn.current = { mode: "hls", whep: null, hls }
         let started = false
         const startWhenBuffered = (force = false) => {
           if (started || cancelled) return
@@ -275,11 +360,15 @@ export function LivePlayer({
           return
         }
         whep = session
+        conn.current = { mode: "webrtc", whep: session, hls: null }
         note("webrtc-connected")
         video.play().catch(() => {})
         session.pc.addEventListener("connectionstatechange", () => {
           const st = session.pc.connectionState
-          if (st === "failed" || st === "disconnected") retry("WebRTC connection lost")
+          if (st === "failed" || st === "disconnected") {
+            conn.current = null
+            retry("WebRTC connection lost")
+          }
         })
         statsTimer = setInterval(async () => {
           const d = await webrtcDelayMs(session.pc).catch(() => null)
@@ -302,6 +391,11 @@ export function LivePlayer({
       if (cancelled || retrying) return
       const mark = progressMark()
       const now = performance.now()
+      if (pausedRef.current) { // a kept (paused) connection shows no new frames on purpose
+        lastMark = mark
+        lastProgress = now
+        return
+      }
       if (mark !== lastMark) {
         lastMark = mark
         lastProgress = now
@@ -316,6 +410,7 @@ export function LivePlayer({
       whep = null
       hls?.destroy()
       hls = null
+      conn.current = null
       retry("No picture. Reconnecting…")
     }, WATCHDOG_INTERVAL_MS)
 
@@ -326,6 +421,8 @@ export function LivePlayer({
 
     return () => {
       cancelled = true
+      conn.current = null
+      playingRef.current = false
       clearTimeout(retryTimer)
       clearTimeout(hlsStartTimer)
       clearInterval(statsTimer)
@@ -336,7 +433,7 @@ export function LivePlayer({
       video.srcObject = null
     }
     // `attempt` re-runs the effect for reconnects; URLs change when the camera moves node.
-  }, [webrtcUrl, hlsUrl, protocol, attempt, active, suspended, hlsBufferSeconds, cameraId, profile])
+  }, [webrtcUrl, hlsUrl, protocol, attempt, wantConn, hlsBufferSeconds, cameraId, profile])
 
   const showAudio = stream?.audio_state === "available" || stream?.audio_state === "advertised_not_observed" || stream?.audio_state === "unsupported"
   const audioPlayable = showAudio && stream?.audio_state !== "unsupported" && (info.protocol !== "HLS" || stream.audio_codec === "aac")
@@ -349,7 +446,9 @@ export function LivePlayer({
   }
 
   const onPlaying = () => {
-    setHolding(false)
+    playingRef.current = true
+    quietUntil.current = 0
+    dropHold()
     pushEvent(events.current, "playing", performance.now() - startedAt.current)
     failures.current = 0
     setInfo((i) => ({ ...i, phase: "playing", error: null, width: videoRef.current?.videoWidth ?? 0, height: videoRef.current?.videoHeight ?? 0 }))
@@ -359,7 +458,8 @@ export function LivePlayer({
 
   const liveError = live.error ? (live.error as Error).message : null
   const showSpinner = !liveError && info.phase === "loading" && !suspended && !holding
-  const errorText = suspended ? null : (liveError ?? (info.phase === "error" ? info.error : null))
+  // while a frame is held (camera change, resume, start frame) a failed try stays quiet; the error shows after it
+  const errorText = suspended ? null : (liveError ?? (info.phase === "error" && !holding ? info.error : null))
 
   return (
     <div ref={containerRef} className={cn("group/player relative overflow-hidden bg-video", className)}>
@@ -375,7 +475,7 @@ export function LivePlayer({
       />
       <canvas ref={holdRef} aria-hidden data-testid="live-hold-frame"
         className={cn("pointer-events-none absolute inset-0 size-full object-contain", (!holding || !!errorText) && "hidden")} style={videoStyle} />
-      {holding && !errorText && (
+      {holding && !errorText && !suspended && (
         <Loader2 className="pointer-events-none absolute right-2 bottom-2 size-4 animate-spin text-white/70" />
       )}
       {showSpinner && (

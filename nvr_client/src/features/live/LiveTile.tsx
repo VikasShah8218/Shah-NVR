@@ -58,7 +58,8 @@ export function LiveTile({
   /** The main-stream dialog is open: freeze this tile (no network, no decode). */
   suspended: boolean
   onRemove: () => void
-  onExpand: () => void
+  /** Open the main-stream view; gets this tile's video so the view can start from its last frame. */
+  onExpand: (video: HTMLVideoElement | null) => void
 }) {
   const navigate = useNavigate()
   const { can } = useAuth()
@@ -88,7 +89,7 @@ export function LiveTile({
   }
 
   return (
-    <div className="group relative size-full" onDoubleClick={onExpand}>
+    <div className="group relative size-full" onDoubleClick={() => onExpand(videoEl.current)}>
       {fieldEnded ? (
         <div className="grid size-full place-items-center bg-video px-3 text-center text-sm text-white/80">
           <span>Live ended by the field user<span className="mt-1 block text-xs text-white/50">Recording stays in Playback · removing this tile…</span></span>
@@ -133,7 +134,7 @@ export function LiveTile({
                 <DropdownMenuRadioItem value="hls">LL-HLS</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onExpand}>
+              <DropdownMenuItem onClick={() => onExpand(videoEl.current)}>
                 <Maximize className="size-4" /> Open main stream
               </DropdownMenuItem>
               <DropdownMenuItem disabled={suspended} onClick={() => setReconnects((n) => n + 1)}>
