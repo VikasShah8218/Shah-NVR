@@ -31,6 +31,8 @@ import type {
   RuntimeSettings,
   CertDetails,
   HierarchySchema,
+  MapConfig,
+  MapFeatures,
   HierarchyTemplate,
   ImportResult,
   LocationNode,
@@ -919,6 +921,27 @@ export const useAssignCameras = () =>
       success: (r, v) => `${r.updated} camera${r.updated === 1 ? "" : "s"} ${v.groupId == null ? "removed from group" : "moved"}`,
     },
   )
+
+// ---------------------------------------------------------------- map view (70_MAP_PLAN.md)
+
+export function useMapConfig() {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "map", "config"],
+    staleTime: 5 * 60_000,
+    queryFn: () => unwrap<MapConfig>(api.GET("/api/v1/map/config")),
+  })
+}
+
+/** Geo locations + placed cameras. The server sends an ETag, so an unchanged poll is a cheap 304. */
+export function useMapFeatures() {
+  const { url, api, poll } = useCentral()
+  return useQuery({
+    queryKey: [url, "map", "features"],
+    queryFn: () => unwrap<MapFeatures>(api.GET("/api/v1/map/features")),
+    refetchInterval: Math.max(poll * 2, 10_000),
+  })
+}
 
 // ---------------------------------------------------------------- location hierarchy (20_HIERARCHY_PLAN.md)
 

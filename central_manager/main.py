@@ -36,6 +36,7 @@ from app.auth.provider import check_provider_setting, create_provider, set_provi
 from app.auth.router import router as auth_router
 from app.groups.router import router as groups_router
 from app.hierarchy.router import router as hierarchy_router
+from app.map.router import router as map_router
 from app.license import service as license_service
 from app.license.router import router as license_router
 from app.extapi import media as media_links
@@ -185,6 +186,7 @@ for r in (
     cameras_router,
     groups_router,
     hierarchy_router,
+    map_router,
     api_clients_router,
     camera_names_router,
     media_token_router,

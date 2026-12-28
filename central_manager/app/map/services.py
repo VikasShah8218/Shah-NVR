@@ -1,0 +1,98 @@
+"""Map view data (docs/ESSI-Service-doc/70_MAP_PLAN.md §2–3).
+
+The placement rule, one place for it: a camera's point is the placement's own lat/lon, else the lat/lon of the node
+it is placed on, else it is not on the map (D4). No fallback up or down the tree. Geo nodes are the nodes of every
+level with `has_geo`, so the rule never names "pole".
+"""
+
+from __future__ import annotations
+
+from app.auth import scope
+from app.cameras.models import Camera, CameraStream
+from app.eventstream.producers import ONLINE
+from app.hierarchy.models import CameraPlacement, HierarchyLevel, HierarchyNode
+from utilities.common import utcnow
+
+
+def valid_point(lat, lon) -> bool:
+    if lat is None or lon is None:
+        return False
+    return -90 <= lat <= 90 and -180 <= lon <= 180 and not (lat == 0 and lon == 0)
+
+
+def _ids(path: str) -> list[int]:
+    return [int(x) for x in (path or "").strip("/").split("/") if x]
+
+
+async def features() -> dict:
+    visible = await scope.camera_q()
+    cam_qs = Camera.all() if visible is None else Camera.filter(visible)
+    cameras = {c["id"]: c for c in await cam_qs.values("id", "name", "enabled")}
+
+    online: set[int] = set()
+    if cameras:
+        rows = await CameraStream.filter(camera_id__in=list(cameras)).values_list("camera_id", "status")
+        online = {cid for cid, st in rows if st in ONLINE}
+
+    placements = await CameraPlacement.filter(camera_id__in=list(cameras)).values(
+        "camera_id", "node_id", "lat", "lon", "heading") if cameras else []
+
+    levels = await HierarchyLevel.filter(has_geo=True).order_by("depth")
+    geo_level_ids = [lv.id for lv in levels]
+    geo_nodes = await HierarchyNode.filter(level_id__in=geo_level_ids).order_by("path") if geo_level_ids else []
+
+    # every node the answer needs: geo nodes, the cameras' nodes, and all their ancestors (for paths and filters)
+    placed_node_ids = {p["node_id"] for p in placements if p["node_id"] is not None}
+    nodes = {n.id: n for n in geo_nodes}
+    missing = placed_node_ids - set(nodes)
+    if missing:
+        nodes.update({n.id: n for n in await HierarchyNode.filter(id__in=list(missing))})
+    ancestor_ids = {i for n in nodes.values() for i in _ids(n.path)} - set(nodes)
+    names = {n.id: n.name for n in nodes.values()}
+    if ancestor_ids:
+        names.update(dict(await HierarchyNode.filter(id__in=list(ancestor_ids)).values_list("id", "name")))
+
+    out_cameras, per_node, unplaced, bad = [], {}, 0, 0
+    placement_of = {p["camera_id"]: p for p in placements}
+    for cid, cam in sorted(cameras.items(), key=lambda kv: (kv[1]["name"].lower(), kv[0])):
+        p = placement_of.get(cid)
+        node = nodes.get(p["node_id"]) if p and p["node_id"] is not None else None
+        if node is not None:
+            per_node[node.id] = per_node.get(node.id, 0) + 1
+        point, source = None, None
+        if p and (p["lat"] is not None or p["lon"] is not None):
+            point, source = (p["lat"], p["lon"]), "own"
+        elif node is not None and (node.lat is not None or node.lon is not None):
+            point, source = (node.lat, node.lon), "node"
+        if point is None:
+            unplaced += 1
+            continue
+        if not valid_point(*point):
+            unplaced += 1
+            bad += 1
+            continue
+        out_cameras.append({
+            "id": cid, "name": cam["name"], "lat": point[0], "lon": point[1],
+            "heading": p["heading"] if p else None, "source": source,
+            "node_id": node.id if node else None, "ancestors": _ids(node.path) if node else [],
+            "state": "disabled" if not cam["enabled"] else ("online" if cid in online else "offline"),
+        })
+
+    out_nodes = []
+    for n in geo_nodes:
+        if not valid_point(n.lat, n.lon):
+            continue
+        if visible is not None and not per_node.get(n.id):
+            continue  # a scoped user sees only the poles holding their cameras
+        chain = _ids(n.path)
+        out_nodes.append({
+            "id": n.id, "level_id": n.level_id, "name": n.name, "code": n.code, "lat": n.lat, "lon": n.lon,
+            "path": " / ".join(names.get(i, "?") for i in chain), "ancestors": chain[:-1],
+            "cameras": per_node.get(n.id, 0),
+        })
+
+    return {
+        "levels": [{"id": lv.id, "key": lv.key, "name": lv.name} for lv in levels],
+        "nodes": out_nodes, "cameras": out_cameras, "unplaced": unplaced, "bad_points": bad,
+        "generated_at": utcnow(),
+    }

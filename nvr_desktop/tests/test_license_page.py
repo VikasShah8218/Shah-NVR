@@ -20,7 +20,7 @@ BASE = "http://central:8000"
 qapp = QCoreApplication.instance() or QCoreApplication([])
 
 FEATURES = ["EVENTS", "PTZ", "ENCODER", "EVIDENCE", "FAILOVER", "BACKFILL", "ONVIF_SERVER", "HIERARCHY",
-            "EXTERNAL_API", "ESSI"]
+            "EXTERNAL_API", "ESSI", "MAP"]
 
 
 def lic(state="active", tier="Small", enabled=("EVENTS", "PTZ", "ENCODER"), **extra) -> dict:

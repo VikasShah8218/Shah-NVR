@@ -79,6 +79,9 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/groups/assign"): any_of(P.GROUPS_MANAGE),
     ("PATCH", "/api/v1/groups/{group_id}"): any_of(P.GROUPS_MANAGE),
     ("DELETE", "/api/v1/groups/{group_id}"): any_of(P.GROUPS_MANAGE),
+    # ---------------------------------------------------------------- map view (70_MAP_PLAN.md; cameras follow the scope)
+    ("GET", "/api/v1/map/config"): CAMERA_READ,
+    ("GET", "/api/v1/map/features"): CAMERA_READ,
     # ---------------------------------------------------------------- location hierarchy (counts follow the camera scope)
     ("GET", "/api/v1/hierarchy/schema"): SIGNED_IN,
     ("PUT", "/api/v1/hierarchy/schema"): any_of(P.CAMERAS_MANAGE),

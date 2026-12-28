@@ -586,6 +586,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map styles and the starting area */
+        get: operations["map_config_api_v1_map_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Geo locations and placed cameras (caller's scope) */
+        get: operations["map_features_api_v1_map_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-clients": {
         parameters: {
             query?: never;
@@ -7046,6 +7080,114 @@ export interface components {
             /** Node Id */
             node_id: number;
         };
+        /** MapCamera */
+        MapCamera: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Heading */
+            heading: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "own" | "node";
+            /** Node Id */
+            node_id: number | null;
+            /** Ancestors */
+            ancestors: number[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "online" | "offline" | "disabled";
+        };
+        /** MapConfig */
+        MapConfig: {
+            /** Styles */
+            styles: components["schemas"]["MapStyle"][];
+            /** Default Style */
+            default_style: string;
+            /** Bounds */
+            bounds: number[];
+        };
+        /** MapFeatures */
+        MapFeatures: {
+            /** Levels */
+            levels: components["schemas"]["MapLevel"][];
+            /** Nodes */
+            nodes: components["schemas"]["MapNode"][];
+            /** Cameras */
+            cameras: components["schemas"]["MapCamera"][];
+            /** Unplaced */
+            unplaced: number;
+            /** Bad Points */
+            bad_points: number;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /** MapLevel */
+        MapLevel: {
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * MapNode
+         * @description A location whose level has geo (ESSI: a pole).
+         */
+        MapNode: {
+            /** Id */
+            id: number;
+            /** Level Id */
+            level_id: number;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Path */
+            path: string;
+            /** Ancestors */
+            ancestors: number[];
+            /** Cameras */
+            cameras: number;
+        };
+        /** MapStyle */
+        MapStyle: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "vector" | "raster";
+            /** Url */
+            url: string;
+            /** Labels Url */
+            labels_url?: string | null;
+            /**
+             * Attribution
+             * @default
+             */
+            attribution: string;
+        };
         /** MappingIn */
         MappingIn: {
             /** Profile Token */
@@ -10760,6 +10902,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    map_config_api_v1_map_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapConfig"];
+                };
+            };
+        };
+    };
+    map_features_api_v1_map_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapFeatures"];
                 };
             };
         };

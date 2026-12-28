@@ -12,6 +12,7 @@ export const Feature = {
   HIERARCHY: "HIERARCHY",
   EXTERNAL_API: "EXTERNAL_API",
   ESSI: "ESSI",
+  MAP: "MAP",
 } as const
 export type FeatureKey = (typeof Feature)[keyof typeof Feature]
 

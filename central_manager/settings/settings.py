@@ -146,6 +146,21 @@ class Settings(BaseSettings):
     # the outside server used to call the API (right unless central sits behind a proxy / NAT).
     EXT_PUBLIC_URL: str = ""
 
+    # ---------------- Map view (docs/ESSI-Service-doc/70_MAP_PLAN.md D1/D2): online map sources for now
+    # vector = MapLibre style URL; raster = XYZ tile template (+ labels_url: a vector style whose labels go on top)
+    MAP_STYLES: list[dict] = [
+        {"key": "dark", "name": "Dark", "kind": "vector", "url": "https://tiles.openfreemap.org/styles/dark",
+         "attribution": ""},
+        {"key": "streets", "name": "Streets", "kind": "vector", "url": "https://tiles.openfreemap.org/styles/liberty",
+         "attribution": ""},
+        {"key": "satellite", "name": "Satellite", "kind": "raster",
+         "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+         "labels_url": "https://tiles.openfreemap.org/styles/liberty",
+         "attribution": "Imagery © Esri, Maxar, Earthstar Geographics"},
+    ]
+    MAP_DEFAULT_STYLE: str = "dark"
+    MAP_DEFAULT_BOUNDS: list[float] = [73.0, 32.2, 80.5, 37.2]  # west, south, east, north (J&K)
+
     # ---------------- Real-time events for API clients over SSE (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md)
     SSE_ENABLED: bool = True  # off = nothing is published or kept; the SSE links answer 404
     SSE_REPLAY_EVENTS: int = 10000  # newest events kept in memory for Last-Event-ID replay

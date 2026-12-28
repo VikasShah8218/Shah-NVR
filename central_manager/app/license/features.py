@@ -18,6 +18,7 @@ ONVIF_SERVER = "ONVIF_SERVER"
 HIERARCHY = "HIERARCHY"
 EXTERNAL_API = "EXTERNAL_API"
 ESSI = "ESSI"
+MAP = "MAP"
 
 BITS: dict[str, int] = {
     EVENTS: 1 << 0,
@@ -30,6 +31,7 @@ BITS: dict[str, int] = {
     HIERARCHY: 1 << 7,
     EXTERNAL_API: 1 << 8,
     ESSI: 1 << 9,
+    MAP: 1 << 10,
 }
 ALL = frozenset(BITS)
 
@@ -44,6 +46,7 @@ LABELS = {
     HIERARCHY: "Location hierarchy and map placement",
     EXTERNAL_API: "External API and real-time events (SSE)",
     ESSI: "ESSI integrations (ENS, Field Streams, Satark, VA)",
+    MAP: "Map view (globe, poles and cameras)",
 }
 
 
@@ -101,6 +104,7 @@ ROUTES: tuple[tuple[str, frozenset[str] | None, str], ...] = (
     ("/api/v1/cameras/{camera_id}/backfill", None, BACKFILL),
     ("/api/v1/nodes/{node_id}/onvif-server", None, ONVIF_SERVER),
     # reads stay open: the camera tree and lists use them, they are just empty without a hierarchy
+    ("/api/v1/map", None, MAP),  # Large tier only (docs/ESSI-Service-doc/70_MAP_PLAN.md D6)
     ("/api/v1/hierarchy", WRITE, HIERARCHY),
     ("/api/v1/cameras/{camera_id}/placement", WRITE, HIERARCHY),
     ("/api/v1/api-clients", None, EXTERNAL_API),

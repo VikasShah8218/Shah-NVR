@@ -26,6 +26,12 @@ export type LocationNodeUpdate = C["schemas"]["LocationUpdate"]
 export type Placement = C["schemas"]["PlacementOut"]
 export type PlacementIn = C["schemas"]["PlacementIn"]
 export type ImportResult = C["schemas"]["CsvImportOut"]
+// map view (docs/ESSI-Service-doc/70_MAP_PLAN.md)
+export type MapConfig = C["schemas"]["MapConfig"]
+export type MapStyleDef = C["schemas"]["MapStyle"]
+export type MapFeatures = C["schemas"]["MapFeatures"]
+export type MapCamera = C["schemas"]["MapCamera"]
+export type MapNode = C["schemas"]["MapNode"]
 // external stream API clients (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md)
 export type ApiClient = C["schemas"]["ApiClientOut"]
 export type ApiClientIn = C["schemas"]["ApiClientIn"]

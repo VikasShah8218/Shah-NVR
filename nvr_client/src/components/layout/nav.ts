@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   CalendarClock,
   Camera,
+  Earth,
   Flag,
   FolderTree,
   Gauge,
@@ -37,6 +38,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: Gauge, end: true, perms: [Perm.DASHBOARD] },
   { to: "/live", label: "Live View", icon: MonitorPlay, perms: [Perm.LIVE] },
+  { to: "/map", label: "Map", icon: Earth, perms: CAMERA_READ, feature: Feature.MAP },
   { to: "/playback", label: "Playback", icon: History, perms: [Perm.PLAYBACK] },
   { to: "/exports", label: "Exports", icon: FileArchive, perms: [Perm.EXPORT], feature: Feature.EVIDENCE },
   { to: "/events", label: "Events", icon: Flag, perms: [Perm.PLAYBACK], feature: Feature.EVENTS },

@@ -1,0 +1,111 @@
+"""Map view (docs/ESSI-Service-doc/70_MAP_PLAN.md): the placement rule (own point > node point > not on the map),
+geo levels as layers, scope, bad points, ETag. Real app on in-memory SQLite."""
+
+from fastapi.testclient import TestClient
+from tortoise.expressions import Q
+
+from tests.test_hierarchy import ESSI, _camera, _node, _schema
+
+H = "/api/v1/hierarchy"
+
+
+def _client():
+    import main
+
+    return TestClient(main.app)
+
+
+def _place(c, cam, node_id=None, **kw):
+    r = c.put(f"/api/v1/cameras/{cam['id']}/placement", json={"node_id": node_id, **kw})
+    assert r.status_code == 200, r.text
+
+
+def _tree(c):
+    _schema(c, ESSI)
+    ka = _node(c, "Kashmir", code="KA")
+    an = _node(c, "Anantnag", ka["id"], code="AN")
+    j1 = _node(c, "PP Sangam", an["id"], code="J1")
+    p1 = _node(c, "P0130", j1["id"], code="P0130", lat=33.83, lon=75.07)
+    p2 = _node(c, "P0131", j1["id"], code="P0131", lat=33.84, lon=75.08)
+    return ka, an, j1, p1, p2
+
+
+def test_placement_rule_layers_and_counts():
+    with _client() as c:
+        ka, an, j1, p1, p2 = _tree(c)
+        on_pole = [_camera(c, f"ka_an_j1_p0130_f_{i}") for i in (1, 2, 3)]
+        for cam in on_pole:
+            _place(c, cam, p1["id"])
+        own = _camera(c, "own_point")
+        _place(c, own, p2["id"], lat=33.9, lon=75.2, heading=90)
+        on_region = _camera(c, "on_region")
+        _place(c, on_region, ka["id"])
+        on_landmark = _camera(c, "on_landmark")
+        _place(c, on_landmark, j1["id"])
+        _camera(c, "not_placed")
+
+        r = c.get("/api/v1/map/features")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert [lv["key"] for lv in d["levels"]] == ["pole"]
+        nodes = {n["name"]: n for n in d["nodes"]}
+        assert set(nodes) == {"P0130", "P0131"}
+        assert nodes["P0130"]["cameras"] == 3 and nodes["P0131"]["cameras"] == 1
+        assert nodes["P0130"]["path"] == "Kashmir / Anantnag / PP Sangam / P0130"
+        assert nodes["P0130"]["ancestors"] == [ka["id"], an["id"], j1["id"]]
+
+        cams = {x["name"]: x for x in d["cameras"]}
+        assert set(cams) == {"ka_an_j1_p0130_f_1", "ka_an_j1_p0130_f_2", "ka_an_j1_p0130_f_3", "own_point"}
+        first = cams["ka_an_j1_p0130_f_1"]
+        assert (first["lat"], first["lon"], first["source"], first["node_id"]) == (33.83, 75.07, "node", p1["id"])
+        assert first["ancestors"] == [ka["id"], an["id"], j1["id"], p1["id"]]
+        assert first["state"] == "offline"  # no node runs it
+        o = cams["own_point"]
+        assert (o["lat"], o["lon"], o["source"], o["heading"]) == (33.9, 75.2, "own", 90)
+        assert d["unplaced"] == 3 and d["bad_points"] == 0  # region, landmark without geo, not placed
+
+
+def test_second_geo_level_and_bad_points():
+    with _client() as c:
+        _schema(c, [{"key": "district", "name": "District", "has_geo": True},
+                    {"key": "pole", "name": "Pole", "has_geo": True}])
+        d1 = _node(c, "Kathua", lat=32.38, lon=75.52)
+        zero = _node(c, "P0000", d1["id"], lat=0, lon=0)
+        cam = _camera(c, "on_zero")
+        _place(c, cam, zero["id"])
+        d = c.get("/api/v1/map/features").json()
+        assert [lv["key"] for lv in d["levels"]] == ["district", "pole"]
+        assert [n["name"] for n in d["nodes"]] == ["Kathua"]  # 0,0 is no point
+        assert d["cameras"] == [] and d["unplaced"] == 1 and d["bad_points"] == 1
+
+
+def test_scoped_user_sees_only_own_cameras_and_poles(monkeypatch):
+    from app.auth import scope
+
+    with _client() as c:
+        _, _, _, p1, p2 = _tree(c)
+        a, b = _camera(c, "cam_a"), _camera(c, "cam_b")
+        _place(c, a, p1["id"])
+        _place(c, b, p2["id"])
+
+        async def only_a(p=None):
+            return Q(id__in=[a["id"]])
+
+        monkeypatch.setattr(scope, "camera_q", only_a)
+        d = c.get("/api/v1/map/features").json()
+        assert [x["name"] for x in d["cameras"]] == ["cam_a"]
+        assert [n["name"] for n in d["nodes"]] == ["P0130"]
+
+
+def test_etag_and_config():
+    with _client() as c:
+        _tree(c)
+        r = c.get("/api/v1/map/features")
+        etag = r.headers["etag"]
+        assert c.get("/api/v1/map/features", headers={"If-None-Match": etag}).status_code == 304
+        _node(c, "P0999", r.json()["nodes"][0]["ancestors"][-1], lat=33.5, lon=75.0)
+        assert c.get("/api/v1/map/features", headers={"If-None-Match": etag}).status_code == 200
+
+        cfg = c.get("/api/v1/map/config").json()
+        assert cfg["default_style"] == "dark" and len(cfg["bounds"]) == 4
+        assert {s["key"] for s in cfg["styles"]} == {"dark", "streets", "satellite"}

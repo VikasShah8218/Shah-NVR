@@ -2541,6 +2541,48 @@
         }
       }
     },
+    "/api/v1/map/config": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Map styles and the starting area",
+        "operationId": "map_config_api_v1_map_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/features": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Geo locations and placed cameras (caller's scope)",
+        "operationId": "map_features_api_v1_map_features_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapFeatures"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/api-clients": {
       "get": {
         "tags": [
@@ -23175,6 +23217,297 @@
           "node_id"
         ],
         "title": "ManualAssignIn"
+      },
+      "MapCamera": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "own",
+              "node"
+            ],
+            "title": "Source"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "ancestors": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ancestors"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline",
+              "disabled"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "heading",
+          "source",
+          "node_id",
+          "ancestors",
+          "state"
+        ],
+        "title": "MapCamera"
+      },
+      "MapConfig": {
+        "properties": {
+          "styles": {
+            "items": {
+              "$ref": "#/components/schemas/MapStyle"
+            },
+            "type": "array",
+            "title": "Styles"
+          },
+          "default_style": {
+            "type": "string",
+            "title": "Default Style"
+          },
+          "bounds": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Bounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "styles",
+          "default_style",
+          "bounds"
+        ],
+        "title": "MapConfig"
+      },
+      "MapFeatures": {
+        "properties": {
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/MapLevel"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/MapNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/MapCamera"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "unplaced": {
+            "type": "integer",
+            "title": "Unplaced"
+          },
+          "bad_points": {
+            "type": "integer",
+            "title": "Bad Points"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "levels",
+          "nodes",
+          "cameras",
+          "unplaced",
+          "bad_points",
+          "generated_at"
+        ],
+        "title": "MapFeatures"
+      },
+      "MapLevel": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name"
+        ],
+        "title": "MapLevel"
+      },
+      "MapNode": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "level_id": {
+            "type": "integer",
+            "title": "Level Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "ancestors": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ancestors"
+          },
+          "cameras": {
+            "type": "integer",
+            "title": "Cameras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level_id",
+          "name",
+          "code",
+          "lat",
+          "lon",
+          "path",
+          "ancestors",
+          "cameras"
+        ],
+        "title": "MapNode",
+        "description": "A location whose level has geo (ESSI: a pole)."
+      },
+      "MapStyle": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "vector",
+              "raster"
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "labels_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels Url"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "kind",
+          "url"
+        ],
+        "title": "MapStyle"
       },
       "MappingIn": {
         "properties": {

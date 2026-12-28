@@ -14,6 +14,7 @@ import { SettingsProvider } from "@/lib/settings"
 
 // Each page is its own chunk, loaded on first visit.
 const GroupsPage = lazy(() => import("@/features/groups/GroupsPage").then((m) => ({ default: m.GroupsPage })))
+const MapPage = lazy(() => import("@/features/map/MapPage").then((m) => ({ default: m.MapPage })))
 const LocationsPage = lazy(() => import("@/features/hierarchy/LocationsPage").then((m) => ({ default: m.LocationsPage })))
 const AssignmentsPage = lazy(() => import("@/features/assignments/AssignmentsPage").then((m) => ({ default: m.AssignmentsPage })))
 const CameraDetailPage = lazy(() => import("@/features/cameras/CameraDetailPage").then((m) => ({ default: m.CameraDetailPage })))
@@ -53,6 +54,7 @@ export default function App() {
                   <Route index element={<HomeRoute perms={[Perm.DASHBOARD]}><DashboardPage /></HomeRoute>} />
                   {/* rendered by AppLayout (KeptLive): kept alive 120 s after leaving (docs/LIVE_PAUSE_RESUME_PLAN.md) */}
                   <Route path="live" element={null} />
+                  <Route path="map" element={<RequirePerm any={CAMERA_READ}><RequireFeature feature={Feature.MAP}><MapPage /></RequireFeature></RequirePerm>} />
                   <Route path="playback" element={<RequirePerm any={[Perm.PLAYBACK]}><PlaybackPage /></RequirePerm>} />
                   <Route path="exports" element={<RequirePerm any={[Perm.EXPORT]}><RequireFeature feature={Feature.EVIDENCE}><ExportsPage /></RequireFeature></RequirePerm>} />
                   <Route path="events" element={<RequirePerm any={[Perm.PLAYBACK]}><RequireFeature feature={Feature.EVENTS}><EventsPage /></RequireFeature></RequirePerm>} />
