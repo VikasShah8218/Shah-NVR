@@ -213,7 +213,7 @@ def test_route_features_and_restricted_rules():
     assert F.feature_for("GET", "/api/ext/v1/cameras") == F.EXTERNAL_API
     assert F.feature_for("POST", "/api/mobile_streams/sessions") == F.ESSI
     assert F.feature_for("GET", "/api/v1/map/features") == F.MAP
-    assert F.MAP in F.TIERS[3].features and F.MAP not in F.TIERS[2].features  # Large only (70_MAP_PLAN D6)
+    assert F.MAP in F.TIERS[3].features and F.MAP not in F.TIERS[2].features  # Large only (MAP_PLAN D6)
     assert F.feature_for("GET", "/api/v1/eventsx") is None
     assert F.feature_for("GET", "/api/v1/exports") is None  # single clips are in every tier
     assert F.allowed_when_restricted("GET", "/api/v1/cameras")

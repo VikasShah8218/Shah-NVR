@@ -1,4 +1,4 @@
-"""Map view data (docs/ESSI-Service-doc/70_MAP_PLAN.md §2–3).
+"""Map view data (docs/MAP_PLAN.md §2–3).
 
 The placement rule, one place for it: a camera's point is the placement's own lat/lon, else the lat/lon of the node
 it is placed on, else it is not on the map (D4). No fallback up or down the tree. Geo nodes are the nodes of every
@@ -7,10 +7,13 @@ level with `has_geo`, so the rule never names "pole".
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from app.auth import scope
 from app.cameras.models import Camera, CameraStream
 from app.eventstream.producers import ONLINE
 from app.hierarchy.models import CameraPlacement, HierarchyLevel, HierarchyNode
+from app.recordings.models import RecordingSegment, SegmentStatus
 from utilities.common import utcnow
 
 
@@ -37,8 +40,8 @@ async def features() -> dict:
     placements = await CameraPlacement.filter(camera_id__in=list(cameras)).values(
         "camera_id", "node_id", "lat", "lon", "heading") if cameras else []
 
-    levels = await HierarchyLevel.filter(has_geo=True).order_by("depth")
-    geo_level_ids = [lv.id for lv in levels]
+    levels = await HierarchyLevel.all().order_by("depth")
+    geo_level_ids = [lv.id for lv in levels if lv.has_geo]
     geo_nodes = await HierarchyNode.filter(level_id__in=geo_level_ids).order_by("path") if geo_level_ids else []
 
     # every node the answer needs: geo nodes, the cameras' nodes, and all their ancestors (for paths and filters)
@@ -49,8 +52,8 @@ async def features() -> dict:
         nodes.update({n.id: n for n in await HierarchyNode.filter(id__in=list(missing))})
     ancestor_ids = {i for n in nodes.values() for i in _ids(n.path)} - set(nodes)
     names = {n.id: n.name for n in nodes.values()}
-    if ancestor_ids:
-        names.update(dict(await HierarchyNode.filter(id__in=list(ancestor_ids)).values_list("id", "name")))
+    ancestors = {n.id: n for n in await HierarchyNode.filter(id__in=list(ancestor_ids))} if ancestor_ids else {}
+    names.update({i: n.name for i, n in ancestors.items()})
 
     out_cameras, per_node, unplaced, bad = [], {}, 0, 0
     placement_of = {p["camera_id"]: p for p in placements}
@@ -91,8 +94,55 @@ async def features() -> dict:
             "cameras": per_node.get(n.id, 0),
         })
 
+    # filter places: the non-geo nodes above what this answer shows
+    shown_chain = {i for n in out_nodes for i in n["ancestors"]} | {i for c in out_cameras for i in c["ancestors"]}
+    geo = set(geo_level_ids)
+    every = {**nodes, **ancestors}
+    places = sorted(
+        ({"id": n.id, "level_id": n.level_id, "name": n.name, "code": n.code, "parent_id": n.parent_id}
+         for i in shown_chain if (n := every.get(i)) is not None and n.level_id not in geo),
+        key=lambda p: (p["name"].lower(), p["id"]))
+
     return {
-        "levels": [{"id": lv.id, "key": lv.key, "name": lv.name} for lv in levels],
+        "levels": [{"id": lv.id, "key": lv.key, "name": lv.name, "depth": lv.depth, "has_geo": lv.has_geo}
+                   for lv in levels],
+        "places": places,
         "nodes": out_nodes, "cameras": out_cameras, "unplaced": unplaced, "bad_points": bad,
         "generated_at": utcnow(),
     }
+
+
+PREFERRED_PROFILES = ("sub", "main")  # a small picture: the sub stream's frame is enough and cheaper to decode
+
+
+async def thumbnails(camera_ids: list[int]) -> dict:
+    """The newest recorded chunk of each visible camera (sub before main, then any profile) and an offset near its
+    end. The node's preview-frame route turns that into a JPEG (the same frames as the playback timeline)."""
+    visible = await scope.camera_q()
+    wanted = sorted(set(camera_ids))
+    qs = Camera.filter(id__in=wanted)
+    ok = set(await (qs if visible is None else qs.filter(visible)).values_list("id", flat=True))
+    items: dict[str, dict | None] = {}
+    for cid in wanted:
+        seg = None
+        if cid in ok:
+            for profile in PREFERRED_PROFILES:
+                seg = await RecordingSegment.filter(
+                    camera_id=cid, profile=profile, status=SegmentStatus.AVAILABLE).order_by("-start_time").first()
+                if seg is not None:
+                    break
+            if seg is None:
+                seg = await RecordingSegment.filter(
+                    camera_id=cid, status=SegmentStatus.AVAILABLE).order_by("-start_time").first()
+            if seg is not None:
+                await seg.fetch_related("node")
+        if seg is None:
+            items[str(cid)] = None
+            continue
+        at_ms = max(0, seg.duration_ms - 2000)
+        node = seg.node
+        public = node.public_api_url if node.public_enabled and node.public_api_url else None
+        items[str(cid)] = {"segment_id": str(seg.id), "node_id": seg.node_id, "node_url": node.api_url,
+                           "node_public_url": public, "profile": seg.profile, "at_ms": at_ms,
+                           "at": seg.start_time + timedelta(milliseconds=at_ms)}
+    return {"items": items}

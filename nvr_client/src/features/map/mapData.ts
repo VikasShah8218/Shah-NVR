@@ -1,4 +1,4 @@
-// Pure map helpers (docs/ESSI-Service-doc/70_MAP_PLAN.md §4.4): no React, no MapLibre, so node --test can run them.
+// Pure map helpers (docs/MAP_PLAN.md §4.4): no React, no MapLibre, so node --test can run them.
 
 export type CamState = "online" | "offline" | "disabled"
 export interface CamLike { id: number; lat: number; lon: number; state: CamState }
@@ -101,11 +101,13 @@ export interface LayerState {
   style: string
   cameras: boolean
   levels: Record<string, boolean> // level id -> shown (missing = shown)
+  view3d: boolean // terrain + tilt (docs/MAP_M2_PLAN.md §2.2)
 }
 
 export interface KeyValueStorage { getItem(k: string): string | null; setItem(k: string, v: string): void }
 
-export const LAYERS_KEY = "nvr.map.layers"
+// v2: M2 made satellite + 3D the default; M1 choices (often "dark") do not carry over
+export const LAYERS_KEY = "nvr.map.layers.v2"
 export const VIEW_KEY = "nvr.map.view"
 
 export function readLayers(store: KeyValueStorage, defaultStyle: string): LayerState {
@@ -116,10 +118,11 @@ export function readLayers(store: KeyValueStorage, defaultStyle: string): LayerS
         style: typeof raw.style === "string" && raw.style ? raw.style : defaultStyle,
         cameras: raw.cameras !== false,
         levels: raw.levels && typeof raw.levels === "object" ? raw.levels : {},
+        view3d: raw.view3d !== false,
       }
     }
   } catch { /* bad JSON: defaults */ }
-  return { style: defaultStyle, cameras: true, levels: {} }
+  return { style: defaultStyle, cameras: true, levels: {}, view3d: true }
 }
 
 export function writeLayers(store: KeyValueStorage, state: LayerState) {

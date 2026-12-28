@@ -620,6 +620,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where each camera's newest recorded picture is */
+        post: operations["map_thumbnails_api_v1_map_thumbnails_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-clients": {
         parameters: {
             query?: never;
@@ -7115,11 +7132,23 @@ export interface components {
             default_style: string;
             /** Bounds */
             bounds: number[];
+            /**
+             * Terrain Url
+             * @default
+             */
+            terrain_url: string;
+            /**
+             * Terrain Exaggeration
+             * @default 1.3
+             */
+            terrain_exaggeration: number;
         };
         /** MapFeatures */
         MapFeatures: {
             /** Levels */
             levels: components["schemas"]["MapLevel"][];
+            /** Places */
+            places: components["schemas"]["MapPlace"][];
             /** Nodes */
             nodes: components["schemas"]["MapNode"][];
             /** Cameras */
@@ -7142,6 +7171,10 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+            /** Depth */
+            depth: number;
+            /** Has Geo */
+            has_geo: boolean;
         };
         /**
          * MapNode
@@ -7167,6 +7200,22 @@ export interface components {
             /** Cameras */
             cameras: number;
         };
+        /**
+         * MapPlace
+         * @description A non-geo location above the caller's poles / cameras (ESSI: region, district, landmark), for the filter.
+         */
+        MapPlace: {
+            /** Id */
+            id: number;
+            /** Level Id */
+            level_id: number;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string | null;
+            /** Parent Id */
+            parent_id: number | null;
+        };
         /** MapStyle */
         MapStyle: {
             /** Key */
@@ -7187,6 +7236,41 @@ export interface components {
              * @default
              */
             attribution: string;
+        };
+        /**
+         * MapThumb
+         * @description Where the camera's newest recorded picture is: the browser asks that node for the preview frame.
+         */
+        MapThumb: {
+            /** Segment Id */
+            segment_id: string;
+            /** Node Id */
+            node_id: number;
+            /** Node Url */
+            node_url: string;
+            /** Node Public Url */
+            node_public_url: string | null;
+            /** Profile */
+            profile: string;
+            /** At Ms */
+            at_ms: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** MapThumbs */
+        MapThumbs: {
+            /** Items */
+            items: {
+                [key: string]: components["schemas"]["MapThumb"] | null;
+            };
+        };
+        /** MapThumbsIn */
+        MapThumbsIn: {
+            /** Camera Ids */
+            camera_ids: number[];
         };
         /** MappingIn */
         MappingIn: {
@@ -10942,6 +11026,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapFeatures"];
+                };
+            };
+        };
+    };
+    map_thumbnails_api_v1_map_thumbnails_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapThumbsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapThumbs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

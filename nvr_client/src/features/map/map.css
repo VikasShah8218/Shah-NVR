@@ -1,4 +1,4 @@
-/* Map view (70_MAP_PLAN.md): MapLibre controls and popups in the app's theme; space behind the globe. */
+/* Map view (MAP_PLAN.md): MapLibre controls and popups in the app's theme; space behind the globe. */
 .nvr-map {
   background: radial-gradient(ellipse at 50% 45%, #1a2232 0%, #0d1119 60%, #07090e 100%);
 }

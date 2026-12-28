@@ -20,7 +20,7 @@ import {
 } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { ApiError, unwrap } from "@/api/client"
 import { useCameraOptions, useCamerasByIds, useCentral, useGroupSearch, useHierarchySchema } from "@/api/queries"
@@ -353,6 +353,27 @@ export function LivePage({ screen, away = false }: { screen?: { slot: number }; 
       setPaging(false)
     }
   }
+  // Opened from the map (docs/MAP_M2_PLAN.md §2.4 / §2.6): /live?location=<id>&name=… plays a location,
+  // /live?cameras=1,2,3 plays those cameras. The parameters are removed once used.
+  const [linkParams, setLinkParams] = useSearchParams()
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (pathname !== "/live") return
+    const loc = Number(linkParams.get("location"))
+    const cams = (linkParams.get("cameras") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    if (!loc && !cams.length) return
+    setLinkParams({}, { replace: true })
+    if (loc) {
+      void showGridPage(1, { locationId: loc, name: linkParams.get("name") || "Location" })
+    } else {
+      tour.stop()
+      const tiles = Array(16).fill(null)
+      cams.slice(0, 16).forEach((id, i) => { tiles[i] = id })
+      save({ ...state, tiles, page: 1, scope: undefined })
+      setSelected(0)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per link
+  }, [pathname, linkParams])
   const playGroup = (g: { id: number; name: string }) => {
     setCameraPicker(false)
     void showGridPage(1, { groupId: g.id, name: g.name })

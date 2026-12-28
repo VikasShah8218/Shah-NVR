@@ -922,7 +922,7 @@ export const useAssignCameras = () =>
     },
   )
 
-// ---------------------------------------------------------------- map view (70_MAP_PLAN.md)
+// ---------------------------------------------------------------- map view (MAP_PLAN.md)
 
 export function useMapConfig() {
   const { url, api } = useCentral()

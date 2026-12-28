@@ -26,7 +26,7 @@ export type LocationNodeUpdate = C["schemas"]["LocationUpdate"]
 export type Placement = C["schemas"]["PlacementOut"]
 export type PlacementIn = C["schemas"]["PlacementIn"]
 export type ImportResult = C["schemas"]["CsvImportOut"]
-// map view (docs/ESSI-Service-doc/70_MAP_PLAN.md)
+// map view (docs/MAP_PLAN.md)
 export type MapConfig = C["schemas"]["MapConfig"]
 export type MapStyleDef = C["schemas"]["MapStyle"]
 export type MapFeatures = C["schemas"]["MapFeatures"]

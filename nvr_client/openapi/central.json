@@ -2583,6 +2583,47 @@
         }
       }
     },
+    "/api/v1/map/thumbnails": {
+      "post": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Where each camera's newest recorded picture is",
+        "operationId": "map_thumbnails_api_v1_map_thumbnails_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapThumbsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapThumbs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/api-clients": {
       "get": {
         "tags": [
@@ -23316,6 +23357,16 @@
             },
             "type": "array",
             "title": "Bounds"
+          },
+          "terrain_url": {
+            "type": "string",
+            "title": "Terrain Url",
+            "default": ""
+          },
+          "terrain_exaggeration": {
+            "type": "number",
+            "title": "Terrain Exaggeration",
+            "default": 1.3
           }
         },
         "type": "object",
@@ -23334,6 +23385,13 @@
             },
             "type": "array",
             "title": "Levels"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MapPlace"
+            },
+            "type": "array",
+            "title": "Places"
           },
           "nodes": {
             "items": {
@@ -23366,6 +23424,7 @@
         "type": "object",
         "required": [
           "levels",
+          "places",
           "nodes",
           "cameras",
           "unplaced",
@@ -23387,13 +23446,23 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth"
+          },
+          "has_geo": {
+            "type": "boolean",
+            "title": "Has Geo"
           }
         },
         "type": "object",
         "required": [
           "id",
           "key",
-          "name"
+          "name",
+          "depth",
+          "has_geo"
         ],
         "title": "MapLevel"
       },
@@ -23461,6 +23530,54 @@
         "title": "MapNode",
         "description": "A location whose level has geo (ESSI: a pole)."
       },
+      "MapPlace": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "level_id": {
+            "type": "integer",
+            "title": "Level Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level_id",
+          "name",
+          "code",
+          "parent_id"
+        ],
+        "title": "MapPlace",
+        "description": "A non-geo location above the caller's poles / cameras (ESSI: region, district, landmark), for the filter."
+      },
       "MapStyle": {
         "properties": {
           "key": {
@@ -23508,6 +23625,99 @@
           "url"
         ],
         "title": "MapStyle"
+      },
+      "MapThumb": {
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          },
+          "node_id": {
+            "type": "integer",
+            "title": "Node Id"
+          },
+          "node_url": {
+            "type": "string",
+            "title": "Node Url"
+          },
+          "node_public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Public Url"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "at_ms": {
+            "type": "integer",
+            "title": "At Ms"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_id",
+          "node_id",
+          "node_url",
+          "node_public_url",
+          "profile",
+          "at_ms",
+          "at"
+        ],
+        "title": "MapThumb",
+        "description": "Where the camera's newest recorded picture is: the browser asks that node for the preview frame."
+      },
+      "MapThumbs": {
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MapThumb"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "MapThumbs"
+      },
+      "MapThumbsIn": {
+        "properties": {
+          "camera_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Camera Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_ids"
+        ],
+        "title": "MapThumbsIn"
       },
       "MappingIn": {
         "properties": {

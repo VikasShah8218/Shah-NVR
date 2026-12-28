@@ -1,15 +1,26 @@
-"""Map view API shapes (docs/ESSI-Service-doc/70_MAP_PLAN.md §3)."""
+"""Map view API shapes (docs/MAP_PLAN.md §3)."""
 
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class MapLevel(BaseModel):
     id: int
     key: str
     name: str
+    depth: int
+    has_geo: bool  # geo levels are map layers; the others are filters (MAP_M2_PLAN.md §1.1)
+
+
+class MapPlace(BaseModel):
+    """A non-geo location above the caller's poles / cameras (ESSI: region, district, landmark), for the filter."""
+    id: int
+    level_id: int
+    name: str
+    code: str | None
+    parent_id: int | None
 
 
 class MapNode(BaseModel):
@@ -39,6 +50,7 @@ class MapCamera(BaseModel):
 
 class MapFeatures(BaseModel):
     levels: list[MapLevel]
+    places: list[MapPlace]
     nodes: list[MapNode]
     cameras: list[MapCamera]
     unplaced: int  # cameras the caller may see that have no point (D4)
@@ -59,3 +71,24 @@ class MapConfig(BaseModel):
     styles: list[MapStyle]
     default_style: str
     bounds: list[float]  # [west, south, east, north]
+    terrain_url: str = ""  # raster-dem tiles (terrarium encoding); empty = no 3D
+    terrain_exaggeration: float = 1.3
+
+
+class MapThumbsIn(BaseModel):
+    camera_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+class MapThumb(BaseModel):
+    """Where the camera's newest recorded picture is: the browser asks that node for the preview frame."""
+    segment_id: str
+    node_id: int
+    node_url: str  # the node's API on the LAN
+    node_public_url: str | None  # its public mapping, when the node has one (the browser picks, like playback)
+    profile: str
+    at_ms: int  # offset inside the chunk
+    at: datetime  # wall-clock time of the picture
+
+
+class MapThumbs(BaseModel):
+    items: dict[str, MapThumb | None]  # camera id -> picture, or null (nothing recorded / not visible)

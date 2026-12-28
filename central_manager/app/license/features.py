@@ -104,7 +104,7 @@ ROUTES: tuple[tuple[str, frozenset[str] | None, str], ...] = (
     ("/api/v1/cameras/{camera_id}/backfill", None, BACKFILL),
     ("/api/v1/nodes/{node_id}/onvif-server", None, ONVIF_SERVER),
     # reads stay open: the camera tree and lists use them, they are just empty without a hierarchy
-    ("/api/v1/map", None, MAP),  # Large tier only (docs/ESSI-Service-doc/70_MAP_PLAN.md D6)
+    ("/api/v1/map", None, MAP),  # Large tier only (docs/MAP_PLAN.md D6)
     ("/api/v1/hierarchy", WRITE, HIERARCHY),
     ("/api/v1/cameras/{camera_id}/placement", WRITE, HIERARCHY),
     ("/api/v1/api-clients", None, EXTERNAL_API),
@@ -146,7 +146,8 @@ def feature_for(method: str, path: str) -> str | None:
 # media tokens, and camera edits (to switch cameras off; switching on still checks the camera limit).
 RESTRICTED_OPEN = ("/api/v1/auth", "/api/v1/license", "/api/v1/access", "/api/v1/exports", "/api/v1/bookmarks",
                    "/api/v1/media")
-RESTRICTED_OPEN_EXACT = frozenset({("PATCH", "/api/v1/cameras/{camera_id}")})
+RESTRICTED_OPEN_EXACT = frozenset({("PATCH", "/api/v1/cameras/{camera_id}"),
+                                   ("POST", "/api/v1/map/thumbnails")})  # a read sent as POST (id list in the body)
 
 
 def allowed_when_restricted(method: str, path: str) -> bool:

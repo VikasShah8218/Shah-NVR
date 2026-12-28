@@ -4,7 +4,7 @@ import {
   boundsOf, groupByPoint, health, type KeyValueStorage, levelShown, nodeCollection, parseIds, readLayers, readView, writeLayers,
 } from "../src/features/map/mapData.ts"
 
-// docs/ESSI-Service-doc/70_MAP_PLAN.md §4.4: cameras on one point become one feature with a count
+// docs/MAP_PLAN.md §4.4: cameras on one point become one feature with a count
 
 function store(init: Record<string, string> = {}): KeyValueStorage {
   const m = new Map(Object.entries(init))
@@ -52,9 +52,63 @@ test("bounds pad a single point and are null without points", () => {
 })
 
 test("layer choices and view survive bad storage", () => {
-  const st = store({ "nvr.map.layers": "{bad", "nvr.map.view": JSON.stringify({ center: ["x", 1], zoom: 3 }) })
-  assert.deepEqual(readLayers(st, "dark"), { style: "dark", cameras: true, levels: {} })
+  const st = store({ "nvr.map.layers.v2": "{bad", "nvr.map.view": JSON.stringify({ center: ["x", 1], zoom: 3 }) })
+  assert.deepEqual(readLayers(st, "dark"), { style: "dark", cameras: true, levels: {}, view3d: true })
   assert.equal(readView(st), null)
-  writeLayers(st, { style: "satellite", cameras: false, levels: { "4": false } })
-  assert.deepEqual(readLayers(st, "dark"), { style: "satellite", cameras: false, levels: { "4": false } })
+  writeLayers(st, { style: "satellite", cameras: false, levels: { "4": false }, view3d: false })
+  assert.deepEqual(readLayers(st, "dark"), { style: "satellite", cameras: false, levels: { "4": false }, view3d: false })
+})
+
+// ---------------------------------------------------------------- M2: filter, search, URL (docs/MAP_M2_PLAN.md §2.1)
+import {
+  cameraType, chainOf, choose, countsByPlace, deepest, filterLevels, optionsFor, readUrl, search, within, writeUrl,
+} from "../src/features/map/mapFilter.ts"
+
+const LEVELS = [
+  { id: 1, name: "Region", depth: 0, has_geo: false }, { id: 2, name: "District", depth: 1, has_geo: false },
+  { id: 3, name: "Landmark", depth: 2, has_geo: false }, { id: 4, name: "Pole", depth: 3, has_geo: true },
+]
+const PLACES = [
+  { id: 10, level_id: 1, name: "Kashmir", code: "KA", parent_id: null }, { id: 11, level_id: 1, name: "Jammu", code: "JA", parent_id: null },
+  { id: 20, level_id: 2, name: "Anantnag", code: "AN", parent_id: 10 }, { id: 21, level_id: 2, name: "Kathua", code: "KA", parent_id: 11 },
+  { id: 30, level_id: 3, name: "PP Sangam", code: "J1", parent_id: 20 }, { id: 31, level_id: 3, name: "Palli", code: "C2", parent_id: 21 },
+]
+
+test("cascading filter: options follow the choice above, picking clears below", () => {
+  assert.deepEqual(filterLevels(LEVELS).map((l) => l.name), ["Region", "District", "Landmark"])
+  const chain = chainOf(30, PLACES, LEVELS)
+  assert.deepEqual(chain, [10, 20, 30])
+  assert.deepEqual(optionsFor(1, [10, null, null], PLACES, LEVELS).map((p) => p.name), ["Anantnag"])
+  assert.deepEqual(optionsFor(2, [11, null, null], PLACES, LEVELS).map((p) => p.name), ["Palli"]) // grandchildren of Jammu
+  assert.deepEqual(optionsFor(1, [null, null, null], PLACES, LEVELS).map((p) => p.name), ["Anantnag", "Kathua"])
+  assert.deepEqual(choose(chain, 0, 11), [11, null, null])
+  assert.equal(deepest(choose(chain, 1, null)), 10)
+  assert.equal(deepest([null, null, null]), null)
+})
+
+test("within + counts use the ancestors", () => {
+  const cams = [{ ancestors: [10, 20, 30, 100] }, { ancestors: [11, 21, 31, 101] }, { ancestors: [10, 20, 30, 100] }]
+  const nodes = [{ ancestors: [10, 20, 30] }, { ancestors: [11, 21, 31] }]
+  assert.equal(within(cams, 20).length, 2)
+  assert.equal(within(cams, null).length, 3)
+  assert.deepEqual(countsByPlace(nodes, cams).get(10), { poles: 1, cameras: 2 })
+})
+
+test("search ranks exact and prefix first, matches codes, needs 2 letters", () => {
+  const cams = [{ id: 1, name: "ka_an_j1_p0130_f_1" }, { id: 2, name: "ja_ka_c2_p0020_a_1" }]
+  const nodes = [{ id: 5, name: "P0130", code: "P0130", path: "Kashmir / Anantnag / PP Sangam / P0130" }]
+  assert.deepEqual(search("p", cams, nodes, PLACES, () => ""), [])
+  const hits = search("p0130", cams, nodes, PLACES, () => "")
+  assert.deepEqual(hits.map((h) => `${h.kind}:${h.id}`), ["camera:1", "node:5"])
+  assert.deepEqual(search("ka", cams, nodes, PLACES, (id) => (id === 1 ? "Region" : "District")).filter((h) => h.kind === "place").map((h) => h.label),
+    ["Kashmir", "Kathua"])
+})
+
+test("URL state and camera type", () => {
+  const u = readUrl(new URLSearchParams("place=20&camera=7&pole=x"))
+  assert.deepEqual(u, { place: 20, camera: 7, pole: null })
+  assert.equal(writeUrl(new URLSearchParams("place=20&camera=7"), { camera: null }).toString(), "place=20")
+  assert.equal(cameraType("ka_an_j1_p0130_a_2"), "ANPR")
+  assert.equal(cameraType("lobby", true), "PTZ")
+  assert.equal(cameraType("lobby"), null)
 })

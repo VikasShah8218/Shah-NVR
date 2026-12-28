@@ -1,4 +1,4 @@
-// Base map styles (docs/ESSI-Service-doc/70_MAP_PLAN.md D2/D3): load the chosen style, remove every boundary line
+// Base map styles (docs/MAP_PLAN.md D2/D3): load the chosen style, remove every boundary line
 // (D3: no country borders, no disputed lines), add the globe and its atmosphere.
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl"
 import type { MapStyleDef } from "@/api/types"
@@ -59,7 +59,8 @@ export async function buildStyle(def: MapStyleDef): Promise<StyleSpecification> 
       sprite: labels?.sprite,
       sources: {
         ...(labels?.sources ?? {}),
-        imagery: { type: "raster", tiles: [def.url], tileSize: 256, maxzoom: 19, attribution: def.attribution },
+        // Esri has no z19 over much of J&K (grey "Map data not yet available" tiles): stretch z18 instead
+        imagery: { type: "raster", tiles: [def.url], tileSize: 256, maxzoom: 18, attribution: def.attribution },
       },
       layers: [
         { id: "imagery", type: "raster", source: "imagery" },

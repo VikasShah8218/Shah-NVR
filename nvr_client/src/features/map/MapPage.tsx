@@ -4,28 +4,34 @@ import * as maplibregl from "maplibre-gl"
 // v6 finds its worker with a runtime URL that bundlers cannot see: hand it the (self-contained) worker file
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import type { GeoJSONSource, Map as MlMap, MapGeoJSONFeature, MapMouseEvent, StyleSpecification } from "maplibre-gl"
-import { Layers, MapPinOff, Loader2 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
-import { createRoot, type Root } from "react-dom/client"
-import { Link, useNavigate } from "react-router"
+import { Box, Layers, Loader2, MapPinOff } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { useMapConfig, useMapFeatures } from "@/api/queries"
 import type { MapCamera, MapConfig, MapFeatures } from "@/api/types"
 import { ErrorState, Loading } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
+import { Perm } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/useAuth"
 import { cn } from "@/lib/utils"
+import { CameraCard } from "./CameraCard"
 import { addIcons } from "./icons"
 import {
-  boundsOf, groupByPoint, type LayerState, levelShown, nodeCollection, parseIds, readLayers, readView, writeLayers, writeView,
+  boundsOf, groupByPoint, type LayerState, levelShown, nodeCollection, parseIds, pointKey, readLayers, readView, writeLayers,
+  writeView,
 } from "./mapData"
+import { type Hit, readUrl, within, writeUrl } from "./mapFilter"
+import { MapFilterBar } from "./MapFilterBar"
 import { buildStyle } from "./mapStyle"
 import { CameraListPopup, NodePopup } from "./MapPopups"
 
 maplibregl.setWorkerUrl(workerUrl)
 
-/** Map view (docs/ESSI-Service-doc/70_MAP_PLAN.md): globe → J&K, geo locations (poles) and placed cameras, grouped
- *  per point and clustered when zoomed out, with a layers button. */
+/** Map view (docs/MAP_PLAN.md, docs/MAP_M2_PLAN.md): globe → J&K, geo locations (poles) and placed cameras,
+ *  grouped per point and clustered when zoomed out; filter + search, satellite 3D, camera card with photo and live. */
 export function MapPage() {
   const cfg = useMapConfig()
   const feats = useMapFeatures()
@@ -34,14 +40,20 @@ export function MapPage() {
   return <MapView config={cfg.data} data={feats.data} error={feats.error} />
 }
 
-const COLORS = { ok: "#4fbf87", some: "#e8a838", down: "#e5534b", halo: "#232a37", badge: "#88c0d0", pole: "#c7a35a" }
+const COLORS = { ok: "#4fbf87", some: "#e8a838", down: "#e5534b", halo: "#232a37", badge: "#88c0d0", pole: "#c7a35a", pick: "#88c0d0" }
 const FONT = ["Noto Sans Bold"]
 const FALLBACK_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
 const CAM_CLUSTER_MAX = 18 // above this, points that still overlap (poles 0.5 m apart) open one list
-const CAM_LAYERS = ["cam-halo", "cam-icon", "cam-badge", "cam-badge-text"]
+const CAM_LAYERS = ["cam-halo", "cam-icon", "cam-badge", "cam-badge-text", "cam-selected"]
 const START = { center: [76.5, 24] as [number, number], zoom: 1.7 } // globe over India
+const TILT = { pitch: 55, bearing: -15 } // 3D view (MAP_M2_PLAN.md §2.2)
 
 type GeoData = Parameters<GeoJSONSource["setData"]>[0]
+type PopupReq = { lngLat: [number, number] } & (
+  | { kind: "cams"; ids: number[]; title?: string }
+  | { kind: "node"; nodeId: number }
+)
+type PopupState = PopupReq & { el: HTMLDivElement }
 
 const healthColor: maplibregl.ExpressionSpecification = [
   "case",
@@ -52,28 +64,63 @@ const healthColor: maplibregl.ExpressionSpecification = [
 
 function MapView({ config, data, error }: { config: MapConfig; data?: MapFeatures; error: Error | null }) {
   const navigate = useNavigate()
+  const { can } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const url = readUrl(params)
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
-  const popupRef = useRef<{ popup: maplibregl.Popup; root: Root } | null>(null)
+  const popupRef = useRef<maplibregl.Popup | null>(null)
   const flown = useRef(false)
   const [layers, setLayers] = useState<LayerState>(() => readLayers(localStorage, config.default_style))
   const [styleState, setStyleState] = useState<"loading" | "ready" | "failed">("loading")
   const [styleTick, setStyleTick] = useState(0) // bumps after each style load: sources exist again
+  const [popup, setPopup] = useState<PopupState | null>(null)
 
   const styleDef = config.styles.find((s) => s.key === layers.style) ?? config.styles[0]
+  const has3d = !!config.terrain_url
+  const view3d = has3d && layers.view3d
   const camById = useMemo(() => new Map((data?.cameras ?? []).map((c) => [c.id, c])), [data])
   const nodeById = useMemo(() => new Map((data?.nodes ?? []).map((n) => [n.id, n])), [data])
-  const camGeo = useMemo(() => groupByPoint(data?.cameras ?? []), [data])
+  // the filter (§2.1): what is under the chosen place
+  const shownCams = useMemo(() => within(data?.cameras ?? [], url.place), [data, url.place])
+  const shownNodes = useMemo(() => within(data?.nodes ?? [], url.place), [data, url.place])
+  const camGeo = useMemo(() => groupByPoint(shownCams), [shownCams])
   const nodeGeo = useMemo(() => {
-    const shown = new Set((data?.levels ?? []).filter((lv) => levelShown(layers, lv.id)).map((lv) => lv.id))
-    return nodeCollection(data?.nodes ?? [], shown)
-  }, [data, layers])
+    const shown = new Set((data?.levels ?? []).filter((lv) => lv.has_geo && levelShown(layers, lv.id)).map((lv) => lv.id))
+    return nodeCollection(shownNodes, shown)
+  }, [data, shownNodes, layers])
+  const selected = url.camera != null ? camById.get(url.camera) : undefined
+
+  const setUrl = useCallback((state: Parameters<typeof writeUrl>[1]) => {
+    setParams((p) => writeUrl(p, state), { replace: true })
+  }, [setParams])
 
   // latest values for map callbacks (registered once)
-  const live = useRef({ camGeo, nodeGeo, camById, nodeById, layers, navigate })
-  useEffect(() => { live.current = { camGeo, nodeGeo, camById, nodeById, layers, navigate } })
+  const live = useRef({ camGeo, nodeGeo, camById, nodeById, layers, setUrl })
+  useEffect(() => { live.current = { camGeo, nodeGeo, camById, nodeById, layers, setUrl } })
 
   useEffect(() => writeLayers(localStorage, layers), [layers])
+
+  // popups: MapLibre places an empty element; React renders into it (portal), so hooks and providers work
+  const openPopup = useCallback((p: PopupReq) => {
+    const map = mapRef.current
+    if (!map) return
+    popupRef.current?.remove()
+    const el = document.createElement("div")
+    const mp = new maplibregl.Popup({ maxWidth: "360px", offset: 18, className: "nvr-map-popup" })
+      .setLngLat(p.lngLat).setDOMContent(el).addTo(map)
+    mp.on("close", () => {
+      if (popupRef.current === mp) popupRef.current = null
+      setPopup((cur) => (cur?.el === el ? null : cur))
+    })
+    popupRef.current = mp
+    setPopup({ ...p, el } as PopupState)
+  }, [])
+  const closePopup = useCallback(() => {
+    popupRef.current?.remove()
+    popupRef.current = null
+    setPopup(null)
+  }, [])
 
   // ------------------------------------------------------------ create the map once
   useEffect(() => {
@@ -87,6 +134,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       bearing: saved?.bearing ?? 0,
       pitch: saved?.pitch ?? 0,
       maxZoom: 20,
+      maxPitch: 75,
       attributionControl: { compact: true },
     })
     if (saved) flown.current = true
@@ -133,9 +181,9 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
           return
         }
         const leaves = await src.getClusterLeaves(clusterId, Infinity, 0)
-        return showCameras(map, coords, leaves.flatMap((l) => parseIds(l.properties?.ids)))
+        return showCameras(coords, leaves.flatMap((l) => parseIds(l.properties?.ids)))
       }
-      showCameras(map, coords, parseIds(f.properties?.ids))
+      showCameras(coords, parseIds(f.properties?.ids))
     }
 
     async function onNode(map: MlMap, f: MapGeoJSONFeature) {
@@ -146,37 +194,21 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
         map.easeTo({ center: coords, zoom: zoom + 0.3 })
         return
       }
-      const node = live.current.nodeById.get(Number(f.properties?.id))
-      if (!node) return
-      const cams = [...live.current.camById.values()].filter((c) => c.node_id === node.id)
-      openPopup(map, coords, <NodePopup node={node} cameras={cams} onNavigate={live.current.navigate} />)
+      const id = Number(f.properties?.id)
+      if (live.current.nodeById.has(id)) openPopup({ kind: "node", nodeId: id, lngLat: coords })
     }
 
-    function showCameras(map: MlMap, coords: [number, number], ids: number[]) {
+    function showCameras(coords: [number, number], ids: number[]) {
       const cams = ids.map((id) => live.current.camById.get(id)).filter((c): c is MapCamera => !!c)
       if (!cams.length) return
+      if (cams.length === 1) { // one camera: straight to its card
+        closePopup()
+        live.current.setUrl({ camera: cams[0].id })
+        return
+      }
       const nodes = [...new Set(cams.map((c) => c.node_id).filter((id): id is number => id != null))]
       const title = nodes.length === 1 ? live.current.nodeById.get(nodes[0])?.name : undefined
-      openPopup(map, coords, <CameraListPopup cameras={cams} title={title} onNavigate={live.current.navigate} />)
-    }
-
-    function openPopup(map: MlMap, coords: [number, number], content: React.ReactNode) {
-      closePopup()
-      const el = document.createElement("div")
-      const root = createRoot(el)
-      root.render(content)
-      const popup = new maplibregl.Popup({ maxWidth: "340px", offset: 18, className: "nvr-map-popup" })
-        .setLngLat(coords).setDOMContent(el).addTo(map)
-      popup.on("close", () => {
-        if (popupRef.current?.popup === popup) popupRef.current = null
-        setTimeout(() => root.unmount(), 0)
-      })
-      popupRef.current = { popup, root }
-    }
-
-    function closePopup() {
-      popupRef.current?.popup.remove()
-      popupRef.current = null
+      openPopup({ kind: "cams", ids: cams.map((c) => c.id), title, lngLat: coords })
     }
 
     return () => {
@@ -184,7 +216,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       map.remove()
       mapRef.current = null
     }
-  }, [])
+  }, [openPopup, closePopup]) // both stable (no deps): the map is created once
 
   // ------------------------------------------------------------ base style (and on switch)
   useEffect(() => {
@@ -217,19 +249,119 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
     for (const id of CAM_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", layers.cameras ? "visible" : "none")
   }, [layers.cameras, styleTick])
 
-  // ------------------------------------------------------------ fly from the globe to the cameras, once
+  // selected camera: a ring around its point
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !styleTick || !map.getLayer("cam-selected")) return
+    map.setFilter("cam-selected", ["==", ["get", "key"], selected ? pointKey(selected.lat, selected.lon) : "-"])
+  }, [selected, styleTick, camGeo])
+
+  // ------------------------------------------------------------ 3D terrain (§2.2)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !styleTick || !has3d) return
+    if (!map.getSource("terrain")) {
+      map.addSource("terrain", { type: "raster-dem", tiles: [config.terrain_url], encoding: "terrarium", tileSize: 256, maxzoom: 14 })
+    }
+    if (styleDef?.kind === "vector" && !map.getLayer("hillshade")) {
+      if (!map.getSource("terrain-shade")) {
+        map.addSource("terrain-shade", { type: "raster-dem", tiles: [config.terrain_url], encoding: "terrarium", tileSize: 256, maxzoom: 14 })
+      }
+      const firstSymbol = map.getStyle().layers.find((l) => l.type === "symbol")?.id
+      map.addLayer({ id: "hillshade", type: "hillshade", source: "terrain-shade",
+        paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#000000", "hillshade-highlight-color": "#ffffff" } }, firstSymbol)
+    }
+    if (map.getLayer("hillshade")) map.setLayoutProperty("hillshade", "visibility", view3d ? "visible" : "none")
+    map.setTerrain(view3d ? { source: "terrain", exaggeration: config.terrain_exaggeration } : null)
+  }, [view3d, styleTick, has3d, config.terrain_url, config.terrain_exaggeration, styleDef])
+
+  const toggle3d = () => {
+    const next = !layers.view3d
+    setLayers((l) => ({ ...l, view3d: next }))
+    const map = mapRef.current
+    if (map && map.getZoom() > 5) map.easeTo(next ? { ...TILT, duration: 900 } : { pitch: 0, bearing: 0, duration: 900 })
+  }
+
+  // ------------------------------------------------------------ camera moves
+  const flyToPoints = useCallback((pts: { lat: number; lon: number }[], maxZoom = 14) => {
+    const map = mapRef.current
+    const b = boundsOf(pts)
+    if (!map || !b) return
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    map.fitBounds(b, { padding: { top: 90, bottom: 60, left: 60, right: selected ? 420 : 60 }, maxZoom, duration: reduce ? 0 : 1800,
+      essential: true, ...(view3d ? TILT : { pitch: 0, bearing: 0 }) })
+  }, [selected, view3d])
+
+  // card: keep the point left of the card; popup: low enough that the popup above it clears the filter bar
+  const flyToCamera = useCallback((c: { lat: number; lon: number }, zoom = 17, forPopup = false) => {
+    const map = mapRef.current
+    if (!map) return
+    map.flyTo({ center: [c.lon, c.lat], zoom, essential: true, ...(view3d ? TILT : { pitch: 0, bearing: 0 }),
+      padding: forPopup ? { top: 380, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 400 } })
+  }, [view3d])
+
+  // the first view: a deep link (camera / pole / place), else from the globe to every camera
   useEffect(() => {
     const map = mapRef.current
     if (!map || flown.current || !data || styleState !== "ready") return
     flown.current = true
-    const pts = data.cameras.length ? data.cameras : data.nodes
-    const b = boundsOf(pts) ?? (config.bounds as [number, number, number, number])
+    const cam = url.camera != null ? camById.get(url.camera) : undefined
+    const pole = url.pole != null ? nodeById.get(url.pole) : undefined
+    if (cam) return flyToCamera(cam)
+    if (pole) {
+      flyToCamera(pole, 17, true)
+      openPopup({ kind: "node", nodeId: pole.id, lngLat: [pole.lon, pole.lat] })
+      return
+    }
+    const pts = shownCams.length ? shownCams : shownNodes.length ? shownNodes : null
+    const b = (pts && boundsOf(pts)) ?? (config.bounds as [number, number, number, number])
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    map.fitBounds(b, { padding: 70, maxZoom: 12, duration: reduce ? 0 : 3200, essential: true })
-  }, [data, styleState, config.bounds])
+    map.fitBounds(b, { padding: 70, maxZoom: 12, duration: reduce ? 0 : 3200, essential: true, ...(view3d ? TILT : {}) })
+  }, [data, styleState, config.bounds, url.camera, url.pole, camById, nodeById, shownCams, shownNodes, flyToCamera, openPopup, view3d])
 
-  const levels = data?.levels ?? []
-  const levelCount = (id: number) => (data?.nodes ?? []).filter((n) => n.level_id === id).length
+  // a new filter: fly to what is left
+  const lastPlace = useRef(url.place)
+  useEffect(() => {
+    if (lastPlace.current === url.place || !flown.current) return
+    lastPlace.current = url.place
+    closePopup()
+    flyToPoints(shownCams.length ? shownCams : shownNodes, url.place == null ? 12 : 15)
+  }, [url.place, shownCams, shownNodes, flyToPoints, closePopup])
+
+  const onHit = (h: Hit) => {
+    if (h.kind === "camera") {
+      const c = camById.get(h.id)
+      if (!c) return
+      if (url.place != null && !c.ancestors.includes(url.place)) setUrl({ place: null, camera: c.id })
+      else setUrl({ camera: c.id })
+      closePopup()
+      flyToCamera(c)
+    } else if (h.kind === "node") {
+      const n = nodeById.get(h.id)
+      if (!n) return
+      if (url.place != null && !n.ancestors.includes(url.place)) setUrl({ place: null })
+      flyToCamera(n, 17, true)
+      openPopup({ kind: "node", nodeId: n.id, lngLat: [n.lon, n.lat] })
+    } else {
+      setUrl({ place: h.id, camera: null })
+    }
+  }
+
+  // Esc closes the popup, then the card
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || (e.target as HTMLElement)?.closest?.("input, textarea, [role=dialog]")) return
+      if (popupRef.current) closePopup()
+      else if (url.camera != null) setUrl({ camera: null })
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [url.camera, setUrl, closePopup])
+
+  const openCard = (id: number) => { closePopup(); setUrl({ camera: id }) }
+  const levels = (data?.levels ?? []).filter((lv) => lv.has_geo)
+  const levelCount = (id: number) => shownNodes.filter((n) => n.level_id === id).length
+  const selectedNode = selected?.node_id != null ? nodeById.get(selected.node_id) : undefined
 
   return (
     <div className="relative h-full min-h-[480px] overflow-hidden rounded-xl border bg-[#0d1119]">
@@ -238,8 +370,20 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
         <div ref={box} className="nvr-map h-full w-full" />
       </div>
 
-      {/* layers button */}
-      <div className="absolute right-3 top-3 z-10">
+      {/* filter + search */}
+      {data && (
+        <div className="pointer-events-none absolute left-3 right-48 top-3 z-20">
+          <MapFilterBar data={data} placeId={url.place} onPlace={(id) => setUrl({ place: id })} onHit={onHit} />
+        </div>
+      )}
+
+      {/* 3D + layers */}
+      <div className="absolute right-3 top-3 z-20 flex gap-1.5">
+        {has3d && (
+          <Button size="sm" variant={view3d ? "default" : "secondary"} className="shadow-lg" onClick={toggle3d} title="3D terrain and tilt">
+            <Box className="size-4" /> {view3d ? "3D" : "2D"}
+          </Button>
+        )}
         <Popover>
           <PopoverTrigger asChild>
             <Button size="sm" variant="secondary" className="shadow-lg">
@@ -275,7 +419,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
             ))}
             <LayerRow
               label="Cameras"
-              count={data?.cameras.length ?? 0}
+              count={shownCams.length}
               checked={layers.cameras}
               onChange={(on) => setLayers((l) => ({ ...l, cameras: on }))}
             />
@@ -288,9 +432,24 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
         </Popover>
       </div>
 
+      {/* camera card */}
+      {selected && (
+        <div className="pointer-events-none absolute bottom-3 right-3 top-14 z-20 flex justify-end">
+          <CameraCard
+            key={selected.id}
+            cam={selected}
+            node={selectedNode}
+            pathIds={selectedNode ? [...selectedNode.ancestors, selectedNode.id] : selected.ancestors}
+            onClose={() => setUrl({ camera: null })}
+            onZoom={() => flyToCamera(selected, 18)}
+            onPlace={(id) => setUrl({ place: id })}
+          />
+        </div>
+      )}
+
       {/* legend */}
       {layers.cameras && (
-        <div className="pointer-events-none absolute left-3 top-3 z-10 flex gap-3 rounded-lg bg-background/80 px-3 py-1.5 text-xs shadow backdrop-blur">
+        <div className="pointer-events-none absolute bottom-10 left-3 z-10 flex gap-3 rounded-lg bg-background/80 px-3 py-1.5 text-xs shadow backdrop-blur">
           <Legend color={COLORS.ok} label="All online" />
           <Legend color={COLORS.some} label="Some offline" />
           <Legend color={COLORS.down} label="Offline" />
@@ -298,21 +457,39 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       )}
 
       {styleState === "loading" && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-10 z-10 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center">
           <span className="flex items-center gap-2 rounded-full bg-background/85 px-3 py-1 text-xs shadow">
             <Loader2 className="size-3.5 animate-spin" /> Loading map…
           </span>
         </div>
       )}
       {styleState === "failed" && (
-        <div className="absolute inset-x-0 top-14 z-10 mx-auto w-fit max-w-md">
+        <div className="absolute inset-x-0 top-16 z-10 mx-auto w-fit max-w-md">
           <ErrorState error="Map tiles are not reachable. The online map needs internet access from this browser." />
         </div>
       )}
       {error && (
-        <div className="absolute inset-x-0 bottom-10 z-10 mx-auto w-fit max-w-md">
+        <div className="absolute inset-x-0 bottom-20 z-10 mx-auto w-fit max-w-md">
           <ErrorState error={error} />
         </div>
+      )}
+
+      {/* popup content (rendered into MapLibre's popup element) */}
+      {popup && createPortal(
+        popup.kind === "cams" ? (
+          <CameraListPopup cameras={popup.ids.map((id) => camById.get(id)).filter((c): c is MapCamera => !!c)} title={popup.title} onOpen={openCard} />
+        ) : nodeById.get(popup.nodeId) ? (
+          <NodePopup
+            node={nodeById.get(popup.nodeId)!}
+            cameras={(data?.cameras ?? []).filter((c) => c.node_id === popup.nodeId)}
+            onOpen={openCard}
+            onPlay={can(Perm.LIVE) ? () => {
+              const n = nodeById.get(popup.nodeId)!
+              navigate(`/live?location=${n.id}&name=${encodeURIComponent(n.name)}`)
+            } : undefined}
+          />
+        ) : null,
+        popup.el,
       )}
     </div>
   )
@@ -405,5 +582,9 @@ function install(map: MlMap, camGeo: unknown, nodeGeo: unknown, camerasOn: boole
       "text-size": ["case", [">=", ["get", "count"], 100], 9, 10],
       "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": "#10141c", "text-translate": [13, -13] },
+  })
+  map.addLayer({
+    id: "cam-selected", type: "circle", source: "cams", filter: ["==", ["get", "key"], "-"], layout: { visibility: vis },
+    paint: { "circle-radius": 23, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": COLORS.pick, "circle-stroke-width": 3 },
   })
 }

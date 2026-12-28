@@ -1,4 +1,4 @@
-"""Map view (docs/ESSI-Service-doc/70_MAP_PLAN.md): the placement rule (own point > node point > not on the map),
+"""Map view (docs/MAP_PLAN.md): the placement rule (own point > node point > not on the map),
 geo levels as layers, scope, bad points, ETag. Real app on in-memory SQLite."""
 
 from fastapi.testclient import TestClient
@@ -47,7 +47,11 @@ def test_placement_rule_layers_and_counts():
         r = c.get("/api/v1/map/features")
         assert r.status_code == 200, r.text
         d = r.json()
-        assert [lv["key"] for lv in d["levels"]] == ["pole"]
+        assert [lv["key"] for lv in d["levels"] if lv["has_geo"]] == ["pole"]
+        assert [lv["key"] for lv in d["levels"]] == ["region", "district", "landmark", "pole"]
+        places = {p["name"]: p for p in d["places"]}  # the filter: non-geo nodes above what is shown
+        assert set(places) == {"Kashmir", "Anantnag", "PP Sangam"}
+        assert places["Anantnag"]["parent_id"] == ka["id"] and places["Kashmir"]["parent_id"] is None
         nodes = {n["name"]: n for n in d["nodes"]}
         assert set(nodes) == {"P0130", "P0131"}
         assert nodes["P0130"]["cameras"] == 3 and nodes["P0131"]["cameras"] == 1
@@ -74,7 +78,8 @@ def test_second_geo_level_and_bad_points():
         cam = _camera(c, "on_zero")
         _place(c, cam, zero["id"])
         d = c.get("/api/v1/map/features").json()
-        assert [lv["key"] for lv in d["levels"]] == ["district", "pole"]
+        assert [lv["key"] for lv in d["levels"] if lv["has_geo"]] == ["district", "pole"]
+        assert d["places"] == []  # every level has geo: nothing to filter by
         assert [n["name"] for n in d["nodes"]] == ["Kathua"]  # 0,0 is no point
         assert d["cameras"] == [] and d["unplaced"] == 1 and d["bad_points"] == 1
 
@@ -95,6 +100,10 @@ def test_scoped_user_sees_only_own_cameras_and_poles(monkeypatch):
         d = c.get("/api/v1/map/features").json()
         assert [x["name"] for x in d["cameras"]] == ["cam_a"]
         assert [n["name"] for n in d["nodes"]] == ["P0130"]
+        assert {p["name"] for p in d["places"]} == {"Kashmir", "Anantnag", "PP Sangam"}
+
+        r = c.post("/api/v1/map/thumbnails", json={"camera_ids": [a["id"], b["id"]]})
+        assert r.json()["items"] == {str(a["id"]): None, str(b["id"]): None}  # b is not visible
 
 
 def test_etag_and_config():
@@ -107,5 +116,45 @@ def test_etag_and_config():
         assert c.get("/api/v1/map/features", headers={"If-None-Match": etag}).status_code == 200
 
         cfg = c.get("/api/v1/map/config").json()
-        assert cfg["default_style"] == "dark" and len(cfg["bounds"]) == 4
+        assert cfg["default_style"] == "satellite" and len(cfg["bounds"]) == 4
+        assert "{z}" in cfg["terrain_url"] and cfg["terrain_exaggeration"] > 1
         assert {s["key"] for s in cfg["styles"]} == {"dark", "streets", "satellite"}
+
+
+def test_thumbnails_pick_newest_chunk_sub_before_main():
+    from datetime import timedelta
+
+    from app.nodes.models import MediaNode
+    from app.recordings.models import RecordingSegment, SegmentStatus
+    from utilities.common import utcnow
+
+    with _client() as c:
+        cam = _camera(c, "cam_t")
+        other = _camera(c, "cam_none")
+        t0 = utcnow() - timedelta(hours=1)
+
+        async def seed():
+            node = await MediaNode.create(name="n1", api_url="http://10.0.0.1:7100", media_host="10.0.0.1")
+
+            async def seg(profile, minutes, status=SegmentStatus.AVAILABLE):
+                start = t0 + timedelta(minutes=minutes)
+                return await RecordingSegment.create(
+                    camera_id=cam["id"], profile=profile, node=node, start_time=start,
+                    end_time=start + timedelta(seconds=60), duration_ms=60000, size_bytes=1, file_path="x.mp4",
+                    parts=[], status=status)
+
+            await seg("main", 30)  # newer, but main
+            sub_old = await seg("sub", 10)
+            sub_new = await seg("sub", 20)
+            await seg("sub", 40, SegmentStatus.DELETING)  # being deleted: never
+            return node.id, str(sub_old.id), str(sub_new.id)
+
+        node_id, _, sub_new = c.portal.call(seed)
+        r = c.post("/api/v1/map/thumbnails", json={"camera_ids": [cam["id"], other["id"]]})
+        assert r.status_code == 200, r.text
+        items = r.json()["items"]
+        assert items[str(other["id"])] is None
+        t = items[str(cam["id"])]
+        assert (t["segment_id"], t["node_id"], t["profile"], t["at_ms"]) == (sub_new, node_id, "sub", 58000)
+        assert (t["node_url"], t["node_public_url"]) == ("http://10.0.0.1:7100", None)
+        assert c.post("/api/v1/map/thumbnails", json={"camera_ids": list(range(1, 52))}).status_code == 422
