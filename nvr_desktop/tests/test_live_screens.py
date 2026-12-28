@@ -230,3 +230,28 @@ def test_load_warning_once_per_session(env):
     main.clearAll()
     fill(main, [33, 34])
     assert screens.overLimit and not screens.loadWarning  # D14: not again this session
+
+
+def test_quit_waits_for_every_window_and_remembers_them(env, monkeypatch):
+    """DESKTOP_LOAD_GUARD_PLAN P1: quitting frees each window's players first, then closes them remembered."""
+    ctx, main, screens = env
+    screens.setAllowed(2)
+    fill(main, [1, 2])
+    screens.popOut()
+    fill(main, [3])
+    screens.popOut()
+    assert screens.openSlots == [2, 3] and not screens.quitting and screens.quitPending == 0
+    screens.beginQuit()
+    assert screens.quitting and screens.quitPending == 2
+    screens.beginQuit()  # a second close click changes nothing
+    assert screens.quitPending == 2
+    screens.quitReleased(3)
+    assert screens.quitPending == 1
+    screens.close(2)  # a window the user was already closing finishes the normal way
+    assert screens.quitPending == 0
+    quits = []
+    monkeypatch.setattr(scr.QCoreApplication, "quit", lambda: quits.append(1))
+    monkeypatch.setattr(scr.QTimer, "singleShot", lambda _ms, fn: fn())
+    screens.finishQuit()
+    assert quits == [1] and screens.openCount == 0
+    assert [s["slot"] for s in ctx.prefs.live_screens()] == [3]  # closed by quitting: remembered (D13)

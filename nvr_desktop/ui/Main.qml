@@ -56,8 +56,43 @@ ApplicationWindow {
         }
     }
 
-    // closing the main window closes the pop-out Live windows too (they come back at the next start, D13)
-    onClosing: Screens.closeAll()
+    // Closing the main window quits the app and closes the pop-out Live windows (they come back at the next start,
+    // D13). Playing players destroyed all at once crashed at exit and took > 30 s with many GPU tiles, so first
+    // (docs/DESKTOP_LOAD_GUARD_PLAN.md P1): every window turns invisible at once (opacity 0, it still renders),
+    // the Live windows pause and free their players one per frame, then the app really closes (at most 5 s).
+    property bool quitReady: false
+    onClosing: close => {
+        if (quitReady) {
+            Screens.finishQuit()
+            return
+        }
+        close.accepted = false
+        if (Screens.quitting)
+            return
+        window.opacity = 0
+        if (visibility === Window.Minimized)
+            showNormal()  // a minimised window renders no frames
+        Screens.beginQuit()
+        quitWatch.start()
+    }
+    Timer {
+        id: quitWatch
+        interval: 50
+        repeat: true
+        property real started: 0
+        onRunningChanged: if (running) started = Date.now()
+        onTriggered: {
+            const liveFree = !livePage.item || livePage.item.allReleased
+            const timedOut = Date.now() - started > 5000
+            if (liveFree && Screens.quitPending === 0 || timedOut) {
+                stop()
+                if (timedOut)
+                    console.warn("Quit: players not freed within 5 s, closing anyway")
+                window.quitReady = true
+                window.close()
+            }
+        }
+    }
 
     width: 1480
     height: 920

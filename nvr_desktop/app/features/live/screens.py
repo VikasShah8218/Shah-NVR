@@ -16,13 +16,17 @@ window object. Each window reports its place with `noteWindow`, and asks `placem
 
 from __future__ import annotations
 
+import logging
+import time
 from typing import Callable
 
-from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from app.core.context import AppContext
 from app.core.store import BaseStore
+
+logger = logging.getLogger(__name__)
 
 SLOTS = (2, 3, 4, 5)
 MAX_EXTRA_WINDOWS = 4
@@ -98,6 +102,7 @@ class ScreensStore(BaseStore):
     monitorsChanged = Signal()
     tilesChanged = Signal()
     ptzChanged = Signal()
+    quitChanged = Signal()
 
     def __init__(self, ctx: AppContext, main, make_store: Callable[[int], QObject],
                  make_camera_list: Callable[[], QObject] | None = None, monitors: Callable[[], list[dict]] = monitors_now,
@@ -113,6 +118,8 @@ class ScreensStore(BaseStore):
         self._open: list[int] = []  # open slots, oldest first
         self._places: dict[int, dict] = {}  # slot → {slot, monitor, geometry, fullscreen} as last reported
         self._warned = False
+        self._quitting = False       # the app is closing: every Live window frees its players, then quits
+        self._quit_left: set[int] = set()  # pop-out slots still freeing their players
         self._dirty = False  # the open windows changed since they were last written
         self._load_warning = False
         self._ptz_owner = -1  # slot whose PTZ panel is open (0 = main window), -1 = none
@@ -277,10 +284,45 @@ class ScreensStore(BaseStore):
         self._stores[slot].deactivate()
         self._open.remove(slot)
         self._places.pop(slot, None)
+        self._quit_left.discard(slot)
         self.windowsChanged.emit()
+        self.quitChanged.emit()
         self._update_tiles()
         self._dirty = True
         self.flush()
+
+    # ------------------------------------------------------------------ quitting (docs/DESKTOP_LOAD_GUARD_PLAN.md P1)
+    # Destroying playing players at exit crashed (0xC0000005) and took > 30 s with many GPU tiles. Main.qml hides
+    # every window, calls beginQuit(); each Live window pauses its tiles and frees them one per frame, a pop-out
+    # reports quitReleased(slot); when quitPending is 0 (and the main Live page is free) the app really quits.
+    @Slot()
+    def beginQuit(self) -> None:
+        if self._quitting:
+            return
+        self._quitting = True
+        self._quit_left = set(self._open)
+        self._quit_started = time.monotonic()
+        logger.info("Quit: freeing the Live players (%d tiles, %d pop-out windows)", self._total_tiles(), len(self._open))
+        self.flush()  # the windows come back at the next start (D13)
+        self.quitChanged.emit()
+
+    @Slot(int)
+    def quitReleased(self, slot: int) -> None:
+        self._quit_left.discard(slot)
+        logger.info("Quit: window %d freed its players after %.2f s", slot, time.monotonic() - self._quit_started)
+        self.quitChanged.emit()
+
+    @Slot()
+    def finishQuit(self) -> None:
+        """Players freed (or 5 s passed): close the pop-out windows and end the event loop. Explicit, because closing
+        the main window while a pop-out is still shown never emits lastWindowClosed: the app kept running, windowless,
+        and blocked the next start ("already running")."""
+        self.closeAll()
+        logger.info("Quit: done after %.2f s", time.monotonic() - getattr(self, "_quit_started", time.monotonic()))
+        QTimer.singleShot(0, QCoreApplication.quit)
+
+    quitting = Property(bool, lambda self: self._quitting, notify=quitChanged)
+    quitPending = Property(int, lambda self: len(self._quit_left), notify=quitChanged)
 
     @Slot()
     def closeAll(self) -> None:

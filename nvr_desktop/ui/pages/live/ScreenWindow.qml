@@ -11,6 +11,7 @@ import "../../components"
 // tour are its own. Created / destroyed by Main.qml when Screens opens / closes the slot.
 // - Minimised: its tiles pause and its tour loads no video (same rule as a hidden Live page).
 // - Closing: the tiles pause, then free their players one per frame (no ~1.6 s UI freeze), then Screens.close.
+// - App quitting (Screens.quitting): the same, invisible (opacity 0, still rendering), then Screens.quitReleased.
 // - Where it is (monitor, place, size, full screen) is reported to Screens, which brings it back after a restart.
 ApplicationWindow {
     id: win
@@ -21,6 +22,7 @@ ApplicationWindow {
     property string protocol: Prefs.liveProtocol
     property bool showList: false
     property bool closing: false
+    property bool quitting: false  // the app is closing: free the players, then report (Screens.quitReleased)
     property int releasedTiles: 0
     property bool placed: false
     property int visibilityBeforeFull: Window.Windowed
@@ -101,9 +103,28 @@ ApplicationWindow {
             releaseTimer.start()
         }
     }
+    // app quitting: look closed at once, but keep rendering, so each player is freed on its own frame
+    Connections {
+        target: Screens
+        function onQuitChanged() {
+            if (!Screens.quitting || win.quitting)
+                return
+            win.quitting = true
+            win.opacity = 0
+            if (win.minimized)
+                win.showNormal()  // a minimised window renders no frames
+            if (!win.closing) {
+                win.closing = true
+                expandDialog.close()
+                win.liveStore.stopTour()
+                win.liveStore.muteAll()
+                releaseTimer.start()
+            }
+        }
+    }
     Timer {
         id: releaseTimer
-        interval: 60
+        interval: win.quitting ? 30 : 60
         repeat: true
         onTriggered: {
             if (win.releasedTiles < 16) {
@@ -111,7 +132,10 @@ ApplicationWindow {
                 win.update()  // render one frame so this tile's GL context is freed now, on its own frame
             } else {
                 stop()
-                Screens.close(win.slot)
+                if (win.quitting)
+                    Screens.quitReleased(win.slot)
+                else
+                    Screens.close(win.slot)
             }
         }
     }

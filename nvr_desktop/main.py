@@ -12,10 +12,12 @@ Startup order matters:
    shown once the user is signed in, or right away when auth is off; docs/DESKTOP_AUTH_PLAN.md).
 """
 
+import gc
 import locale
 import logging
 import os
 import sys
+import time
 
 from settings.settings import BASE_DIR, settings
 
@@ -33,7 +35,7 @@ except LibmpvMissingError as exc:
 
 os.environ.setdefault("QSG_RENDER_LOOP", "basic")  # see app/video/gl_surface.py
 
-from PySide6.QtCore import QThreadPool, QUrl  # noqa: E402
+from PySide6.QtCore import QSettings, QThreadPool, QUrl  # noqa: E402
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon, QWindow  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance  # noqa: E402
 from PySide6.QtQuick import QQuickWindow, QSGRendererInterface  # noqa: E402
@@ -273,9 +275,23 @@ def main() -> int:
     code = qt_app.exec()
     # Orderly shutdown: destroy QML (and with it every video player) while Python is fully alive,
     # then let running background requests finish.
+    t0 = time.monotonic()
     del engine
+    t1 = time.monotonic()
     QThreadPool.globalInstance().waitForDone(3000)
-    return code
+    logger.info("Exit: QML destroyed in %.2f s, background work done in %.2f s", t1 - t0, time.monotonic() - t1)
+    # Every player is freed by now (Main.qml quit sequence, DESKTOP_LOAD_GUARD_PLAN P1) and QML is destroyed.
+    # Letting Python + Qt tear down the rest crashed after Live had played: access violation inside Qt's Windows
+    # platform plugin (qwindows.dll), with all mpv players already terminated. So: write the settings, flush the
+    # logs and end the process here. (os._exit is safe only now: with GPU decoders still open it left processes
+    # stuck in the driver, docs/memory/11 "Benchmark gotcha".)
+    for obj in gc.get_objects():
+        if isinstance(obj, QSettings):
+            obj.sync()
+    logging.shutdown()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
 
 
 if __name__ == "__main__":

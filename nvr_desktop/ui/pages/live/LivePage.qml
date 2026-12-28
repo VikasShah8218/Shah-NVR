@@ -35,10 +35,22 @@ Item {
     // Tiles [0, releasedTiles) have destroyed their players (keep-alive expired), one per tick so the
     // UI-thread cost (~100 ms each) never shows up as one long freeze.
     property int releasedTiles: 0
+    readonly property bool allReleased: releasedTiles >= 16
+    readonly property bool quitting: Screens.quitting  // app closing: pause, free every player, then Main quits
     signal playersReleased()
 
     function releasePlayers() {
         if (away)
+            releaseTimer.start()
+    }
+
+    onQuittingChanged: {
+        if (!quitting)
+            return
+        Live.stopTour()
+        expandDialog.close()
+        Live.muteAll()
+        if (!releaseTimer.running && !allReleased)
             releaseTimer.start()
     }
 
@@ -62,7 +74,7 @@ Item {
 
     Timer {
         id: releaseTimer
-        interval: 150
+        interval: root.quitting ? 30 : 150
         repeat: true
         onTriggered: {
             if (root.releasedTiles < 16) {
@@ -485,7 +497,7 @@ Item {
                     liveStore: Live
                     protocol: root.protocol
                     // the big main-stream view gets the whole network and decoder; hidden page: pause
-                    suspended: expandDialog.visible || root.away
+                    suspended: expandDialog.visible || root.away || root.quitting
                     releasedTiles: root.releasedTiles
                     onExpand: id => root.expand(id)
                 }
