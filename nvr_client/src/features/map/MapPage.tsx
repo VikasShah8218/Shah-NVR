@@ -4,7 +4,7 @@ import * as maplibregl from "maplibre-gl"
 // v6 finds its worker with a runtime URL that bundlers cannot see: hand it the (self-contained) worker file
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import type { GeoJSONSource, Map as MlMap, MapGeoJSONFeature, MapMouseEvent, StyleSpecification } from "maplibre-gl"
-import { Box, Layers, Loader2, MapPinOff } from "lucide-react"
+import { Box, Layers, Loader2, MapPinOff, Navigation } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -20,8 +20,8 @@ import { cn } from "@/lib/utils"
 import { CameraCard } from "./CameraCard"
 import { addIcons } from "./icons"
 import {
-  boundsOf, groupByPoint, type LayerState, levelShown, nodeCollection, parseIds, pointKey, readLayers, readView, writeLayers,
-  writeView,
+  boundsOf, globeZoom, groupByPoint, type LayerState, levelShown, nodeCollection, parseIds, pointKey, readLayers, readView,
+  SPIN_DEG_PER_SEC, writeLayers, writeView,
 } from "./mapData"
 import { type Hit, readUrl, within, writeUrl } from "./mapFilter"
 import { MapFilterBar } from "./MapFilterBar"
@@ -45,8 +45,12 @@ const FONT = ["Noto Sans Bold"]
 const FALLBACK_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
 const CAM_CLUSTER_MAX = 18 // above this, points that still overlap (poles 0.5 m apart) open one list
 const CAM_LAYERS = ["cam-halo", "cam-icon", "cam-badge", "cam-badge-text", "cam-selected"]
-const START = { center: [76.5, 24] as [number, number], zoom: 1.7 } // globe over India
+const START: [number, number] = [78, 20] // globe over India; the zoom fits the window (globeZoom)
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const TILT = { pitch: 55, bearing: -15 } // 3D view (MAP_M2_PLAN.md §2.2)
+
+/** With cameras shown, a pole's cameras sit on its point: the pin stands on top of their circle instead of under it. */
+const pinLift = (camerasOn: boolean): [number, number] => (camerasOn ? [0, -14] : [0, 0])
 
 type GeoData = Parameters<GeoJSONSource["setData"]>[0]
 type PopupReq = { lngLat: [number, number] } & (
@@ -71,7 +75,11 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   const mapRef = useRef<MlMap | null>(null)
   const popupRef = useRef<maplibregl.Popup | null>(null)
   const flown = useRef(false)
-  const [layers, setLayers] = useState<LayerState>(() => readLayers(localStorage, config.default_style))
+  // choices last for the visit only (sessionStorage): every new visit opens on the satellite 3D globe (MAP_M2C_PLAN §1)
+  const [layers, setLayers] = useState<LayerState>(() => readLayers(sessionStorage, config.default_style))
+  // on the globe, waiting for "Go to cameras" (no deep link and no view from earlier in this visit)
+  const [atGlobe, setAtGlobe] = useState(() => !readView(sessionStorage) && url.camera == null && url.pole == null && url.place == null)
+  const spin = useRef<{ raf: number; last: number } | null>(null)
   const [styleState, setStyleState] = useState<"loading" | "ready" | "failed">("loading")
   const [styleTick, setStyleTick] = useState(0) // bumps after each style load: sources exist again
   const [popup, setPopup] = useState<PopupState | null>(null)
@@ -99,7 +107,27 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   const live = useRef({ camGeo, nodeGeo, camById, nodeById, layers, setUrl })
   useEffect(() => { live.current = { camGeo, nodeGeo, camById, nodeById, layers, setUrl } })
 
-  useEffect(() => writeLayers(localStorage, layers), [layers])
+  useEffect(() => writeLayers(sessionStorage, layers), [layers])
+
+  // ------------------------------------------------------------ the globe turns by itself until the user moves on
+  const stopSpin = useCallback(() => {
+    if (spin.current) cancelAnimationFrame(spin.current.raf)
+    spin.current = null
+  }, [])
+  const startSpin = useCallback(() => {
+    const map = mapRef.current
+    if (!map || spin.current || reduceMotion()) return
+    const step = (t: number) => {
+      const s = spin.current
+      if (!s) return
+      const dt = s.last ? Math.min(t - s.last, 100) / 1000 : 0 // a hidden tab pauses rAF: no jump when it returns
+      s.last = t
+      const c = map.getCenter()
+      map.setCenter([c.lng - SPIN_DEG_PER_SEC * dt, c.lat])
+      s.raf = requestAnimationFrame(step)
+    }
+    spin.current = { raf: requestAnimationFrame(step), last: 0 }
+  }, [])
 
   // popups: MapLibre places an empty element; React renders into it (portal), so hooks and providers work
   const openPopup = useCallback((p: PopupReq) => {
@@ -125,12 +153,12 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   // ------------------------------------------------------------ create the map once
   useEffect(() => {
     if (!box.current) return
-    const saved = readView(localStorage)
+    const saved = readView(sessionStorage)
     const map = new maplibregl.Map({
       container: box.current,
       style: { version: 8, sources: {}, layers: [], projection: { type: "globe" } } as StyleSpecification,
-      center: saved?.center ?? START.center,
-      zoom: saved?.zoom ?? START.zoom,
+      center: saved?.center ?? START,
+      zoom: saved?.zoom ?? globeZoom(box.current.clientHeight),
       bearing: saved?.bearing ?? 0,
       pitch: saved?.pitch ?? 0,
       maxZoom: 20,
@@ -153,9 +181,14 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) })
     })
     map.on("moveend", () => {
+      if (spin.current) return // every spin frame ends a move: nothing worth saving
       const c = map.getCenter()
-      writeView(localStorage, { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() })
+      writeView(sessionStorage, { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() })
+      if (map.getZoom() > 4) setAtGlobe(false) // zoomed in by hand: "Go to cameras" is done
     })
+    // any touch of the map stops the spin
+    for (const ev of ["mousedown", "touchstart", "wheel"] as const) map.on(ev, stopSpin)
+    map.getCanvas().addEventListener("keydown", stopSpin)
 
     const interactive = ["cam-halo", "node-cluster", "node-point"]
     map.on("mousemove", (e: MapMouseEvent) => {
@@ -213,10 +246,11 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
 
     return () => {
       closePopup()
+      stopSpin()
       map.remove()
       mapRef.current = null
     }
-  }, [openPopup, closePopup]) // both stable (no deps): the map is created once
+  }, [openPopup, closePopup, stopSpin]) // all stable (no deps): the map is created once
 
   // ------------------------------------------------------------ base style (and on switch)
   useEffect(() => {
@@ -247,6 +281,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
     const map = mapRef.current
     if (!map || !styleTick) return
     for (const id of CAM_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", layers.cameras ? "visible" : "none")
+    if (map.getLayer("node-point")) map.setPaintProperty("node-point", "icon-translate", pinLift(layers.cameras))
   }, [layers.cameras, styleTick])
 
   // selected camera: a ring around its point
@@ -300,10 +335,16 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       padding: forPopup ? { top: 380, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 400 } })
   }, [view3d])
 
-  // the first view: a deep link (camera / pole / place), else from the globe to every camera
+  // the first view: a deep link goes straight to its target; else the spinning globe (MAP_M2C_PLAN §1)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || flown.current || !data || styleState !== "ready") return
+    if (!map || flown.current || styleState !== "ready") return
+    if (atGlobe) {
+      flown.current = true
+      startSpin()
+      return
+    }
+    if (!data) return
     flown.current = true
     const cam = url.camera != null ? camById.get(url.camera) : undefined
     const pole = url.pole != null ? nodeById.get(url.pole) : undefined
@@ -313,11 +354,21 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       openPopup({ kind: "node", nodeId: pole.id, lngLat: [pole.lon, pole.lat] })
       return
     }
-    const pts = shownCams.length ? shownCams : shownNodes.length ? shownNodes : null
-    const b = (pts && boundsOf(pts)) ?? (config.bounds as [number, number, number, number])
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    map.fitBounds(b, { padding: 70, maxZoom: 12, duration: reduce ? 0 : 3200, essential: true, ...(view3d ? TILT : {}) })
-  }, [data, styleState, config.bounds, url.camera, url.pole, camById, nodeById, shownCams, shownNodes, flyToCamera, openPopup, view3d])
+    if (url.place != null) flyToPoints(shownCams.length ? shownCams : shownNodes, 15)
+  }, [data, styleState, atGlobe, startSpin, url.camera, url.pole, url.place, camById, nodeById, shownCams, shownNodes,
+    flyToCamera, flyToPoints, openPopup])
+
+  // from the globe down to the cameras (all, or the filtered ones), ending tilted in 3D
+  const goToCameras = () => {
+    const map = mapRef.current
+    stopSpin()
+    setAtGlobe(false)
+    if (!map) return
+    const pts = shownCams.length ? shownCams : shownNodes
+    const b = boundsOf(pts) ?? (config.bounds as [number, number, number, number])
+    map.fitBounds(b, { padding: 80, maxZoom: 12, duration: reduceMotion() ? 0 : 3500, essential: true, ...(view3d ? TILT : {}) })
+  }
+  const leaveGlobe = () => { stopSpin(); setAtGlobe(false) }
 
   // a new filter: fly to what is left
   const lastPlace = useRef(url.place)
@@ -329,6 +380,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   }, [url.place, shownCams, shownNodes, flyToPoints, closePopup])
 
   const onHit = (h: Hit) => {
+    leaveGlobe()
     if (h.kind === "camera") {
       const c = camById.get(h.id)
       if (!c) return
@@ -373,24 +425,25 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       {/* filter + search */}
       {data && (
         <div className="pointer-events-none absolute left-3 right-48 top-3 z-20">
-          <MapFilterBar data={data} placeId={url.place} onPlace={(id) => setUrl({ place: id })} onHit={onHit} />
+          <MapFilterBar data={data} placeId={url.place} onPlace={(id) => { leaveGlobe(); setUrl({ place: id }) }} onHit={onHit} />
         </div>
       )}
 
       {/* 3D + layers */}
       <div className="absolute right-3 top-3 z-20 flex gap-1.5">
         {has3d && (
-          <Button size="sm" variant={view3d ? "default" : "secondary"} className="shadow-lg" onClick={toggle3d} title="3D terrain and tilt">
+          <Button size="sm" variant="ghost" onClick={toggle3d} title="3D terrain and tilt"
+            className={cn("map-glass map-glass-hover h-9 rounded-[12px] text-white hover:bg-white/10 hover:text-white", view3d && "!border-sky-300/60 text-sky-200")}>
             <Box className="size-4" /> {view3d ? "3D" : "2D"}
           </Button>
         )}
         <Popover>
           <PopoverTrigger asChild>
-            <Button size="sm" variant="secondary" className="shadow-lg">
+            <Button size="sm" variant="ghost" className="map-glass map-glass-hover h-9 rounded-[12px] text-white hover:bg-white/10 hover:text-white">
               <Layers className="size-4" /> Layers
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 space-y-3 p-3">
+          <PopoverContent align="end" className="map-glass w-64 space-y-3 border-white/15 bg-transparent p-3 text-white">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Base map</div>
             <div className="grid grid-cols-3 gap-1">
               {config.styles.map((s) => (
@@ -399,8 +452,8 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
                   type="button"
                   onClick={() => setLayers((l) => ({ ...l, style: s.key }))}
                   className={cn(
-                    "rounded-md border px-2 py-1.5 text-xs transition-colors",
-                    s.key === styleDef?.key ? "border-primary bg-primary/15 text-primary" : "hover:bg-accent",
+                    "rounded-lg border px-2 py-1.5 text-xs transition-colors",
+                    s.key === styleDef?.key ? "border-sky-300/60 bg-sky-300/15 text-sky-200" : "border-white/12 hover:bg-white/10",
                   )}
                 >
                   {s.name}
@@ -447,9 +500,21 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
         </div>
       )}
 
+      {/* on the spinning globe: down to the cameras */}
+      {atGlobe && styleState === "ready" && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-16 z-20 flex justify-center">
+          <button type="button" onClick={goToCameras}
+            className="map-glass map-glass-hover pointer-events-auto flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white">
+            <Navigation className="size-4 text-sky-300" />
+            Go to cameras
+            {data && <span className="text-xs font-normal text-white/60">{data.cameras.length} on the map</span>}
+          </button>
+        </div>
+      )}
+
       {/* legend */}
       {layers.cameras && (
-        <div className="pointer-events-none absolute bottom-10 left-3 z-10 flex gap-3 rounded-lg bg-background/80 px-3 py-1.5 text-xs shadow backdrop-blur">
+        <div className="map-glass pointer-events-none absolute bottom-10 left-3 z-10 flex gap-3 px-3 py-1.5 text-xs">
           <Legend color={COLORS.ok} label="All online" />
           <Legend color={COLORS.some} label="Some offline" />
           <Legend color={COLORS.down} label="Offline" />
@@ -549,11 +614,14 @@ function install(map: MlMap, camGeo: unknown, nodeGeo: unknown, camerasOn: boole
   map.addLayer({
     id: "node-point", type: "symbol", source: "nodes", filter: ["!", ["has", "point_count"]],
     layout: {
-      "icon-image": "nvr-pole", "icon-allow-overlap": true, "icon-ignore-placement": true,
-      "text-field": ["step", ["zoom"], "", 14, ["get", "name"]], "text-font": FONT, "text-size": 11,
-      "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true,
+      // a pin: its tip is the point; a little bigger close up (MAP_M2C_PLAN §3)
+      "icon-image": "nvr-pole", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 12, 0.95, 18, 1.25],
+      "text-field": ["step", ["zoom"], "", 14, ["get", "name"]], "text-font": FONT, "text-size": 11.5,
+      "text-offset": [0, 1.4], "text-anchor": "top", "text-optional": true,
     },
-    paint: { "text-color": "#f0e3c4", "text-halo-color": "#151a23", "text-halo-width": 1.4 },
+    paint: { "text-color": "#f0e3c4", "text-halo-color": "#151a23", "text-halo-width": 1.4,
+      "icon-translate": pinLift(camerasOn) },
   })
 
   // cameras: one halo per point / cluster, ring colour = health, icon, number badge when more than one

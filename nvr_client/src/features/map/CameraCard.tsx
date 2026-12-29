@@ -2,7 +2,7 @@
 // device and recent events, with actions. One card (and one live player) at a time.
 import { formatDistanceToNowStrict } from "date-fns"
 import {
-  Camera as CameraIcon, Copy, ExternalLink, Grid2x2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
+  ArrowUpRight, Camera as CameraIcon, Copy, ExternalLink, Grid2x2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
 } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -18,7 +18,7 @@ import { Feature, useFeatures } from "@/lib/features"
 import { useSettings } from "@/lib/settings"
 import { cn } from "@/lib/utils"
 import { LivePlayer } from "@/features/live/LivePlayer"
-import { cameraType } from "./mapFilter"
+import { cameraType, liveStream, otherStream } from "./mapFilter"
 import { useCameraPhotos } from "./mapPhotos"
 
 const STATE = {
@@ -48,7 +48,7 @@ export function CameraCard({
   const detail = useCamera(cam.id)
   const photos = useCameraPhotos([cam.id])
   const photo = photos.get(cam.id)
-  const [live, setLive] = useState<null | "sub" | "main">(null)
+  const [live, setLive] = useState<string | null>(null) // the profile playing, null = picture
   const [expanded, setExpanded] = useState(false)
   const [size, setSize] = useState<string | null>(null)
   const [since] = useState(() => new Date(Date.now() - 24 * 3600_000))
@@ -56,8 +56,11 @@ export function CameraCard({
   const events = useEvents({ cameraId: cam.id, start: since, order: "desc", limit: 3 }, showEvents)
 
   const c = detail.data
-  const profiles = c?.streams.map((s) => s.profile) ?? []
-  const liveProfile = (want: "sub" | "main") => (profiles.includes(want) ? want : profiles[0] ?? "main")
+  const streams = c?.streams ?? []
+  // ▶ Live: the first working stream, whatever its size (MAP_M2C_PLAN §2); the switch goes to the next one
+  const first = liveStream(streams) ?? "main"
+  const other = live ? otherStream(streams, live) : null
+  const label = (p: string) => (p === "main" ? "HD" : p === "sub" ? "SD" : p)
   const canLive = can(Perm.LIVE) && cam.state !== "disabled"
   const type = cameraType(cam.name, c?.has_ptz)
   const lastRecorded = c?.streams.map((s) => s.last_segment_at).filter(Boolean).sort().at(-1) ?? null
@@ -66,20 +69,20 @@ export function CameraCard({
 
   const onVideo = (v: HTMLVideoElement | null) => {
     if (!v) return
-    const read = () => v.videoWidth && setSize(`${v.videoWidth}×${v.videoHeight}`)
+    const read = () => v.videoWidth >= 64 && setSize(`${v.videoWidth}×${v.videoHeight}`) // not the 2×2 placeholder before the first frame
     v.addEventListener("loadedmetadata", read)
     v.addEventListener("resize", read)
   }
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => {})
 
   return (
-    <aside className="pointer-events-auto flex max-h-full w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border bg-card/95 shadow-2xl backdrop-blur">
+    <aside className="map-glass pointer-events-auto flex max-h-full w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden text-white/90">
       {/* media */}
       <div className="relative aspect-video w-full shrink-0 bg-black">
         {live ? (
           <LivePlayer
             cameraId={cam.id}
-            profile={liveProfile(live)}
+            profile={live}
             protocol={settings.liveProtocol}
             className="h-full w-full"
             onVideo={onVideo}
@@ -102,15 +105,18 @@ export function CameraCard({
           <div className="absolute bottom-2 right-2 flex gap-1.5">
             {live && (
               <>
-                <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => setLive(live === "sub" ? "main" : "sub")}>
-                  {live === "main" ? "SD" : "HD"}
-                </Button>
+                {other && (
+                  <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" title={`Switch to the ${other} stream`}
+                    onClick={() => { setLive(other); setSize(null) }}>
+                    {label(other)}
+                  </Button>
+                )}
                 <Button size="sm" variant="secondary" className="h-7 px-2" title="Bigger" onClick={() => setExpanded(true)}>
                   <Maximize2 className="size-3.5" />
                 </Button>
               </>
             )}
-            <Button size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={() => { setLive(live ? null : "sub"); setSize(null) }}>
+            <Button size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={() => { setLive(live ? null : first); setSize(null) }}>
               {live ? <><Square className="size-3" /> Stop</> : <><Play className="size-3.5" /> Live</>}
             </Button>
           </div>
@@ -126,6 +132,11 @@ export function CameraCard({
             {c?.has_ptz && type !== "PTZ" && <Badge variant="secondary" className="shrink-0">PTZ</Badge>}
           </div>
           {c?.description && <div className="mt-0.5 text-xs text-muted-foreground">{c.description}</div>}
+          <button type="button" onClick={() => navigate(`/cameras/${cam.id}`)}
+            className="map-glass-hover mt-2 flex w-full items-center justify-between rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium hover:text-white">
+            <span className="flex items-center gap-2"><Info className="size-3.5 text-sky-300" /> Open camera page</span>
+            <ArrowUpRight className="size-3.5" />
+          </button>
         </div>
 
         {/* location */}
@@ -205,20 +216,18 @@ export function CameraCard({
       </div>
 
       {/* actions */}
-      <div className="grid shrink-0 grid-cols-4 gap-1 border-t p-2">
+      <div className="flex shrink-0 gap-1 border-t border-white/10 p-2 [&>*]:flex-1">
         <Action icon={History} label="Recordings" onClick={() => navigate(`/playback?camera=${cam.id}&t=${new Date(Date.now() - 5 * 60_000).toISOString()}`)} />
-        <Action icon={Info} label="Camera" onClick={() => navigate(`/cameras/${cam.id}`)} />
+        {can(Perm.LIVE) && <Action icon={CameraIcon} label="Live page" onClick={() => navigate(`/live?cameras=${cam.id}`)} />}
         <Action icon={ZoomIn} label="Zoom here" onClick={onZoom} />
-        {node && can(Perm.LIVE)
-          ? <Action icon={Grid2x2} label="Play pole" onClick={() => navigate(`/live?location=${node.id}&name=${encodeURIComponent(node.name)}`)} />
-          : <Action icon={CameraIcon} label="Live page" onClick={() => navigate(`/live?cameras=${cam.id}`)} />}
+        {node && can(Perm.LIVE) && <Action icon={Grid2x2} label="Play pole" onClick={() => navigate(`/live?location=${node.id}&name=${encodeURIComponent(node.name)}`)} />}
       </div>
 
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="max-w-5xl p-3">
           <DialogHeader><DialogTitle className="font-mono text-sm">{cam.name}</DialogTitle></DialogHeader>
           {expanded && (
-            <LivePlayer cameraId={cam.id} profile={liveProfile("main")} protocol={settings.liveProtocol} className="aspect-video w-full rounded-md bg-black" />
+            <LivePlayer cameraId={cam.id} profile={live ?? first} protocol={settings.liveProtocol} className="aspect-video w-full rounded-md bg-black" />
           )}
         </DialogContent>
       </Dialog>
@@ -228,8 +237,8 @@ export function CameraCard({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-1">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{title}</div>
+    <section className="space-y-1 border-t border-white/[0.07] pt-2.5 first:border-t-0 first:pt-0">
+      <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sky-200/70">{title}</div>
       {children}
     </section>
   )
@@ -238,7 +247,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2 text-xs">
-      <span className="w-28 shrink-0 capitalize text-muted-foreground">{label}</span>
+      <span className="w-28 shrink-0 capitalize text-white/50">{label}</span>
       <span className="min-w-0 flex-1">{children}</span>
     </div>
   )
@@ -246,7 +255,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Action({ icon: Icon, label, onClick }: { icon: typeof Info; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex flex-col items-center gap-0.5 rounded-md py-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground">
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] text-white/60 transition-colors hover:bg-white/10 hover:text-white">
       <Icon className="size-4" /> {label}
     </button>
   )

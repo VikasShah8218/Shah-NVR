@@ -112,3 +112,22 @@ test("URL state and camera type", () => {
   assert.equal(cameraType("lobby", true), "PTZ")
   assert.equal(cameraType("lobby"), null)
 })
+
+// ---------------------------------------------------------------- M2c: first available stream, first view
+import { liveStream, otherStream } from "../src/features/map/mapFilter.ts"
+import { globeZoom, readLayers as readL } from "../src/features/map/mapData.ts"
+
+test("live plays the first working stream, not the sub stream", () => {
+  assert.equal(liveStream([{ profile: "main", status: "RECORDING" }, { profile: "sub", status: "STREAMING" }]), "main")
+  assert.equal(liveStream([{ profile: "main", status: "UNASSIGNED" }, { profile: "sub", status: "IDLE" }]), "sub")
+  assert.equal(liveStream([{ profile: "main", status: "DISABLED" }]), "main")
+  assert.equal(liveStream([]), null)
+  assert.equal(otherStream([{ profile: "main" }, { profile: "sub" }], "main"), "sub")
+  assert.equal(otherStream([{ profile: "main" }], "main"), null)
+})
+
+test("first view: the globe fits the window, fresh visits start satellite + 3D + all layers", () => {
+  assert.ok(globeZoom(850) > 1.5 && globeZoom(850) < 2.6)
+  assert.ok(globeZoom(400) < globeZoom(850))
+  assert.deepEqual(readL(store({}), "satellite"), { style: "satellite", cameras: true, levels: {}, view3d: true })
+})

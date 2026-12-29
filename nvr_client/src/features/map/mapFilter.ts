@@ -145,3 +145,18 @@ export function cameraType(name: string, hasPtz = false): string | null {
   const t = ({ f: "Fixed", a: "ANPR", p: "PTZ" } as Record<string, string>)[code]
   return t ?? (hasPtz ? "PTZ" : null)
 }
+
+// ---------------------------------------------------------------- live stream choice (docs/MAP_M2C_PLAN.md §2)
+const WORKING = new Set(["STREAMING", "RECORDING", "NOT_RECORDING", "SCHEDULED_OFF", "EVENT_STANDBY", "IDLE"])
+
+/** The stream ▶ Live plays: the first working one in the camera's own order (usually main, 1080p / 2K), else the first. */
+export function liveStream(streams: { profile: string; status: string }[]): string | null {
+  return (streams.find((s) => WORKING.has(s.status)) ?? streams[0])?.profile ?? null
+}
+
+/** The stream the SD/HD button switches to (null when the camera has one stream). */
+export function otherStream(streams: { profile: string }[], current: string): string | null {
+  if (streams.length < 2) return null
+  const i = streams.findIndex((s) => s.profile === current)
+  return streams[(i + 1) % streams.length].profile
+}

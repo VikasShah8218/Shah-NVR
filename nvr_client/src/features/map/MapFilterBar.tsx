@@ -38,15 +38,15 @@ export function MapFilterBar({
 
   if (!levels.length && !data.cameras.length) return null
   return (
-    <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border bg-background/85 p-1.5 shadow-lg backdrop-blur">
+    <div className="map-glass pointer-events-auto inline-flex max-w-full flex-wrap items-center gap-1.5 p-1.5">
       {/* search */}
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-sky-200/70" />
         <Input
           ref={box}
           value={q}
           placeholder="Search camera, pole, place…"
-          className="h-8 w-56 pl-7 text-xs"
+          className="map-glass-field h-8 w-64 rounded-[10px] pl-8 text-xs"
           onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0) }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -58,7 +58,7 @@ export function MapFilterBar({
           }}
         />
         {open && q.trim().length >= 2 && (
-          <div className="absolute left-0 top-9 z-30 w-80 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl">
+          <div className="map-glass map-glass-nested absolute left-0 top-10 z-30 w-96 overflow-hidden p-1">
             {hits.length ? hits.map((h, i) => (
               <button
                 key={`${h.kind}-${h.id}`}
@@ -66,15 +66,15 @@ export function MapFilterBar({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(h)}
                 onMouseEnter={() => setActive(i)}
-                className={cn("flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs", i === active && "bg-accent")}
+                className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors", i === active && "bg-white/12")}
               >
                 {h.kind === "camera" ? <Camera className="size-3.5 shrink-0 text-sky-400" />
                   : h.kind === "node" ? <TowerControl className="size-3.5 shrink-0 text-amber-400" />
                     : <MapPin className="size-3.5 shrink-0 text-emerald-400" />}
                 <span className={cn("truncate", h.kind === "camera" && "font-mono")}>{h.label}</span>
-                <span className="ml-auto max-w-[45%] shrink-0 truncate text-muted-foreground">{h.sub}</span>
+                <span className="ml-auto max-w-[45%] shrink-0 truncate text-white/50">{h.sub}</span>
               </button>
-            )) : <div className="px-3 py-2 text-xs text-muted-foreground">Nothing found</div>}
+            )) : <div className="px-3 py-2 text-xs text-white/55">Nothing found</div>}
           </div>
         )}
       </div>
@@ -86,7 +86,7 @@ export function MapFilterBar({
         return (
           <Select key={lv.id} value={chain[i] != null ? String(chain[i]) : ALL}
             onValueChange={(v) => onPlace(deepest(choose(chain, i, v === ALL ? null : Number(v))))}>
-            <SelectTrigger size="sm" className={cn("h-8 max-w-48 text-xs", chain[i] != null && "border-primary/60 text-primary")}>
+            <SelectTrigger size="sm" className={cn("map-glass-field h-8 max-w-48 rounded-[10px] text-xs", chain[i] != null && "!border-sky-300/60 text-sky-200")}>
               {/* the name only: the counts belong to the list */}
               <SelectValue placeholder={lv.name}>{chain[i] != null ? data.places.find((p) => p.id === chain[i])?.name : undefined}</SelectValue>
             </SelectTrigger>
@@ -106,7 +106,7 @@ export function MapFilterBar({
         )
       })}
       {placeId != null && (
-        <button type="button" title="Clear filter" onClick={() => onPlace(null)} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground">
+        <button type="button" title="Clear filter" onClick={() => onPlace(null)} className="rounded-lg p-1.5 text-white/60 transition-colors hover:bg-white/10 hover:text-white">
           <X className="size-4" />
         </button>
       )}

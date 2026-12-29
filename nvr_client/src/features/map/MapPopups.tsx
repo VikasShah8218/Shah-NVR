@@ -38,7 +38,7 @@ export function NodePopup({ node, cameras, onOpen, onPlay }: {
         </div>
         {onPlay && cameras.length > 0 && (
           <button type="button" onClick={onPlay} title="Play every camera of this pole on the Live page"
-            className="flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-accent">
+            className="map-glass-hover flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1 text-xs hover:text-white">
             <Grid2x2 className="size-3.5" /> Play all
           </button>
         )}
@@ -63,7 +63,7 @@ function CameraRows({ cameras, onOpen }: { cameras: MapCamera[]; onOpen: (id: nu
         return (
           <li key={c.id}>
             <button type="button" onClick={() => onOpen(c.id)}
-              className="flex w-full items-center gap-2 rounded-md p-1 text-left hover:bg-accent/70">
+              className="flex w-full items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-white/10">
               <span className="relative grid h-9 w-16 shrink-0 place-items-center overflow-hidden rounded bg-black/60">
                 {photo ? <img src={photo.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                   : <ImageOff className="size-3.5 text-muted-foreground" />}

@@ -148,3 +148,13 @@ export function readView(store: KeyValueStorage): SavedView | null {
 export function writeView(store: KeyValueStorage, v: SavedView) {
   try { store.setItem(VIEW_KEY, JSON.stringify(v)) } catch { /* ignore */ }
 }
+
+// ---------------------------------------------------------------- first view (docs/MAP_M2C_PLAN.md §1)
+/** Zoom at which the globe fills ~80 % of the map's height (the globe's diameter is 512·2^z / π px). */
+export function globeZoom(heightPx: number): number {
+  const h = Math.max(300, heightPx)
+  return Math.round(Math.log2((0.8 * h * Math.PI) / 512) * 100) / 100
+}
+
+/** Spin speed: one turn a minute, west → east (the surface moves right, so the centre longitude falls). */
+export const SPIN_DEG_PER_SEC = 6
