@@ -6,7 +6,7 @@ import type { FilterSpecification, GeoJSONSource, Map as MlMap } from "maplibre-
 export type Boundaries = { type: "FeatureCollection"; features: unknown[] }
 import { useEffect } from "react"
 
-const LINE_LAYERS = ["india-outline-glow", "india-outline", "india-state-lines"]
+const LINE_LAYERS = ["india-outline-glow", "india-outline-casing", "india-outline", "india-state-casing", "india-state-lines"]
 const NAME_LAYER = "india-state-names"
 const UNDER = ["node-cluster", "node-cluster-text", "node-point", "cam-halo"] // ours go below the first one present
 const EMPTY = { type: "FeatureCollection" as const, features: [] }
@@ -24,6 +24,13 @@ export function useBoundaries(mapRef: React.RefObject<MlMap | null>, styleTick: 
     add({ id: "india-outline-glow", type: "line", source: "india", filter: lines, maxzoom: 12,
       layout: { "line-join": "round" },
       paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 4, 8, 8], "line-blur": 5, "line-opacity": 0.22 } })
+    // a dark edge under the light line: readable on snow and desert as well as forest
+    add({ id: "india-outline-casing", type: "line", source: "india", filter: lines, maxzoom: 12,
+      layout: { "line-join": "round" },
+      paint: { "line-color": "#0d1119", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.6, 8, 4], "line-opacity": 0.6 } })
+    add({ id: "india-state-casing", type: "line", source: "india", filter: ["==", ["get", "layer"], "state_line"], minzoom: 3.5, maxzoom: 12,
+      layout: { "line-join": "round" },
+      paint: { "line-color": "#0d1119", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.8, 9, 3], "line-opacity": 0.35 } })
     add({ id: "india-outline", type: "line", source: "india", filter: lines, maxzoom: 12,
       layout: { "line-join": "round" },
       paint: { "line-color": "#f4f1e8", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.1, 8, 2], "line-opacity": 0.85 } })
