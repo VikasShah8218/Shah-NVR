@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useRef } from "react"
 import { toast } from "sonner"
 import { accessToken } from "@/lib/auth/session"
 import { onvifErrorText } from "@/lib/onvif"
@@ -32,6 +33,8 @@ import type {
   CertDetails,
   HierarchySchema,
   MapConfig,
+  MapActivity,
+  MapEvent,
   MapGeoPlace,
   MapFeatures,
   HierarchyTemplate,
@@ -937,6 +940,49 @@ export function useMapPlaces(q: string, near: [number, number] | null, online: b
     retry: false,
     queryFn: () => unwrap<{ items: MapGeoPlace[] }>(api.GET("/api/v1/map/places", { params: { query: {
       q: term, limit: 8, online, ...(near ? { near: `${near[0].toFixed(4)},${near[1].toFixed(4)}` } : {}) } } })),
+  })
+}
+
+/** What the map's live status / event pulses need (docs/MAP_M2B_PLAN.md §3.1): kept across polls. */
+export interface MapLive {
+  offline: Set<number>
+  disabled: Set<number>
+  /** camera → when its state last changed (ISO) */
+  since: Record<number, string | null>
+  /** newest first, at most 50; `fresh` = arrived with the latest poll */
+  events: MapEvent[]
+  fresh: MapEvent[]
+}
+
+const ACTIVITY_MS = 5000
+const ACTIVITY_RESTART_MS = 60_000 // back after a long pause (hidden tab): start over, no burst of old events
+
+/** Polls `/map/activity` every 5 s while the page is visible (React Query pauses hidden tabs), with the cursor. */
+export function useMapActivity(enabled = true) {
+  const { url, api } = useCentral()
+  const acc = useRef<{ url: string; cursor: string | null; at: number; live: MapLive } | null>(null)
+  return useQuery({
+    queryKey: [url, "map", "activity"],
+    enabled,
+    refetchInterval: ACTIVITY_MS,
+    structuralSharing: false, // Sets inside: the merge below decides what really changed
+    retry: false,
+    queryFn: async (): Promise<MapLive> => {
+      let a = acc.current
+      if (!a || a.url !== url || Date.now() - a.at > ACTIVITY_RESTART_MS) {
+        a = { url, cursor: null, at: 0, live: { offline: new Set(), disabled: new Set(), since: {}, events: [], fresh: [] } }
+      }
+      const r = await unwrap<MapActivity>(api.GET("/api/v1/map/activity", {
+        params: { query: a.cursor ? { since: a.cursor } : {} } }))
+      const since = a.cursor ? { ...a.live.since } : {}
+      for (const ch of r.changed) since[ch.id] = ch.since ?? null
+      const known = new Set(a.live.events.map((e) => e.id))
+      const fresh = r.events.filter((e) => !known.has(e.id))
+      const live: MapLive = { offline: new Set(r.states.offline), disabled: new Set(r.states.disabled), since,
+        events: [...fresh, ...a.live.events].slice(0, 50), fresh }
+      acc.current = { url, cursor: r.cursor, at: Date.now(), live }
+      return live
+    },
   })
 }
 

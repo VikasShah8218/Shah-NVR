@@ -637,6 +637,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Camera states and new events since the last call
+         * @description Polled every few seconds by an open map: which visible cameras are offline / disabled (the rest are online),
+         *     which changed state since `since` (with the time), and camera events that started since then (EVENTS licence).
+         */
+        get: operations["map_activity_api_v1_map_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/map/thumbnails": {
         parameters: {
             query?: never;
@@ -7114,6 +7135,19 @@ export interface components {
             /** Node Id */
             node_id: number;
         };
+        /** MapActivity */
+        MapActivity: {
+            /**
+             * Cursor
+             * Format: date-time
+             */
+            cursor: string;
+            states: components["schemas"]["MapStates"];
+            /** Changed */
+            changed: components["schemas"]["MapStateChange"][];
+            /** Events */
+            events: components["schemas"]["MapEvent"][];
+        };
         /** MapCamera */
         MapCamera: {
             /** Id */
@@ -7169,6 +7203,22 @@ export interface components {
              * @default false
              */
             places_online: boolean;
+        };
+        /** MapEvent */
+        MapEvent: {
+            /** Id */
+            id: number;
+            /** Camera Id */
+            camera_id: number;
+            /** Type */
+            type: string;
+            /** Label */
+            label: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /** MapFeatures */
         MapFeatures: {
@@ -7272,6 +7322,31 @@ export interface components {
         MapPlaces: {
             /** Items */
             items: components["schemas"]["MapGeoPlace"][];
+        };
+        /** MapStateChange */
+        MapStateChange: {
+            /** Id */
+            id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "online" | "offline" | "disabled";
+            /** Since */
+            since: string | null;
+        };
+        /** MapStates */
+        MapStates: {
+            /**
+             * Offline
+             * @default []
+             */
+            offline: number[];
+            /**
+             * Disabled
+             * @default []
+             */
+            disabled: number[];
         };
         /** MapStyle */
         MapStyle: {
@@ -11119,6 +11194,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapFeatures"];
+                };
+            };
+        };
+    };
+    map_activity_api_v1_map_activity_get: {
+        parameters: {
+            query?: {
+                /** @description `cursor` of the previous answer */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapActivity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

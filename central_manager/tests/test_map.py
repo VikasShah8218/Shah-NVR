@@ -158,3 +158,75 @@ def test_thumbnails_pick_newest_chunk_sub_before_main():
         assert (t["segment_id"], t["node_id"], t["profile"], t["at_ms"]) == (sub_new, node_id, "sub", 58000)
         assert (t["node_url"], t["node_public_url"]) == ("http://10.0.0.1:7100", None)
         assert c.post("/api/v1/map/thumbnails", json={"camera_ids": list(range(1, 52))}).status_code == 422
+
+
+# ---------------------------------------------------------------- live status + events (docs/MAP_M2B_PLAN.md §2.1)
+def _status(c, node, cam, st):
+    r = c.post(f"/internal/v1/nodes/{node}/stream-status",
+               json={"items": [{"camera_id": cam["id"], "profile": "main", "status": st}]})
+    assert r.status_code == 204, r.text
+
+
+def _activity(c, since=None):
+    from app.map import services
+
+    services._snapshot = None  # no 2 s sharing inside a test
+    r = c.get("/api/v1/map/activity", params={"since": since} if since else {})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_activity_states_changes_and_events(monkeypatch):
+    from tests.test_events import _assign, _node as _media_node
+
+    with _client() as c:
+        node = _media_node(c)
+        up, down, off = _camera(c, "up"), _camera(c, "down"), _camera(c, "off")
+        for cam in (up, down, off):
+            _assign(c, cam["id"], node)
+        _status(c, node, up, "RECORDING")
+        _status(c, node, down, "CONNECTING")
+        assert c.patch(f"/api/v1/cameras/{off['id']}", json={"enabled": False}).status_code == 200
+
+        first = _activity(c)
+        assert first["states"] == {"offline": [down["id"]], "disabled": [off["id"]]}
+        assert {x["id"]: x["state"] for x in first["changed"]} == {down["id"]: "offline", off["id"]: "disabled"}
+        assert all(x["since"] for x in first["changed"])
+        assert first["events"] == []  # the first call only gives the cursor
+
+        # the same status again is not a change; a new one is, with its time
+        _status(c, node, up, "RECORDING")
+        assert _activity(c, first["cursor"])["changed"] == []
+        _status(c, node, down, "STREAMING")
+        ev = c.post(f"/api/v1/cameras/{up['id']}/events", json={"type": "api", "label": "person"}).json()
+        nxt = _activity(c, first["cursor"])
+        assert nxt["states"]["offline"] == []
+        assert [(x["id"], x["state"]) for x in nxt["changed"]] == [(down["id"], "online")]
+        assert [(e["id"], e["camera_id"], e["label"]) for e in nxt["events"]] == [(ev["id"], up["id"], "person")]
+        assert _activity(c, nxt["cursor"])["events"] == []
+
+        # a scoped user: own cameras only
+        from app.auth import scope
+
+        async def only_up(p=None):
+            return Q(id__in=[up["id"]])
+
+        monkeypatch.setattr(scope, "camera_q", only_up)
+        scoped = _activity(c)
+        assert scoped["states"] == {"offline": [], "disabled": []} and scoped["changed"] == []
+        c.post(f"/api/v1/cameras/{down['id']}/events", json={"type": "api"})
+        assert _activity(c, first["cursor"])["events"][0]["camera_id"] == up["id"]
+        assert {e["camera_id"] for e in _activity(c, first["cursor"])["events"]} == {up["id"]}
+
+
+def test_activity_events_need_the_events_licence():
+    from app.license import service
+    from app.license.service import Entitlements
+
+    with _client() as c:
+        cam = _camera(c, "cam")
+        first = _activity(c)
+        c.post(f"/api/v1/cameras/{cam['id']}/events", json={"type": "api"})
+        full = service.large_unlimited()
+        service.set_override(Entitlements(**{**full.__dict__, "features": full.features - {"EVENTS"}}))
+        assert _activity(c, first["cursor"])["events"] == []

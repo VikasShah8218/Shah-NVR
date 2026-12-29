@@ -111,3 +111,30 @@ class MapThumb(BaseModel):
 
 class MapThumbs(BaseModel):
     items: dict[str, MapThumb | None]  # camera id -> picture, or null (nothing recorded / not visible)
+
+
+# ---------------------------------------------------------------- live status + events (docs/MAP_M2B_PLAN.md §2.1)
+class MapStates(BaseModel):
+    offline: list[int] = []
+    disabled: list[int] = []  # every other visible camera is online
+
+
+class MapStateChange(BaseModel):
+    id: int
+    state: Literal["online", "offline", "disabled"]
+    since: datetime | None  # when its stream status last changed (None = not known, e.g. never reported)
+
+
+class MapEvent(BaseModel):
+    id: int
+    camera_id: int
+    type: str
+    label: str | None
+    start: datetime
+
+
+class MapActivity(BaseModel):
+    cursor: datetime  # send back as `since` on the next call
+    states: MapStates
+    changed: list[MapStateChange]  # no `since`: every camera that is not online; else the cameras changed since then
+    events: list[MapEvent]  # started since `since` (none on the first call, none without the EVENTS licence)

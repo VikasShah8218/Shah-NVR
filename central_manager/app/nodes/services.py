@@ -27,4 +27,4 @@ async def node_health_tick() -> None:
     await CameraStream.filter(
         last_status_at__lt=status_cutoff,
         status__in=[StreamStatus.CONNECTING, StreamStatus.STREAMING, StreamStatus.RECORDING, StreamStatus.NOT_RECORDING],
-    ).update(status=StreamStatus.UNKNOWN, status_detail="No status report from the owning node")
+    ).update(status=StreamStatus.UNKNOWN, status_detail="No status report from the owning node", status_changed_at=now)

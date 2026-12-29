@@ -196,3 +196,28 @@ test("place search: zoom by kind, cameras near a place", () => {
   assert.deepEqual([far.near.length, far.nearest?.item.id], [0, 3]) // none within 2 km: the nearest one
   assert.ok(Math.abs((far.nearest?.m ?? 0) - 105_636) < 200)
 })
+
+// ---------------------------------------------------------------- M2b B-a: live status
+import { mergeStates, pulseColor, PULSE, sinceText, wentOffline } from "../src/features/map/mapActivity.ts"
+
+test("live status: merge, went offline, since text, pulse colours", () => {
+  const cam = (id: number, state: "online" | "offline" | "disabled") => ({ id, state }) as never
+  const data = { cameras: [cam(1, "online"), cam(2, "online"), cam(3, "disabled")] } as never as Parameters<typeof mergeStates>[0]
+  const same = mergeStates(data, { offline: new Set(), disabled: new Set([3]) })
+  assert.equal(same, data) // nothing changed: the same object, the map is not rebuilt
+  const next = mergeStates(data, { offline: new Set([2]), disabled: new Set() })!
+  assert.deepEqual(next.cameras.map((c) => c.state), ["online", "offline", "online"])
+  assert.equal(next.cameras[0], data!.cameras[0]) // unchanged cameras kept
+  assert.deepEqual(wentOffline(new Map([[1, "online"], [2, "online"]]), next.cameras), [2])
+  assert.deepEqual(wentOffline(new Map(), next.cameras), []) // new on the map: no pulse
+  const now = Date.parse("2026-12-29T12:00:00Z")
+  assert.equal(sinceText("2026-12-29T11:59:30Z", now), "just now")
+  assert.equal(sinceText("2026-12-29T11:46:00Z", now), "14 min")
+  assert.equal(sinceText("2026-12-29T08:55:00Z", now), "3 h 5 min")
+  assert.equal(sinceText("2026-12-26T12:00:00Z", now), "3 days")
+  assert.equal(sinceText(null, now), "")
+  assert.equal(pulseColor("motion"), PULSE.motion)
+  assert.equal(pulseColor("video_loss"), PULSE.offline)
+  assert.equal(pulseColor("ANPR"), PULSE.anpr)
+  assert.equal(pulseColor("manual"), PULSE.other)
+})

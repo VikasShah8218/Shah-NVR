@@ -75,3 +75,16 @@
 /* a glass list opened inside another glass panel: the browser cannot blur the map through two layers
    (the outer panel becomes the backdrop), so it gets a denser tint instead */
 .map-glass.map-glass-nested { background: linear-gradient(160deg, rgb(30 37 53 / 0.95), rgb(13 17 27 / 0.95)); }
+
+/* pulse rings: a camera going offline, a new event (MAP_M2B_PLAN §3.1, §3.4) */
+.map-pulse { position: relative; width: 0; height: 0; pointer-events: none; }
+.map-pulse > span {
+  position: absolute; left: -64px; top: -64px; width: 128px; height: 128px; border-radius: 9999px;
+  border: 4px solid var(--pulse, #e5534b); box-shadow: 0 0 16px var(--pulse, #e5534b), inset 0 0 16px var(--pulse, #e5534b);
+  opacity: 0; transform: scale(0.3); animation: map-pulse 2s ease-out 3 forwards;
+}
+.map-pulse > span:nth-child(2) { animation-delay: 1s; }
+@keyframes map-pulse {
+  0% { opacity: 1; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(1); }
+}

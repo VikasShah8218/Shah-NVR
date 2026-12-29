@@ -11,6 +11,9 @@ from datetime import timedelta
 
 from app.auth import scope
 from app.cameras.models import Camera, CameraStream
+from app.events.models import Event
+from app.license import features as F
+from app.license import service as license
 from app.eventstream.producers import ONLINE
 from app.hierarchy.models import CameraPlacement, HierarchyLevel, HierarchyNode
 from app.recordings.models import RecordingSegment, SegmentStatus
@@ -146,3 +149,56 @@ async def thumbnails(camera_ids: list[int]) -> dict:
                            "node_public_url": public, "profile": seg.profile, "at_ms": at_ms,
                            "at": seg.start_time + timedelta(milliseconds=at_ms)}
     return {"items": items}
+
+
+# ---------------------------------------------------------------- live status + events (docs/MAP_M2B_PLAN.md §2.1)
+SNAPSHOT_SECONDS = 2.0  # many open maps polling at once share one read of the stream table
+EVENT_MAX_AGE = timedelta(minutes=10)  # an event uploaded late (node backlog) is history, not a pulse
+_snapshot: dict | None = None
+
+
+async def _states() -> dict:
+    """{at, state: {camera: online|offline|disabled}, since: {camera: last status change}} for every camera."""
+    global _snapshot
+    import time
+
+    if _snapshot is not None and time.monotonic() - _snapshot["mono"] < SNAPSHOT_SECONDS:
+        return _snapshot
+    at = utcnow()
+    enabled = dict(await Camera.all().values_list("id", "enabled"))
+    online: set[int] = set()
+    since: dict[int, object] = {}
+    for cid, st, changed in await CameraStream.all().values_list("camera_id", "status", "status_changed_at"):
+        if st in ONLINE:
+            online.add(cid)
+        if changed is not None and (since.get(cid) is None or changed > since[cid]):
+            since[cid] = changed
+    state = {cid: "disabled" if not on else ("online" if cid in online else "offline") for cid, on in enabled.items()}
+    _snapshot = {"mono": time.monotonic(), "at": at, "state": state, "since": since}
+    return _snapshot
+
+
+async def activity(since) -> dict:
+    snap = await _states()
+    visible_q = await scope.camera_q()
+    visible = None if visible_q is None else set(await Camera.filter(visible_q).values_list("id", flat=True))
+    state = snap["state"] if visible is None else {c: s for c, s in snap["state"].items() if c in visible}
+    offline = sorted(c for c, s in state.items() if s == "offline")
+    disabled = sorted(c for c, s in state.items() if s == "disabled")
+    if since is None:
+        changed = [{"id": c, "state": state[c], "since": snap["since"].get(c)} for c in offline + disabled]
+    else:
+        changed = [{"id": c, "state": state[c], "since": t} for c, t in sorted(snap["since"].items())
+                   if t > since and c in state]
+    events = []
+    if since is not None and license.entitlements().has(F.EVENTS):
+        q = Event.filter(created_at__gt=since, start_time__gte=snap["at"] - EVENT_MAX_AGE)
+        if visible is not None:
+            q = q.filter(camera_id__in=list(visible) or [0])
+        events = [{"id": e["id"], "camera_id": e["camera_id"], "type": e["type"], "label": e["label"],
+                   "start": e["start_time"]}
+                  for e in await q.order_by("-created_at").limit(200).values(
+                      "id", "camera_id", "type", "label", "start_time")]
+    # the snapshot's time, not now: a change made between the snapshot and now is reported on the next call
+    return {"cursor": snap["at"], "states": {"offline": offline, "disabled": disabled}, "changed": changed,
+            "events": events}

@@ -8,7 +8,9 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 
 from app.map import services
-from app.map.schemas import MapConfig, MapFeatures, MapPlaces, MapThumbs, MapThumbsIn
+from datetime import datetime
+
+from app.map.schemas import MapActivity, MapConfig, MapFeatures, MapPlaces, MapThumbs, MapThumbsIn
 from app.places import services as places
 from settings.settings import settings
 
@@ -60,6 +62,13 @@ async def map_features(request: Request):
         return Response(status_code=304, headers=headers)
     return Response(json.dumps(data, separators=(",", ":")).encode(), media_type="application/json",
                     headers=headers)
+
+
+@router.get("/activity", response_model=MapActivity, summary="Camera states and new events since the last call")
+async def map_activity(since: datetime | None = Query(None, description="`cursor` of the previous answer")):
+    """Polled every few seconds by an open map: which visible cameras are offline / disabled (the rest are online),
+    which changed state since `since` (with the time), and camera events that started since then (EVENTS licence)."""
+    return await services.activity(since)
 
 
 @router.post("/thumbnails", response_model=MapThumbs, summary="Where each camera's newest recorded picture is")

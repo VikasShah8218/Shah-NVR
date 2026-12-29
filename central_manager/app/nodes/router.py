@@ -480,6 +480,8 @@ async def report_stream_status(node_id: int, body: StreamStatusBatchIn):
             bytes_received=item.bytes_received,
             last_status_at=now,
         )
+        if before.get(item.camera_id, {}).get(item.profile) != item.status:
+            fields["status_changed_at"] = now  # map "offline since" (MAP_M2B_PLAN.md §2.1)
         if item.audio is not None:
             audio = item.audio.model_dump()
             fields.update(

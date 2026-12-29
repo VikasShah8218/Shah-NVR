@@ -2669,6 +2669,59 @@
         }
       }
     },
+    "/api/v1/map/activity": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Camera states and new events since the last call",
+        "description": "Polled every few seconds by an open map: which visible cameras are offline / disabled (the rest are online),\nwhich changed state since `since` (with the time), and camera events that started since then (EVENTS licence).",
+        "operationId": "map_activity_api_v1_map_activity_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`cursor` of the previous answer",
+              "title": "Since"
+            },
+            "description": "`cursor` of the previous answer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapActivity"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/map/thumbnails": {
       "post": {
         "tags": [
@@ -23345,6 +23398,40 @@
         ],
         "title": "ManualAssignIn"
       },
+      "MapActivity": {
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cursor"
+          },
+          "states": {
+            "$ref": "#/components/schemas/MapStates"
+          },
+          "changed": {
+            "items": {
+              "$ref": "#/components/schemas/MapStateChange"
+            },
+            "type": "array",
+            "title": "Changed"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/MapEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cursor",
+          "states",
+          "changed",
+          "events"
+        ],
+        "title": "MapActivity"
+      },
       "MapCamera": {
         "properties": {
           "id": {
@@ -23472,6 +23559,47 @@
           "bounds"
         ],
         "title": "MapConfig"
+      },
+      "MapEvent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "camera_id": {
+            "type": "integer",
+            "title": "Camera Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "camera_id",
+          "type",
+          "label",
+          "start"
+        ],
+        "title": "MapEvent"
       },
       "MapFeatures": {
         "properties": {
@@ -23742,6 +23870,64 @@
           "items"
         ],
         "title": "MapPlaces"
+      },
+      "MapStateChange": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline",
+              "disabled"
+            ],
+            "title": "State"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "since"
+        ],
+        "title": "MapStateChange"
+      },
+      "MapStates": {
+        "properties": {
+          "offline": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Offline",
+            "default": []
+          },
+          "disabled": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Disabled",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "MapStates"
       },
       "MapStyle": {
         "properties": {

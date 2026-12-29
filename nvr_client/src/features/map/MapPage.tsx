@@ -8,7 +8,7 @@ import { Box, Layers, Loader2, MapPinOff, Navigation, Ruler } from "lucide-react
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate, useSearchParams } from "react-router"
-import { useMapConfig, useMapFeatures } from "@/api/queries"
+import { type MapLive, useMapActivity, useMapConfig, useMapFeatures } from "@/api/queries"
 import type { MapCamera, MapConfig, MapFeatures } from "@/api/types"
 import { ErrorState, Loading } from "@/components/common"
 import { Button } from "@/components/ui/button"
@@ -27,6 +27,9 @@ import { type Hit, readUrl, within, writeUrl, zoomForKind } from "./mapFilter"
 import { MapFilterBar } from "./MapFilterBar"
 import { MeasurePanel } from "./MeasureTool"
 import { useMeasure } from "./useMeasure"
+import { mergeStates, PULSE, wentOffline } from "./mapActivity"
+import { OfflineChip } from "./OfflinePanel"
+import { usePulses } from "./usePulses"
 import { buildStyle } from "./mapStyle"
 import { CameraListPopup, NodePopup, PlacePopup } from "./MapPopups"
 
@@ -37,9 +40,12 @@ maplibregl.setWorkerUrl(workerUrl)
 export function MapPage() {
   const cfg = useMapConfig()
   const feats = useMapFeatures()
+  // live status every 5 s over the slower features poll (MAP_M2B_PLAN §3.1)
+  const act = useMapActivity(!!feats.data)
+  const data = useMemo(() => mergeStates(feats.data, act.data), [feats.data, act.data])
   if (cfg.isPending) return <Loading />
   if (cfg.isError) return <ErrorState error={cfg.error} />
-  return <MapView config={cfg.data} data={feats.data} error={feats.error} />
+  return <MapView config={cfg.data} data={data} error={feats.error} activity={act.data} />
 }
 
 const COLORS = { ok: "#4fbf87", some: "#e8a838", down: "#e5534b", halo: "#232a37", badge: "#88c0d0", pole: "#c7a35a", pick: "#88c0d0" }
@@ -69,7 +75,7 @@ const healthColor: maplibregl.ExpressionSpecification = [
   COLORS.some,
 ]
 
-function MapView({ config, data, error }: { config: MapConfig; data?: MapFeatures; error: Error | null }) {
+function MapView({ config, data, error, activity }: { config: MapConfig; data?: MapFeatures; error: Error | null; activity?: MapLive }) {
   const navigate = useNavigate()
   const { can } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -105,6 +111,17 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   // measure tool + cameras along the line (MAP_M2D_PLAN §3.1); while active it owns map clicks
   const measure = useMeasure(mapRef, styleTick, shownCams)
   const measuring = measure.activeRef
+  const pulse = usePulses(mapRef)
+  const offlineCams = useMemo(() => shownCams.filter((c) => c.state === "offline"), [shownCams])
+  // a shown camera that goes offline gets a short red pulse (MAP_M2B_PLAN §3.1)
+  const lastStates = useRef<Map<number, MapCamera["state"]> | null>(null)
+  useEffect(() => {
+    if (lastStates.current) {
+      const ids = new Set(wentOffline(lastStates.current, shownCams))
+      pulse(shownCams.filter((c) => ids.has(c.id)).map((c) => ({ lon: c.lon, lat: c.lat, color: PULSE.offline })))
+    }
+    lastStates.current = new Map((data?.cameras ?? []).map((c) => [c.id, c.state]))
+  }, [data, shownCams, pulse])
 
   const setUrl = useCallback((state: Parameters<typeof writeUrl>[1]) => {
     setParams((p) => writeUrl(p, state), { replace: true })
@@ -448,8 +465,10 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
         </div>
       )}
 
-      {/* measure, 3D, layers */}
+      {/* offline, measure, 3D, layers */}
       <div className="absolute right-3 top-3 z-20 flex gap-1.5">
+        <OfflineChip cameras={offlineCams} since={activity?.since ?? {}} nodeById={nodeById}
+          onPick={(c) => { leaveGlobe(); measure.stop(); closePopup(); setUrl({ camera: c.id }); flyToCamera(c) }} />
         <Button size="sm" variant="ghost" title="Measure distance; cameras along the line"
           onClick={() => { if (measure.active) measure.stop(); else { leaveGlobe(); closePopup(); measure.start() } }}
           className={cn("map-glass map-glass-hover h-9 rounded-[12px] text-white hover:bg-white/10 hover:text-white", measure.active && "!border-sky-300/60 text-sky-200")}>

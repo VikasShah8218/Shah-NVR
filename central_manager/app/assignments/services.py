@@ -71,6 +71,7 @@ async def assign_camera(camera_id: int, node: MediaNode | None, reason: str) -> 
         await CameraStream.filter(camera_id=camera_id).update(
             status=StreamStatus.ASSIGNED if node else StreamStatus.UNASSIGNED,
             status_detail=f"{reason} -> {node.name}" if node else reason,
+            status_changed_at=now,
         )
 
     live.assignment_changed(camera_id, previous_node_id, node, reason)

@@ -29,6 +29,8 @@ export type ImportResult = C["schemas"]["CsvImportOut"]
 // map view (docs/MAP_PLAN.md)
 export type MapConfig = C["schemas"]["MapConfig"]
 export type MapGeoPlace = C["schemas"]["MapGeoPlace"]
+export type MapActivity = C["schemas"]["MapActivity"]
+export type MapEvent = C["schemas"]["MapEvent"]
 export type MapStyleDef = C["schemas"]["MapStyle"]
 export type MapFeatures = C["schemas"]["MapFeatures"]
 export type MapCamera = C["schemas"]["MapCamera"]

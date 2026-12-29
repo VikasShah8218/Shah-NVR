@@ -125,6 +125,7 @@ class CameraStream(Model):
     status_detail = fields.CharField(max_length=512, null=True)
     bytes_received = fields.BigIntField(default=0)
     last_status_at = fields.DatetimeField(null=True)
+    status_changed_at = fields.DatetimeField(null=True)  # when `status` last changed (map "offline since")
     last_segment_at = fields.DatetimeField(null=True)
 
     class Meta:

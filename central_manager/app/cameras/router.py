@@ -197,7 +197,8 @@ async def update_camera(camera_id: int, body: CameraUpdate):
             await check_camera_slot()  # docs/LICENSING_PLAN.md: switching a camera on uses a license slot
         await camera.update_from_dict(data).save()
         if data.get("enabled") is False:
-            await CameraStream.filter(camera_id=camera.id).update(status=StreamStatus.DISABLED)
+            await CameraStream.filter(camera_id=camera.id).update(status=StreamStatus.DISABLED,
+                                                                  status_changed_at=utcnow())
         if "enabled" in data and data["enabled"] is not None and data["enabled"] != was_enabled:
             live.camera_changed(camera, "enabled" if camera.enabled else "disabled")
         others = [k for k in data if k != "enabled"]
