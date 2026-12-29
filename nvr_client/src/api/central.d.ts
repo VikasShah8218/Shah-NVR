@@ -637,6 +637,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/boundaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * India state outlines (GeoJSON) from the official boundary file
+         * @description One GeoJSON FeatureCollection: `layer` = outline | state_line | state_label (+ `name`). Built by
+         *     tools/build_boundaries.py; cached by the browser for a day, ETag = file version.
+         */
+        get: operations["map_boundaries_api_v1_map_boundaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/map/activity": {
         parameters: {
             query?: never;
@@ -7148,6 +7169,13 @@ export interface components {
             /** Events */
             events: components["schemas"]["MapEvent"][];
         };
+        /** MapBoundariesInfo */
+        MapBoundariesInfo: {
+            /** Version */
+            version: string;
+            /** States */
+            states: number;
+        };
         /** MapCamera */
         MapCamera: {
             /** Id */
@@ -7203,6 +7231,7 @@ export interface components {
              * @default false
              */
             places_online: boolean;
+            boundaries?: components["schemas"]["MapBoundariesInfo"] | null;
         };
         /** MapEvent */
         MapEvent: {
@@ -11195,6 +11224,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MapFeatures"];
                 };
+            };
+        };
+    };
+    map_boundaries_api_v1_map_boundaries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

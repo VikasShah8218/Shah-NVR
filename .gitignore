@@ -56,3 +56,5 @@ Thumbs.db
 
 # Local-only notes with credentials (never commit)
 *.local.md
+# map boundary data built per install (tools/build_boundaries.py): the supplier's licence terms
+central_manager/data/map/

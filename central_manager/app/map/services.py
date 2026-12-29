@@ -202,3 +202,39 @@ async def activity(since) -> dict:
     # the snapshot's time, not now: a change made between the snapshot and now is reported on the next call
     return {"cursor": snap["at"], "states": {"offline": offline, "disabled": disabled}, "changed": changed,
             "events": events}
+
+
+# ---------------------------------------------------------------- India state outlines (docs/MAP_M2D_PLAN.md §2.2)
+_boundaries: dict = {"key": None, "data": None}
+
+
+def _boundaries_path():
+    from pathlib import Path
+
+    from settings.settings import BASE_DIR, settings
+
+    p = Path(settings.MAP_BOUNDARIES_FILE)
+    return p if p.is_absolute() else BASE_DIR / p
+
+
+def boundaries() -> dict | None:
+    """{version, states, body, gz} of the installed outlines file, re-read when it changes; None = not installed."""
+    import gzip
+    import hashlib
+    import json as _json
+
+    path = _boundaries_path()
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if _boundaries["key"] != key:
+        body = path.read_bytes()
+        try:
+            states = int(_json.loads(body).get("states") or 0)
+        except ValueError:
+            return None  # half-written / broken file: as if not installed
+        _boundaries.update(key=key, data={"version": hashlib.sha1(body).hexdigest()[:12], "states": states,
+                                          "body": body, "gz": gzip.compress(body, 6)})
+    return _boundaries["data"]

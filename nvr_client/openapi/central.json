@@ -2669,6 +2669,32 @@
         }
       }
     },
+    "/api/v1/map/boundaries": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "India state outlines (GeoJSON) from the official boundary file",
+        "description": "One GeoJSON FeatureCollection: `layer` = outline | state_line | state_label (+ `name`). Built by\ntools/build_boundaries.py; cached by the browser for a day, ETag = file version.",
+        "operationId": "map_boundaries_api_v1_map_boundaries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "404": {
+            "description": "Not installed"
+          }
+        }
+      }
+    },
     "/api/v1/map/activity": {
       "get": {
         "tags": [
@@ -23432,6 +23458,24 @@
         ],
         "title": "MapActivity"
       },
+      "MapBoundariesInfo": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "states": {
+            "type": "integer",
+            "title": "States"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "states"
+        ],
+        "title": "MapBoundariesInfo"
+      },
       "MapCamera": {
         "properties": {
           "id": {
@@ -23550,6 +23594,16 @@
             "type": "boolean",
             "title": "Places Online",
             "default": false
+          },
+          "boundaries": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapBoundariesInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

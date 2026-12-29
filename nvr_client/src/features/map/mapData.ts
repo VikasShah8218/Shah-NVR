@@ -102,6 +102,8 @@ export interface LayerState {
   cameras: boolean
   levels: Record<string, boolean> // level id -> shown (missing = shown)
   view3d: boolean // terrain + tilt (docs/MAP_M2_PLAN.md §2.2)
+  borders: boolean // India state outlines, when installed (docs/MAP_M2D_PLAN.md §2.3)
+  stateNames: boolean
 }
 
 export interface KeyValueStorage { getItem(k: string): string | null; setItem(k: string, v: string): void }
@@ -119,10 +121,12 @@ export function readLayers(store: KeyValueStorage, defaultStyle: string): LayerS
         cameras: raw.cameras !== false,
         levels: raw.levels && typeof raw.levels === "object" ? raw.levels : {},
         view3d: raw.view3d !== false,
+        borders: raw.borders !== false,
+        stateNames: raw.stateNames !== false,
       }
     }
   } catch { /* bad JSON: defaults */ }
-  return { style: defaultStyle, cameras: true, levels: {}, view3d: true }
+  return { style: defaultStyle, cameras: true, levels: {}, view3d: true, borders: true, stateNames: true }
 }
 
 export function writeLayers(store: KeyValueStorage, state: LayerState) {

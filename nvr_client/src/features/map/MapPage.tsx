@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import { Link, useNavigate, useSearchParams } from "react-router"
-import { type MapLive, useMapActivity, useMapConfig, useMapFeatures } from "@/api/queries"
+import { type MapLive, useMapActivity, useMapBoundaries, useMapConfig, useMapFeatures } from "@/api/queries"
 import type { MapCamera, MapConfig, MapFeatures } from "@/api/types"
 import { ErrorState, Loading } from "@/components/common"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,7 @@ import { useMeasure } from "./useMeasure"
 import { mergeStates, PULSE, wentOffline } from "./mapActivity"
 import { OfflineChip } from "./OfflinePanel"
 import { usePulses } from "./usePulses"
+import { useBoundaries } from "./useBoundaries"
 import { buildStyle } from "./mapStyle"
 import { CameraListPopup, NearestPopup, NodePopup, PlacePopup } from "./MapPopups"
 
@@ -116,6 +117,9 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
   const measure = useMeasure(mapRef, styleTick, shownCams)
   const measuring = measure.activeRef
   const pulse = usePulses(mapRef)
+  // India state outlines from the official file, when installed (MAP_M2D_PLAN §2.3)
+  const boundaries = useMapBoundaries(config.boundaries?.version, layers.borders)
+  useBoundaries(mapRef, styleTick, boundaries.data, { borders: layers.borders, names: layers.stateNames }, FONT)
   const offlineCams = useMemo(() => shownCams.filter((c) => c.state === "offline"), [shownCams])
   // a shown camera that goes offline gets a short red pulse (MAP_M2B_PLAN §3.1)
   const lastStates = useRef<Map<number, MapCamera["state"]> | null>(null)
@@ -561,6 +565,16 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
               checked={layers.cameras}
               onChange={(on) => setLayers((l) => ({ ...l, cameras: on }))}
             />
+            {config.boundaries && (
+              <>
+                <LayerRow label="State borders" count={config.boundaries.states} checked={layers.borders}
+                  onChange={(on) => setLayers((l) => ({ ...l, borders: on }))} />
+                {layers.borders && (
+                  <LayerRow label="State names" checked={layers.stateNames}
+                    onChange={(on) => setLayers((l) => ({ ...l, stateNames: on }))} />
+                )}
+              </>
+            )}
             {!!data?.unplaced && (
               <Link to="/locations" className="flex items-center gap-2 border-t pt-2 text-xs text-muted-foreground hover:text-foreground">
                 <MapPinOff className="size-3.5" /> {data.unplaced} camera{data.unplaced === 1 ? "" : "s"} not on the map
@@ -663,11 +677,11 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
   )
 }
 
-function LayerRow({ label, count, checked, onChange }: { label: string; count: number; checked: boolean; onChange: (on: boolean) => void }) {
+function LayerRow({ label, count, checked, onChange }: { label: string; count?: number; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
       <span>
-        {label} <span className="tabular-nums text-muted-foreground">({count})</span>
+        {label}{count != null && <span className="tabular-nums text-muted-foreground"> ({count})</span>}
       </span>
       <Switch checked={checked} onCheckedChange={onChange} />
     </label>

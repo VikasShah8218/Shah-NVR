@@ -167,6 +167,9 @@ class Settings(BaseSettings):
     # lookup (Nominatim-compatible) is off by default: searches would leave the site. Central calls it, never browsers.
     MAP_GEOCODER_ENABLED: bool = False
     MAP_GEOCODER_URL: str = "https://nominatim.openstreetmap.org/search"
+    # India state outlines (docs/MAP_M2D_PLAN.md §2): built by tools/build_boundaries.py from the official boundary
+    # file; relative paths are under central_manager/. Missing file = no state borders layer.
+    MAP_BOUNDARIES_FILE: str = "data/map/india_boundaries.json"
 
     # ---------------- Real-time events for API clients over SSE (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md)
     SSE_ENABLED: bool = True  # off = nothing is published or kept; the SSE links answer 404

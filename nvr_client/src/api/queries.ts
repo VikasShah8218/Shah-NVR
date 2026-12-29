@@ -986,6 +986,19 @@ export function useMapActivity(enabled = true) {
   })
 }
 
+/** India state outlines (docs/MAP_M2D_PLAN.md §2.3): fetched once per file version, then from the browser cache. */
+export function useMapBoundaries(version: string | undefined, enabled: boolean) {
+  const { url, api } = useCentral()
+  return useQuery({
+    queryKey: [url, "map", "boundaries", version],
+    enabled: enabled && !!version,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    queryFn: () => unwrap<{ type: "FeatureCollection"; features: unknown[] }>(api.GET("/api/v1/map/boundaries") as never),
+  })
+}
+
 export function useMapConfig() {
   const { url, api } = useCentral()
   return useQuery({

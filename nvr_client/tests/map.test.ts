@@ -53,10 +53,10 @@ test("bounds pad a single point and are null without points", () => {
 
 test("layer choices and view survive bad storage", () => {
   const st = store({ "nvr.map.layers.v2": "{bad", "nvr.map.view": JSON.stringify({ center: ["x", 1], zoom: 3 }) })
-  assert.deepEqual(readLayers(st, "dark"), { style: "dark", cameras: true, levels: {}, view3d: true })
+  assert.deepEqual(readLayers(st, "dark"), { style: "dark", cameras: true, levels: {}, view3d: true, borders: true, stateNames: true })
   assert.equal(readView(st), null)
-  writeLayers(st, { style: "satellite", cameras: false, levels: { "4": false }, view3d: false })
-  assert.deepEqual(readLayers(st, "dark"), { style: "satellite", cameras: false, levels: { "4": false }, view3d: false })
+  writeLayers(st, { style: "satellite", cameras: false, levels: { "4": false }, view3d: false, borders: false, stateNames: true })
+  assert.deepEqual(readLayers(st, "dark"), { style: "satellite", cameras: false, levels: { "4": false }, view3d: false, borders: false, stateNames: true })
 })
 
 // ---------------------------------------------------------------- M2: filter, search, URL (docs/MAP_M2_PLAN.md §2.1)
@@ -129,7 +129,7 @@ test("live plays the first working stream, not the sub stream", () => {
 test("first view: the globe fits the window, fresh visits start satellite + 3D + all layers", () => {
   assert.ok(globeZoom(850) > 1.5 && globeZoom(850) < 2.6)
   assert.ok(globeZoom(400) < globeZoom(850))
-  assert.deepEqual(readL(store({}), "satellite"), { style: "satellite", cameras: true, levels: {}, view3d: true })
+  assert.deepEqual(readL(store({}), "satellite"), { style: "satellite", cameras: true, levels: {}, view3d: true, borders: true, stateNames: true })
 })
 
 // ---------------------------------------------------------------- M2d P1: measure + cameras along a line

@@ -25,7 +25,8 @@ async def map_config():
     return MapConfig(styles=styles, default_style=default, bounds=settings.MAP_DEFAULT_BOUNDS,
                      terrain_url=settings.MAP_TERRAIN_URL, terrain_exaggeration=settings.MAP_TERRAIN_EXAGGERATION,
                      places=await places.count(),
-                     places_online=bool(settings.MAP_GEOCODER_ENABLED and settings.MAP_GEOCODER_URL))
+                     places_online=bool(settings.MAP_GEOCODER_ENABLED and settings.MAP_GEOCODER_URL),
+                     boundaries={"version": b["version"], "states": b["states"]} if (b := services.boundaries()) else None)
 
 
 @router.get("/places", response_model=MapPlaces, summary="Search places (towns, villages, landmarks) to fly to")
@@ -62,6 +63,23 @@ async def map_features(request: Request):
         return Response(status_code=304, headers=headers)
     return Response(json.dumps(data, separators=(",", ":")).encode(), media_type="application/json",
                     headers=headers)
+
+
+@router.get("/boundaries", summary="India state outlines (GeoJSON) from the official boundary file",
+            responses={200: {"content": {"application/json": {}}}, 304: {}, 404: {"description": "Not installed"}})
+async def map_boundaries(request: Request):
+    """One GeoJSON FeatureCollection: `layer` = outline | state_line | state_label (+ `name`). Built by
+    tools/build_boundaries.py; cached by the browser for a day, ETag = file version."""
+    b = services.boundaries()
+    if b is None:
+        raise HTTPException(404, "State outlines are not installed (tools/build_boundaries.py)")
+    etag = f'"{b["version"]}"'
+    headers = {"ETag": etag, "Cache-Control": "private, max-age=86400", "Vary": "Accept-Encoding"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(b["gz"], media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(b["body"], media_type="application/json", headers=headers)
 
 
 @router.get("/activity", response_model=MapActivity, summary="Camera states and new events since the last call")

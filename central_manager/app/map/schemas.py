@@ -67,6 +67,11 @@ class MapStyle(BaseModel):
     attribution: str = ""
 
 
+class MapBoundariesInfo(BaseModel):
+    version: str  # changes with the file: the web refetches
+    states: int
+
+
 class MapConfig(BaseModel):
     styles: list[MapStyle]
     default_style: str
@@ -75,6 +80,7 @@ class MapConfig(BaseModel):
     terrain_exaggeration: float = 1.3
     places: int = 0  # offline place-search entries installed (0 = not imported)
     places_online: bool = False  # the online lookup is switched on
+    boundaries: MapBoundariesInfo | None = None  # India state outlines installed (None = not installed)
 
 
 class MapGeoPlace(BaseModel):
