@@ -7,6 +7,7 @@ import type { GeoJSONSource, Map as MlMap, MapGeoJSONFeature, MapMouseEvent, Sty
 import { Box, Layers, Loader2, MapPinOff, Navigation, Ruler } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { toast } from "sonner"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { type MapLive, useMapActivity, useMapConfig, useMapFeatures } from "@/api/queries"
 import type { MapCamera, MapConfig, MapFeatures } from "@/api/types"
@@ -23,7 +24,7 @@ import {
   boundsOf, globeZoom, groupByPoint, type LayerState, levelShown, nodeCollection, parseIds, pointKey, readLayers, readView,
   SPIN_DEG_PER_SEC, writeLayers, writeView,
 } from "./mapData"
-import { type Hit, readUrl, within, writeUrl, zoomForKind } from "./mapFilter"
+import { type Hit, linkView, readUrl, shareLink, within, writeUrl, zoomForKind } from "./mapFilter"
 import { MapFilterBar } from "./MapFilterBar"
 import { MeasurePanel } from "./MeasureTool"
 import { useMeasure } from "./useMeasure"
@@ -31,7 +32,7 @@ import { mergeStates, PULSE, wentOffline } from "./mapActivity"
 import { OfflineChip } from "./OfflinePanel"
 import { usePulses } from "./usePulses"
 import { buildStyle } from "./mapStyle"
-import { CameraListPopup, NodePopup, PlacePopup } from "./MapPopups"
+import { CameraListPopup, NearestPopup, NodePopup, PlacePopup } from "./MapPopups"
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -65,6 +66,7 @@ type PopupReq = { lngLat: [number, number] } & (
   | { kind: "cams"; ids: number[]; title?: string }
   | { kind: "node"; nodeId: number }
   | { kind: "geo"; name: string; sub: string } // a place from the place search
+  | { kind: "near" } // right-click anywhere: the nearest cameras (MAP_M2B_PLAN §3.2)
 )
 type PopupState = PopupReq & { el: HTMLDivElement }
 
@@ -85,7 +87,9 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
   const popupRef = useRef<maplibregl.Popup | null>(null)
   const flown = useRef(false)
   // choices last for the visit only (sessionStorage): every new visit opens on the satellite 3D globe (MAP_M2C_PLAN §1)
-  const [layers, setLayers] = useState<LayerState>(() => readLayers(sessionStorage, config.default_style))
+  // a shared link's &view= / &style= win over the stored choice (MAP_M2B_PLAN §3.5)
+  const [layers, setLayers] = useState<LayerState>(() =>
+    linkView(readLayers(sessionStorage, config.default_style), params, config.styles.map((s) => s.key)))
   // on the globe, waiting for "Go to cameras" (no deep link and no view from earlier in this visit)
   const [atGlobe, setAtGlobe] = useState(() => !readView(sessionStorage) && url.camera == null && url.pole == null && url.place == null && !params.get("route"))
   const spin = useRef<{ raf: number; last: number } | null>(null)
@@ -122,6 +126,11 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
     }
     lastStates.current = new Map((data?.cameras ?? []).map((c) => [c.id, c.state]))
   }, [data, shownCams, pulse])
+
+  // &view= / &style= are read once (above); keep them out of the address after that
+  useEffect(() => {
+    if (params.has("view") || params.has("style")) setParams((p) => { const n = new URLSearchParams(p); n.delete("view"); n.delete("style"); return n }, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on open
 
   const setUrl = useCallback((state: Parameters<typeof writeUrl>[1]) => {
     setParams((p) => writeUrl(p, state), { replace: true })
@@ -220,6 +229,33 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
       const hit = map.queryRenderedFeatures(e.point, { layers: interactive.filter((l) => map.getLayer(l)) })
       map.getCanvas().style.cursor = hit.length ? "pointer" : ""
     })
+    // right-click (long-press on touch) anywhere: the nearest cameras. A right-drag rotates the map: not a click.
+    let rightDown: { x: number; y: number } | null = null
+    map.on("mousedown", (e: MapMouseEvent) => { if (e.originalEvent.button === 2) rightDown = { x: e.point.x, y: e.point.y } })
+    map.on("contextmenu", (e: MapMouseEvent) => {
+      if (e.originalEvent.shiftKey) return // Shift: the browser's own menu
+      e.originalEvent.preventDefault()
+      const moved = rightDown ? Math.hypot(e.point.x - rightDown.x, e.point.y - rightDown.y) : 0
+      rightDown = null
+      if (measuring.current || moved > 5) return
+      stopSpin()
+      openPopup({ kind: "near", lngLat: [e.lngLat.lng, e.lngLat.lat] })
+    })
+    let press: { timer: number; x: number; y: number } | null = null
+    const endPress = () => { if (press) clearTimeout(press.timer); press = null }
+    map.on("touchstart", (e) => {
+      endPress()
+      if (e.originalEvent.touches.length !== 1 || measuring.current) return
+      const { lng, lat } = e.lngLat
+      press = { x: e.point.x, y: e.point.y, timer: window.setTimeout(() => {
+        press = null
+        openPopup({ kind: "near", lngLat: [lng, lat] })
+      }, 600) }
+    })
+    map.on("touchmove", (e) => { if (press && Math.hypot(e.point.x - press.x, e.point.y - press.y) > 8) endPress() })
+    map.on("touchend", endPress)
+    map.on("touchcancel", endPress)
+
     map.on("click", (e: MapMouseEvent) => {
       if (measuring.current) return // clicks add measure points
       const present = (ids: string[]) => ids.filter((l) => map.getLayer(l))
@@ -376,6 +412,10 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
     const cam = url.camera != null ? camById.get(url.camera) : undefined
     const pole = url.pole != null ? nodeById.get(url.pole) : undefined
     if (cam) return flyToCamera(cam)
+    if (url.camera != null) { // "Show on map" for a camera without a point (or not visible to this user)
+      toast.info("This camera has no point on the map yet")
+      setUrl({ camera: null })
+    }
     if (pole) {
       flyToCamera(pole, 17, true)
       openPopup({ kind: "node", nodeId: pole.id, lngLat: [pole.lon, pole.lat] })
@@ -383,7 +423,7 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
     }
     if (url.place != null) flyToPoints(shownCams.length ? shownCams : shownNodes, 15)
   }, [data, styleState, atGlobe, startSpin, url.camera, url.pole, url.place, camById, nodeById, shownCams, shownNodes,
-    flyToCamera, flyToPoints, openPopup, measure.initial])
+    flyToCamera, flyToPoints, openPopup, measure.initial, setUrl])
 
   // from the globe down to the cameras (all, or the filtered ones), ending tilted in 3D
   const goToCameras = () => {
@@ -446,6 +486,8 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
   }, [url.camera, setUrl, closePopup, measuring])
 
   const openCard = (id: number) => { closePopup(); setUrl({ camera: id }) }
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => {})
+  const copyLink = () => copy(shareLink(window.location.origin, params, view3d, layers.style))
   const levels = (data?.levels ?? []).filter((lv) => lv.has_geo)
   const levelCount = (id: number) => shownNodes.filter((n) => n.level_id === id).length
   const selectedNode = selected?.node_id != null ? nodeById.get(selected.node_id) : undefined
@@ -461,7 +503,7 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
       {data && (
         <div className="pointer-events-none absolute left-3 right-48 top-3 z-20">
           <MapFilterBar data={data} placeId={url.place} places={config.places ?? 0} placesOnline={!!config.places_online}
-            near={() => { const c = mapRef.current?.getCenter(); return c ? [c.lat, c.lng] : null }} onPlace={(id) => { leaveGlobe(); setUrl({ place: id }) }} onHit={onHit} />
+            near={() => { const c = mapRef.current?.getCenter(); return c ? [c.lat, c.lng] : null }} onCopyLink={copyLink} onPlace={(id) => { leaveGlobe(); setUrl({ place: id }) }} onHit={onHit} />
         </div>
       )}
 
@@ -595,7 +637,11 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
 
       {/* popup content (rendered into MapLibre's popup element) */}
       {popup && createPortal(
-        popup.kind === "geo" ? (
+        popup.kind === "near" ? (
+          <NearestPopup lat={popup.lngLat[1]} lon={popup.lngLat[0]} cameras={shownCams} onOpen={openCard}
+            onCopy={copy}
+            onPlay={can(Perm.LIVE) ? (ids) => navigate(`/live?cameras=${ids.join(",")}`) : undefined} />
+        ) : popup.kind === "geo" ? (
           <PlacePopup name={popup.name} sub={popup.sub} lat={popup.lngLat[1]} lon={popup.lngLat[0]}
             cameras={data?.cameras ?? []} onOpen={openCard} />
         ) : popup.kind === "cams" ? (

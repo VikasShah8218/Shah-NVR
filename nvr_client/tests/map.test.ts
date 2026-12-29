@@ -221,3 +221,15 @@ test("live status: merge, went offline, since text, pulse colours", () => {
   assert.equal(pulseColor("ANPR"), PULSE.anpr)
   assert.equal(pulseColor("manual"), PULSE.other)
 })
+
+// ---------------------------------------------------------------- M2b B-b: deep links
+import { linkView, shareLink } from "../src/features/map/mapFilter.ts"
+
+test("deep links: view / style from a link, share link", () => {
+  const stored = { view3d: true, style: "satellite", cameras: true }
+  const q = (s: string) => new URLSearchParams(s)
+  assert.deepEqual(linkView(stored, q("view=2d&style=dark"), ["satellite", "dark"]), { view3d: false, style: "dark", cameras: true })
+  assert.deepEqual(linkView(stored, q("view=sideways&style=nope"), ["satellite", "dark"]), stored) // unknown: ignored
+  assert.equal(shareLink("http://h:5180", q("camera=12&place=3"), false, "dark"),
+    "http://h:5180/map?camera=12&place=3&view=2d&style=dark")
+})

@@ -1,5 +1,5 @@
 // Filter bar (docs/MAP_M2_PLAN.md §2.1): one cascading dropdown per non-geo level + search.
-import { Camera, Globe2, Loader2, MapPin, Navigation, Search, TowerControl, X } from "lucide-react"
+import { Camera, Globe2, Link2, Loader2, MapPin, Navigation, Search, TowerControl, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { useMapPlaces } from "@/api/queries"
 import type { MapFeatures } from "@/api/types"
@@ -12,8 +12,10 @@ import { chainOf, choose, countsByPlace, deepest, filterLevels, type Hit, option
 const ALL = "all"
 
 export function MapFilterBar({
-  data, placeId, onPlace, onHit, places, placesOnline, near,
+  data, placeId, onPlace, onHit, places, placesOnline, near, onCopyLink,
 }: {
+  /** copy a link to this view (filter, camera, 2D / 3D, base style) */
+  onCopyLink?: () => void
   data: MapFeatures
   placeId: number | null
   onPlace: (id: number | null) => void
@@ -151,6 +153,11 @@ export function MapFilterBar({
       {placeId != null && (
         <button type="button" title="Clear filter" onClick={() => onPlace(null)} className="rounded-lg p-1.5 text-white/60 transition-colors hover:bg-white/10 hover:text-white">
           <X className="size-4" />
+        </button>
+      )}
+      {onCopyLink && (
+        <button type="button" title="Copy a link to this view" onClick={onCopyLink} className="rounded-lg p-1.5 text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+          <Link2 className="size-4" />
         </button>
       )}
     </div>

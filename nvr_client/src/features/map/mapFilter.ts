@@ -183,3 +183,23 @@ export function nearestCameras<T extends { lat: number; lon: number }>(items: T[
   const near = all.filter((a) => a.m <= radius).slice(0, max)
   return { near, nearest: near.length ? null : all[0] ?? null }
 }
+
+// ---------------------------------------------------------------- deep links (docs/MAP_M2B_PLAN.md §3.5)
+/** `&view=2d|3d` and `&style=<key>` of a shared link over the stored layer choice (unknown style keys ignored). */
+export function linkView<T extends { view3d: boolean; style: string }>(layers: T, params: URLSearchParams, styles: string[]): T {
+  const view = params.get("view")
+  const style = params.get("style")
+  return {
+    ...layers,
+    ...(view === "2d" || view === "3d" ? { view3d: view === "3d" } : {}),
+    ...(style && styles.includes(style) ? { style } : {}),
+  }
+}
+
+/** A link to this map: the current filter / camera / route plus the view and base style. */
+export function shareLink(origin: string, params: URLSearchParams, view3d: boolean, style: string): string {
+  const p = new URLSearchParams(params)
+  p.set("view", view3d ? "3d" : "2d")
+  p.set("style", style)
+  return `${origin}/map?${p.toString()}`
+}

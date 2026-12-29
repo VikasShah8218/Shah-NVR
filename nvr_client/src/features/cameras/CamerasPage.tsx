@@ -1,6 +1,6 @@
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
-import { Camera as CameraIcon, History, MonitorPlay, MoreHorizontal, Pencil, Plus, Radar, Search, Trash2 } from "lucide-react"
+import { Camera as CameraIcon, Earth, History, MonitorPlay, MoreHorizontal, Pencil, Plus, Radar, Search, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { type CameraQuery, useDeleteCamera, useHierarchySchema, usePagedCameras, useUpdateCamera } from "@/api/queries"
@@ -23,6 +23,7 @@ import { LocationPicker } from "@/components/LocationPicker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Feature, useFeatures } from "@/lib/features"
 import { retentionLabel, timeAgo } from "@/lib/format"
 import { useClampPage, usePaged } from "@/lib/usePaged"
 import { CameraFormSheet } from "./CameraFormSheet"
@@ -150,6 +151,7 @@ export function CamerasPage() {
 function MobileCameraCard({ camera: c, onEdit }: { camera: Camera; onEdit: () => void }) {
   const manage = useAuth().can(Perm.CAMERAS_MANAGE)
   const navigate = useNavigate()
+  const hasMap = useFeatures().has(Feature.MAP)
   const update = useUpdateCamera()
   const del = useDeleteCamera()
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -165,6 +167,7 @@ function MobileCameraCard({ camera: c, onEdit }: { camera: Camera; onEdit: () =>
         {manage && <DropdownMenuItem onClick={onEdit}><Pencil className="size-4" /> Edit</DropdownMenuItem>}
         <DropdownMenuItem onClick={() => navigate(`/cameras/${c.id}`)}><MonitorPlay className="size-4" /> Details & live</DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate(`/playback?camera=${c.id}`)}><History className="size-4" /> Recordings</DropdownMenuItem>
+        {hasMap && <DropdownMenuItem onClick={() => navigate(`/map?camera=${c.id}`)}><Earth className="size-4" /> Show on map</DropdownMenuItem>}
         {manage && <><DropdownMenuSeparator /><DropdownMenuItem className="text-danger focus:text-danger" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" /> Delete</DropdownMenuItem></>}
       </DropdownMenuContent></DropdownMenu></div>
     </div>
@@ -183,6 +186,7 @@ function MobileCameraCard({ camera: c, onEdit }: { camera: Camera; onEdit: () =>
 function CameraRow({ camera: c, onEdit, showLocation }: { camera: Camera; onEdit: () => void; showLocation?: boolean }) {
   const manage = useAuth().can(Perm.CAMERAS_MANAGE)
   const navigate = useNavigate()
+  const hasMap = useFeatures().has(Feature.MAP)
   const update = useUpdateCamera()
   const del = useDeleteCamera()
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -263,6 +267,11 @@ function CameraRow({ camera: c, onEdit, showLocation }: { camera: Camera; onEdit
             <DropdownMenuItem onClick={() => navigate(`/playback?camera=${c.id}`)}>
               <History className="size-4" /> Recordings
             </DropdownMenuItem>
+            {hasMap && (
+              <DropdownMenuItem onClick={() => navigate(`/map?camera=${c.id}`)}>
+                <Earth className="size-4" /> Show on map
+              </DropdownMenuItem>
+            )}
             {manage && <DropdownMenuSeparator />}
             {manage && (
               <DropdownMenuItem className="text-danger focus:text-danger" onClick={() => setConfirmDelete(true)}>

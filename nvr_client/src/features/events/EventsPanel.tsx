@@ -1,5 +1,6 @@
-import { BookmarkPlus, Flag, Loader2, Search, Square, Trash2 } from "lucide-react"
+import { BookmarkPlus, Earth, Flag, Loader2, Search, Square, Trash2 } from "lucide-react"
 import { useState } from "react"
+import { useNavigate } from "react-router"
 import { useCreateBookmark, useCreateEvent, useDeleteEvent, useEndEvent, useEvents } from "@/api/queries"
 import type { NvrEvent } from "@/api/types"
 import { ConfirmDialog, ErrorState } from "@/components/common"
@@ -13,6 +14,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useAuth } from "@/lib/auth/useAuth"
 import { Perm } from "@/lib/auth/permissions"
+import { Feature, useFeatures } from "@/lib/features"
 import { fmtDateTime } from "@/lib/time"
 import { useClampPage, usePaged } from "@/lib/usePaged"
 import { cn } from "@/lib/utils"
@@ -68,6 +70,8 @@ export function EventsPanel({ cameraId, onOpen, allCameras, className }: {
   className?: string
 }) {
   const { can } = useAuth()
+  const navigate = useNavigate()
+  const hasMap = useFeatures().has(Feature.MAP)
   const [scope, setScope] = useState<"camera" | "all">(allCameras ? "all" : "camera")
   const [type, setType] = useState("")
   const paged = usePaged({ size: PER_PAGE, sizeKey: allCameras ? "events" : undefined })
@@ -152,6 +156,12 @@ export function EventsPanel({ cameraId, onOpen, allCameras, className }: {
               </span>
             </button>
             <div className="flex shrink-0 gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100">
+              {hasMap && (scope === "all" || allCameras) && (
+                <Button variant="ghost" size="icon" className="size-8" aria-label="Show on map" title="Show this camera on the map"
+                  onClick={() => navigate(`/map?camera=${e.camera_id}`)}>
+                  <Earth className="size-3.5" />
+                </Button>
+              )}
               {can(Perm.BOOKMARKS_EDIT) && !e.end_time && (
                 <Button variant="ghost" size="icon" className="size-8" aria-label="End event" title="End this event now"
                   onClick={() => end.mutate(e.id)}>

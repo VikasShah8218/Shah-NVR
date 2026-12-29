@@ -1,6 +1,6 @@
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
-import { ArrowLeft, ArrowLeftRight, Copy, History, Pencil } from "lucide-react"
+import { ArrowLeft, ArrowLeftRight, Copy, Earth, History, Pencil } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { formatBytes, formatDuration, retentionLabel, timeAgo } from "@/lib/format"
 import { deviceLabel } from "@/lib/onvif"
+import { Feature, useFeatures } from "@/lib/features"
 import { useSettings } from "@/lib/settings"
 import { DAY, fmtDateTime } from "@/lib/time"
 import { nowText } from "@/lib/schedule"
@@ -31,6 +32,7 @@ import { Pager } from "@/components/Pager"
 
 export function CameraDetailPage() {
   const { can } = useAuth()
+  const { has } = useFeatures()
   const id = Number(useParams().id)
   const camera = useCamera(id)
   const [editing, setEditing] = useState(false)
@@ -51,6 +53,13 @@ export function CameraDetailPage() {
         actions={
           <>
             {!c.enabled && <StatusBadge status="DISABLED" />}
+            {has(Feature.MAP) && (
+              <Button variant="outline" className="flex-1 sm:flex-none" asChild>
+                <Link to={`/map?camera=${c.id}`}>
+                  <Earth className="size-4" /> Show on map
+                </Link>
+              </Button>
+            )}
             {can(Perm.PLAYBACK) && (
               <Button variant="outline" className="flex-1 sm:flex-none" asChild>
                 <Link to={`/playback?camera=${c.id}`}>

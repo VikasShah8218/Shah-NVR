@@ -2,7 +2,7 @@
 // device and recent events, with actions. One card (and one live player) at a time.
 import { formatDistanceToNowStrict } from "date-fns"
 import {
-  ArrowUpRight, Camera as CameraIcon, Copy, Grid2x2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
+  ArrowUpRight, Camera as CameraIcon, Copy, Grid2x2, Link2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
 } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -132,11 +132,18 @@ export function CameraCard({
             {c?.has_ptz && type !== "PTZ" && <Badge variant="secondary" className="shrink-0">PTZ</Badge>}
           </div>
           {c?.description && <div className="mt-0.5 text-xs text-muted-foreground">{c.description}</div>}
-          <button type="button" onClick={() => navigate(`/cameras/${cam.id}`)}
-            className="map-glass-hover mt-2 flex w-full items-center justify-between rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium hover:text-white">
-            <span className="flex items-center gap-2"><Info className="size-3.5 text-sky-300" /> Open camera page</span>
-            <ArrowUpRight className="size-3.5" />
-          </button>
+          <div className="mt-2 flex gap-1.5">
+            <button type="button" onClick={() => navigate(`/cameras/${cam.id}`)}
+              className="map-glass-hover flex flex-1 items-center justify-between rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium hover:text-white">
+              <span className="flex items-center gap-2"><Info className="size-3.5 text-sky-300" /> Open camera page</span>
+              <ArrowUpRight className="size-3.5" />
+            </button>
+            <button type="button" title="Copy a link that opens this camera on the map"
+              onClick={() => copy(`${window.location.origin}/map?camera=${cam.id}`)}
+              className="map-glass-hover flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium hover:text-white">
+              <Link2 className="size-3.5 text-sky-300" /> Link
+            </button>
+          </div>
         </div>
 
         {/* location */}
