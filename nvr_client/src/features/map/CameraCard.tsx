@@ -2,7 +2,7 @@
 // device and recent events, with actions. One card (and one live player) at a time.
 import { formatDistanceToNowStrict } from "date-fns"
 import {
-  ArrowUpRight, Camera as CameraIcon, Copy, ExternalLink, Grid2x2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
+  ArrowUpRight, Camera as CameraIcon, Copy, Grid2x2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
 } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -156,10 +156,6 @@ export function CameraCard({
             <button type="button" title="Copy" className="ml-1 text-muted-foreground hover:text-foreground" onClick={() => copy(`${cam.lat},${cam.lon}`)}>
               <Copy className="inline size-3" />
             </button>
-            <a className="ml-2 inline-flex items-center gap-0.5 text-xs text-primary hover:underline" target="_blank" rel="noreferrer"
-              href={`https://www.google.com/maps?q=${cam.lat},${cam.lon}`}>
-              Google Maps <ExternalLink className="size-3" />
-            </a>
           </Row>
           {cam.heading != null && <Row label="Facing">{Math.round(cam.heading)}°</Row>}
           {cam.source === "own" && <Row label="Point from">camera's own position</Row>}
