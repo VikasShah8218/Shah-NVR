@@ -30039,6 +30039,28 @@
         ],
         "title": "DeletedIn"
       }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access token of a signed-in user (AUTH_ENABLED=true)."
+      },
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Key of an API client (external API, /api/ext/v1/...)."
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "BearerAuth": []
+    },
+    {
+      "ApiKey": []
+    }
+  ]
 }

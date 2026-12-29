@@ -157,8 +157,31 @@ async def lifespan(app: FastAPI):
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
 app = FastAPI(title=settings.APP_NAME, version=BUILD.version, lifespan=lifespan,
               dependencies=[Depends(guard), Depends(refuse_bad_text)],  # F-045: bad text refused before any route
+              swagger_ui_parameters={"persistAuthorization": True},  # /docs keeps the pasted token across reloads
               **({} if settings.DOCS_ENABLED else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 app.add_middleware(AuditMiddleware)
+
+
+def _openapi_with_auth() -> dict:
+    """Swagger /docs "Authorize" button: paste a user token (Bearer) or an API client key (X-API-Key); Swagger then
+    sends it on every "Try it out". The guard still decides per route (app/auth/policy.py); nothing is opened."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    from fastapi.openapi.utils import get_openapi
+
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    schema.setdefault("components", {})["securitySchemes"] = {
+        "BearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT",
+                       "description": "Access token of a signed-in user (AUTH_ENABLED=true)."},
+        "ApiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key",
+                   "description": "Key of an API client (external API, /api/ext/v1/...)."},
+    }
+    schema["security"] = [{"BearerAuth": []}, {"ApiKey": []}]  # either one
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = _openapi_with_auth  # type: ignore[method-assign]
 
 
 class RuntimeCORSMiddleware(CORSMiddleware):
