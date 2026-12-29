@@ -2562,6 +2562,92 @@
         }
       }
     },
+    "/api/v1/map/places": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Search places (towns, villages, landmarks) to fly to",
+        "operationId": "map_places_api_v1_map_places_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "near",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "lat,lon of the map centre: nearer places first",
+              "title": "Near"
+            },
+            "description": "lat,lon of the map centre: nearer places first"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 25,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "online",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "ask the online lookup (only when switched on)",
+              "default": false,
+              "title": "Online"
+            },
+            "description": "ask the online lookup (only when switched on)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapPlaces"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/map/features": {
       "get": {
         "tags": [
@@ -23367,6 +23453,16 @@
             "type": "number",
             "title": "Terrain Exaggeration",
             "default": 1.3
+          },
+          "places": {
+            "type": "integer",
+            "title": "Places",
+            "default": 0
+          },
+          "places_online": {
+            "type": "boolean",
+            "title": "Places Online",
+            "default": false
           }
         },
         "type": "object",
@@ -23432,6 +23528,59 @@
           "generated_at"
         ],
         "title": "MapFeatures"
+      },
+      "MapGeoPlace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "kind_label": {
+            "type": "string",
+            "title": "Kind Label"
+          },
+          "sub": {
+            "type": "string",
+            "title": "Sub"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "offline",
+              "online"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "kind_label",
+          "sub",
+          "lat",
+          "lon",
+          "source"
+        ],
+        "title": "MapGeoPlace",
+        "description": "A place-search hit (docs/MAP_M2D_PLAN.md \u00a71.2)."
       },
       "MapLevel": {
         "properties": {
@@ -23577,6 +23726,22 @@
         ],
         "title": "MapPlace",
         "description": "A non-geo location above the caller's poles / cameras (ESSI: region, district, landmark), for the filter."
+      },
+      "MapPlaces": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MapGeoPlace"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "MapPlaces"
       },
       "MapStyle": {
         "properties": {

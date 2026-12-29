@@ -4,7 +4,7 @@ import * as maplibregl from "maplibre-gl"
 // v6 finds its worker with a runtime URL that bundlers cannot see: hand it the (self-contained) worker file
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import type { GeoJSONSource, Map as MlMap, MapGeoJSONFeature, MapMouseEvent, StyleSpecification } from "maplibre-gl"
-import { Box, Layers, Loader2, MapPinOff, Navigation } from "lucide-react"
+import { Box, Layers, Loader2, MapPinOff, Navigation, Ruler } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -23,10 +23,12 @@ import {
   boundsOf, globeZoom, groupByPoint, type LayerState, levelShown, nodeCollection, parseIds, pointKey, readLayers, readView,
   SPIN_DEG_PER_SEC, writeLayers, writeView,
 } from "./mapData"
-import { type Hit, readUrl, within, writeUrl } from "./mapFilter"
+import { type Hit, readUrl, within, writeUrl, zoomForKind } from "./mapFilter"
 import { MapFilterBar } from "./MapFilterBar"
+import { MeasurePanel } from "./MeasureTool"
+import { useMeasure } from "./useMeasure"
 import { buildStyle } from "./mapStyle"
-import { CameraListPopup, NodePopup } from "./MapPopups"
+import { CameraListPopup, NodePopup, PlacePopup } from "./MapPopups"
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -56,6 +58,7 @@ type GeoData = Parameters<GeoJSONSource["setData"]>[0]
 type PopupReq = { lngLat: [number, number] } & (
   | { kind: "cams"; ids: number[]; title?: string }
   | { kind: "node"; nodeId: number }
+  | { kind: "geo"; name: string; sub: string } // a place from the place search
 )
 type PopupState = PopupReq & { el: HTMLDivElement }
 
@@ -78,8 +81,9 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   // choices last for the visit only (sessionStorage): every new visit opens on the satellite 3D globe (MAP_M2C_PLAN §1)
   const [layers, setLayers] = useState<LayerState>(() => readLayers(sessionStorage, config.default_style))
   // on the globe, waiting for "Go to cameras" (no deep link and no view from earlier in this visit)
-  const [atGlobe, setAtGlobe] = useState(() => !readView(sessionStorage) && url.camera == null && url.pole == null && url.place == null)
+  const [atGlobe, setAtGlobe] = useState(() => !readView(sessionStorage) && url.camera == null && url.pole == null && url.place == null && !params.get("route"))
   const spin = useRef<{ raf: number; last: number } | null>(null)
+  const [attribution] = useState(() => (config.places ? "Places © GeoNames" : undefined)) // fixed when the map is made
   const [styleState, setStyleState] = useState<"loading" | "ready" | "failed">("loading")
   const [styleTick, setStyleTick] = useState(0) // bumps after each style load: sources exist again
   const [popup, setPopup] = useState<PopupState | null>(null)
@@ -98,6 +102,9 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
     return nodeCollection(shownNodes, shown)
   }, [data, shownNodes, layers])
   const selected = url.camera != null ? camById.get(url.camera) : undefined
+  // measure tool + cameras along the line (MAP_M2D_PLAN §3.1); while active it owns map clicks
+  const measure = useMeasure(mapRef, styleTick, shownCams)
+  const measuring = measure.activeRef
 
   const setUrl = useCallback((state: Parameters<typeof writeUrl>[1]) => {
     setParams((p) => writeUrl(p, state), { replace: true })
@@ -163,7 +170,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       pitch: saved?.pitch ?? 0,
       maxZoom: 20,
       maxPitch: 75,
-      attributionControl: { compact: true },
+      attributionControl: { compact: true, customAttribution: attribution },
     })
     if (saved) flown.current = true
     mapRef.current = map
@@ -192,10 +199,12 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
 
     const interactive = ["cam-halo", "node-cluster", "node-point"]
     map.on("mousemove", (e: MapMouseEvent) => {
+      if (measuring.current) return // the measure tool sets its own cursor
       const hit = map.queryRenderedFeatures(e.point, { layers: interactive.filter((l) => map.getLayer(l)) })
       map.getCanvas().style.cursor = hit.length ? "pointer" : ""
     })
     map.on("click", (e: MapMouseEvent) => {
+      if (measuring.current) return // clicks add measure points
       const present = (ids: string[]) => ids.filter((l) => map.getLayer(l))
       const cam = map.queryRenderedFeatures(e.point, { layers: present(["cam-halo"]) })[0]
       if (cam) return void onCamera(map, cam)
@@ -250,7 +259,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       map.remove()
       mapRef.current = null
     }
-  }, [openPopup, closePopup, stopSpin]) // all stable (no deps): the map is created once
+  }, [openPopup, closePopup, stopSpin, measuring, attribution]) // all stable: the map is created once
 
   // ------------------------------------------------------------ base style (and on switch)
   useEffect(() => {
@@ -323,9 +332,9 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
     const b = boundsOf(pts)
     if (!map || !b) return
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    map.fitBounds(b, { padding: { top: 90, bottom: 60, left: 60, right: selected ? 420 : 60 }, maxZoom, duration: reduce ? 0 : 1800,
+    map.fitBounds(b, { padding: { top: 110, bottom: 70, left: measure.active ? 400 : 70, right: selected ? 440 : 110 }, maxZoom, duration: reduce ? 0 : 1800,
       essential: true, ...(view3d ? TILT : { pitch: 0, bearing: 0 }) })
-  }, [selected, view3d])
+  }, [selected, view3d, measure.active])
 
   // card: keep the point left of the card; popup: low enough that the popup above it clears the filter bar
   const flyToCamera = useCallback((c: { lat: number; lon: number }, zoom = 17, forPopup = false) => {
@@ -346,6 +355,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
     }
     if (!data) return
     flown.current = true
+    if (measure.initial) return flyToPoints(measure.initial.points.map(([lon, lat]) => ({ lon, lat })), 16)
     const cam = url.camera != null ? camById.get(url.camera) : undefined
     const pole = url.pole != null ? nodeById.get(url.pole) : undefined
     if (cam) return flyToCamera(cam)
@@ -356,7 +366,7 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
     }
     if (url.place != null) flyToPoints(shownCams.length ? shownCams : shownNodes, 15)
   }, [data, styleState, atGlobe, startSpin, url.camera, url.pole, url.place, camById, nodeById, shownCams, shownNodes,
-    flyToCamera, flyToPoints, openPopup])
+    flyToCamera, flyToPoints, openPopup, measure.initial])
 
   // from the globe down to the cameras (all, or the filtered ones), ending tilted in 3D
   const goToCameras = () => {
@@ -394,6 +404,14 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       if (url.place != null && !n.ancestors.includes(url.place)) setUrl({ place: null })
       flyToCamera(n, 17, true)
       openPopup({ kind: "node", nodeId: n.id, lngLat: [n.lon, n.lat] })
+    } else if (h.kind === "geo") {
+      // a town / village / landmark: fly there and list the cameras near it (MAP_M2D_PLAN §1.3)
+      const map = mapRef.current
+      if (!map) return
+      if (url.place != null) setUrl({ place: null })
+      map.flyTo({ center: [h.lon, h.lat], zoom: zoomForKind(h.code), essential: true, duration: reduceMotion() ? 0 : 2200,
+        ...(view3d ? TILT : { pitch: 0, bearing: 0 }), padding: { top: 380, bottom: 0, left: 0, right: 0 } })
+      openPopup({ kind: "geo", name: h.label, sub: h.sub, lngLat: [h.lon, h.lat] })
     } else {
       setUrl({ place: h.id, camera: null })
     }
@@ -402,13 +420,13 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
   // Esc closes the popup, then the card
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as HTMLElement)?.closest?.("input, textarea, [role=dialog]")) return
+      if (e.key !== "Escape" || measuring.current || (e.target as HTMLElement)?.closest?.("input, textarea, [role=dialog]")) return
       if (popupRef.current) closePopup()
       else if (url.camera != null) setUrl({ camera: null })
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [url.camera, setUrl, closePopup])
+  }, [url.camera, setUrl, closePopup, measuring])
 
   const openCard = (id: number) => { closePopup(); setUrl({ camera: id }) }
   const levels = (data?.levels ?? []).filter((lv) => lv.has_geo)
@@ -425,12 +443,18 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
       {/* filter + search */}
       {data && (
         <div className="pointer-events-none absolute left-3 right-48 top-3 z-20">
-          <MapFilterBar data={data} placeId={url.place} onPlace={(id) => { leaveGlobe(); setUrl({ place: id }) }} onHit={onHit} />
+          <MapFilterBar data={data} placeId={url.place} places={config.places ?? 0} placesOnline={!!config.places_online}
+            near={() => { const c = mapRef.current?.getCenter(); return c ? [c.lat, c.lng] : null }} onPlace={(id) => { leaveGlobe(); setUrl({ place: id }) }} onHit={onHit} />
         </div>
       )}
 
-      {/* 3D + layers */}
+      {/* measure, 3D, layers */}
       <div className="absolute right-3 top-3 z-20 flex gap-1.5">
+        <Button size="sm" variant="ghost" title="Measure distance; cameras along the line"
+          onClick={() => { if (measure.active) measure.stop(); else { leaveGlobe(); closePopup(); measure.start() } }}
+          className={cn("map-glass map-glass-hover h-9 rounded-[12px] text-white hover:bg-white/10 hover:text-white", measure.active && "!border-sky-300/60 text-sky-200")}>
+          <Ruler className="size-4" /> Measure
+        </Button>
         {has3d && (
           <Button size="sm" variant="ghost" onClick={toggle3d} title="3D terrain and tilt"
             className={cn("map-glass map-glass-hover h-9 rounded-[12px] text-white hover:bg-white/10 hover:text-white", view3d && "!border-sky-300/60 text-sky-200")}>
@@ -484,6 +508,17 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
           </PopoverContent>
         </Popover>
       </div>
+
+      {/* measure panel */}
+      {measure.active && (
+        <div className="pointer-events-none absolute bottom-20 left-3 top-[4.25rem] z-20 flex items-start">
+          <MeasurePanel m={measure} onOpen={(id) => {
+            const c = camById.get(id)
+            setUrl({ camera: id })
+            if (c) flyToCamera(c, 18)
+          }} />
+        </div>
+      )}
 
       {/* camera card */}
       {selected && (
@@ -541,7 +576,10 @@ function MapView({ config, data, error }: { config: MapConfig; data?: MapFeature
 
       {/* popup content (rendered into MapLibre's popup element) */}
       {popup && createPortal(
-        popup.kind === "cams" ? (
+        popup.kind === "geo" ? (
+          <PlacePopup name={popup.name} sub={popup.sub} lat={popup.lngLat[1]} lon={popup.lngLat[0]}
+            cameras={data?.cameras ?? []} onOpen={openCard} />
+        ) : popup.kind === "cams" ? (
           <CameraListPopup cameras={popup.ids.map((id) => camById.get(id)).filter((c): c is MapCamera => !!c)} title={popup.title} onOpen={openCard} />
         ) : nodeById.get(popup.nodeId) ? (
           <NodePopup

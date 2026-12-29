@@ -18,6 +18,7 @@ APP_MODELS = [
     "app.runtime.models",
     "app.eventstream.models",
     "app.license.models",
+    "app.places.models",
 ]
 
 # Used by both the application and Aerich (`aerich init -t database.config.TORTOISE_ORM`).

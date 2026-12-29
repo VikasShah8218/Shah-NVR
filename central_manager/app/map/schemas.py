@@ -73,6 +73,25 @@ class MapConfig(BaseModel):
     bounds: list[float]  # [west, south, east, north]
     terrain_url: str = ""  # raster-dem tiles (terrarium encoding); empty = no 3D
     terrain_exaggeration: float = 1.3
+    places: int = 0  # offline place-search entries installed (0 = not imported)
+    places_online: bool = False  # the online lookup is switched on
+
+
+class MapGeoPlace(BaseModel):
+    """A place-search hit (docs/MAP_M2D_PLAN.md §1.2)."""
+
+    id: str  # GeoNames id, or "osm:..." from the online lookup
+    name: str
+    kind: str  # GeoNames feature code (offline) or the lookup's type
+    kind_label: str  # "Village / town", "Police post", "District" ...
+    sub: str  # "Anantnag, Jammu and Kashmir"
+    lat: float
+    lon: float
+    source: Literal["offline", "online"]
+
+
+class MapPlaces(BaseModel):
+    items: list[MapGeoPlace]
 
 
 class MapThumbsIn(BaseModel):

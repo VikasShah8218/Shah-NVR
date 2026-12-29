@@ -1,7 +1,9 @@
 // Filter bar (docs/MAP_M2_PLAN.md §2.1): one cascading dropdown per non-geo level + search.
-import { Camera, MapPin, Search, TowerControl, X } from "lucide-react"
+import { Camera, Globe2, Loader2, MapPin, Navigation, Search, TowerControl, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
+import { useMapPlaces } from "@/api/queries"
 import type { MapFeatures } from "@/api/types"
+import { useDebounced } from "@/lib/usePaged"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
@@ -10,12 +12,17 @@ import { chainOf, choose, countsByPlace, deepest, filterLevels, type Hit, option
 const ALL = "all"
 
 export function MapFilterBar({
-  data, placeId, onPlace, onHit,
+  data, placeId, onPlace, onHit, places, placesOnline, near,
 }: {
   data: MapFeatures
   placeId: number | null
   onPlace: (id: number | null) => void
   onHit: (hit: Hit) => void
+  /** place-search entries installed on central (0 = no town / village search) */
+  places: number
+  placesOnline: boolean
+  /** the map centre [lat, lon]: nearer places first */
+  near: () => [number, number] | null
 }) {
   const levels = useMemo(() => filterLevels(data.levels), [data.levels])
   const chain = useMemo(() => chainOf(placeId, data.places, data.levels), [placeId, data.places, data.levels])
@@ -24,14 +31,32 @@ export function MapFilterBar({
   const [q, setQ] = useState("")
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const hits = useMemo(() => search(q, data.cameras, data.nodes, data.places, levelName),
+  const local = useMemo(() => search(q, data.cameras, data.nodes, data.places, levelName),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levelName follows data.levels
     [q, data])
+  // towns, villages, landmarks from central's place list (MAP_M2D_PLAN §1.3), after our own names
+  const term = useDebounced(q.trim(), 250)
+  const [online, setOnline] = useState(false)
+  const [centre, setCentre] = useState<[number, number] | null>(null)
+  const geo = useMapPlaces(term, centre, false, places > 0 && open)
+  const web = useMapPlaces(term, null, true, placesOnline && online && open)
+  const geoHits = useMemo((): Hit[] => {
+    const seen = new Set<string>()
+    return [...(geo.data?.items ?? []), ...(online ? web.data?.items ?? [] : [])].filter((p) => {
+      const key = `${p.name.toLowerCase()}|${p.lat.toFixed(3)}|${p.lon.toFixed(3)}`
+      return !seen.has(key) && seen.add(key)
+    }).map((p) => ({ kind: "geo", id: p.id, label: p.name, sub: [p.kind_label, p.sub].filter(Boolean).join(" · "),
+      lat: p.lat, lon: p.lon, code: p.kind, online: p.source === "online" }))
+  }, [geo.data, web.data, online])
+  const hits = useMemo(() => [...local.slice(0, 7), ...geoHits.slice(0, 8)], [local, geoHits])
+  const firstGeo = local.slice(0, 7).length
+  const busy = (geo.isFetching || (online && web.isFetching)) && term.length >= 2
   const box = useRef<HTMLInputElement>(null)
 
   const pick = (h: Hit) => {
     onHit(h)
     setQ("")
+    setOnline(false)
     setOpen(false)
     box.current?.blur()
   }
@@ -47,8 +72,8 @@ export function MapFilterBar({
           value={q}
           placeholder="Search camera, pole, place…"
           className="map-glass-field h-8 w-64 rounded-[10px] pl-8 text-xs"
-          onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0) }}
-          onFocus={() => setOpen(true)}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); setOnline(false) }}
+          onFocus={() => { setOpen(true); setCentre(near()) }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)) }
@@ -59,9 +84,14 @@ export function MapFilterBar({
         />
         {open && q.trim().length >= 2 && (
           <div className="map-glass map-glass-nested absolute left-0 top-10 z-30 w-96 overflow-hidden p-1">
-            {hits.length ? hits.map((h, i) => (
+            {hits.map((h, i) => (
+              <div key={`${h.kind}-${h.id}`}>
+              {i === firstGeo && (
+                <div className="mt-1 flex items-center gap-1.5 border-t border-white/10 px-2.5 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white/40">
+                  Places {busy && <Loader2 className="size-3 animate-spin" />}
+                </div>
+              )}
               <button
-                key={`${h.kind}-${h.id}`}
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(h)}
@@ -70,11 +100,24 @@ export function MapFilterBar({
               >
                 {h.kind === "camera" ? <Camera className="size-3.5 shrink-0 text-sky-400" />
                   : h.kind === "node" ? <TowerControl className="size-3.5 shrink-0 text-amber-400" />
-                    : <MapPin className="size-3.5 shrink-0 text-emerald-400" />}
+                    : h.kind === "geo" ? (h.online ? <Globe2 className="size-3.5 shrink-0 text-violet-300" /> : <Navigation className="size-3.5 shrink-0 text-violet-300" />)
+                      : <MapPin className="size-3.5 shrink-0 text-emerald-400" />}
                 <span className={cn("truncate", h.kind === "camera" && "font-mono")}>{h.label}</span>
-                <span className="ml-auto max-w-[45%] shrink-0 truncate text-white/50">{h.sub}</span>
+                <span className="ml-auto max-w-[50%] shrink-0 truncate text-white/50">{h.sub}</span>
               </button>
-            )) : <div className="px-3 py-2 text-xs text-white/55">Nothing found</div>}
+              </div>
+            ))}
+            {!hits.length && (
+              <div className="flex items-center gap-2 px-3 py-2 text-xs text-white/55">
+                {busy ? <><Loader2 className="size-3.5 animate-spin" /> Searching places…</> : "Nothing found"}
+              </div>
+            )}
+            {placesOnline && !online && term.length >= 2 && geoHits.length < 3 && (
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setOnline(true)}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-white/10 px-2.5 py-1.5 text-left text-xs text-violet-200 hover:bg-white/10">
+                <Globe2 className="size-3.5" /> Search online for “{term}”
+              </button>
+            )}
           </div>
         )}
       </div>

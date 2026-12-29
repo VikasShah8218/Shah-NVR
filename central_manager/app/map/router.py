@@ -3,11 +3,13 @@
 import hashlib
 import json
 
-from fastapi import APIRouter, Request, Response
+import httpx
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 
 from app.map import services
-from app.map.schemas import MapConfig, MapFeatures, MapThumbs, MapThumbsIn
+from app.map.schemas import MapConfig, MapFeatures, MapPlaces, MapThumbs, MapThumbsIn
+from app.places import services as places
 from settings.settings import settings
 
 router = APIRouter(prefix="/api/v1/map", tags=["Map"])
@@ -19,7 +21,31 @@ async def map_config():
     keys = [s["key"] for s in styles]
     default = settings.MAP_DEFAULT_STYLE if settings.MAP_DEFAULT_STYLE in keys else (keys[0] if keys else "")
     return MapConfig(styles=styles, default_style=default, bounds=settings.MAP_DEFAULT_BOUNDS,
-                     terrain_url=settings.MAP_TERRAIN_URL, terrain_exaggeration=settings.MAP_TERRAIN_EXAGGERATION)
+                     terrain_url=settings.MAP_TERRAIN_URL, terrain_exaggeration=settings.MAP_TERRAIN_EXAGGERATION,
+                     places=await places.count(),
+                     places_online=bool(settings.MAP_GEOCODER_ENABLED and settings.MAP_GEOCODER_URL))
+
+
+@router.get("/places", response_model=MapPlaces, summary="Search places (towns, villages, landmarks) to fly to")
+async def map_places(q: str = Query(min_length=2, max_length=100),
+                     near: str | None = Query(None, description="lat,lon of the map centre: nearer places first"),
+                     limit: int = Query(10, ge=1, le=25),
+                     online: bool = Query(False, description="ask the online lookup (only when switched on)")):
+    if online:
+        if not (settings.MAP_GEOCODER_ENABLED and settings.MAP_GEOCODER_URL):
+            raise HTTPException(409, "The online place lookup is switched off (MAP_GEOCODER_ENABLED)")
+        try:
+            return MapPlaces(items=await places.search_online(q, limit))
+        except (httpx.HTTPError, ValueError) as exc:
+            raise HTTPException(502, f"The online place lookup did not answer: {type(exc).__name__}") from exc
+    point = None
+    if near:
+        try:
+            lat, lon = (float(v) for v in near.split(","))
+            point = (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
+        except ValueError:
+            point = None
+    return MapPlaces(items=await places.search(q, point, limit))
 
 
 @router.get("/features", response_model=MapFeatures, summary="Geo locations and placed cameras (caller's scope)")

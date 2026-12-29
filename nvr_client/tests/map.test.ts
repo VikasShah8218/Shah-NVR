@@ -131,3 +131,68 @@ test("first view: the globe fits the window, fresh visits start satellite + 3D +
   assert.ok(globeZoom(400) < globeZoom(850))
   assert.deepEqual(readL(store({}), "satellite"), { style: "satellite", cameras: true, levels: {}, view3d: true })
 })
+
+// ---------------------------------------------------------------- M2d P1: measure + cameras along a line
+import { alongLine, bearing, compass, formatDistance, metersBetween, readRoute, toSegment, writeRoute } from "../src/features/map/mapRoute.ts"
+
+test("distances and bearings", () => {
+  // Lal Chowk -> Dal Gate (Srinagar): 2.32 km great-circle
+  const d = metersBetween([74.8093, 34.0700], [74.8306, 34.0811])
+  assert.ok(d > 2300 && d < 2335, String(d))
+  assert.ok(Math.abs(metersBetween([74, 34], [74, 35]) - 111_195) < 50) // 1° of latitude
+  assert.equal(compass(bearing([74, 34], [74, 35])), "N")
+  assert.equal(compass(bearing([74, 34], [75, 34])), "E")
+  assert.equal(formatDistance(842.4), "842 m")
+  assert.equal(formatDistance(2216), "2.22 km")
+  assert.equal(formatDistance(15430), "15.4 km")
+})
+
+test("point to segment: off the line and how far along", () => {
+  const a: [number, number] = [74, 34], b: [number, number] = [74.01, 34] // ~922 m east
+  const s = toSegment([74.005, 34.0009], a, b) // ~100 m north of the middle
+  assert.ok(Math.abs(s.off - 100) < 2, String(s.off))
+  assert.ok(Math.abs(s.along - 461) < 3, String(s.along))
+  assert.ok(toSegment([73.99, 34], a, b).off > 900) // before the start: distance to the start point
+})
+
+test("cameras along: inside the buffer, ordered along the path, capped", () => {
+  const line: [number, number][] = [[74, 34], [74.01, 34], [74.01, 34.01]]
+  const cams = [
+    { id: 1, lon: 74.0095, lat: 34.008, }, // on leg 2, near its end
+    { id: 2, lon: 74.002, lat: 34.0004 }, // ~45 m off leg 1, early
+    { id: 3, lon: 74.005, lat: 34.003 }, // ~330 m off: outside 100 m
+    { id: 4, lon: 74.0105, lat: 34.002 }, // ~46 m off leg 2
+  ]
+  assert.deepEqual(alongLine(cams, line, 100).map((a) => a.item.id), [2, 4, 1])
+  assert.deepEqual(alongLine(cams, line, 500).map((a) => a.item.id), [2, 3, 4, 1])
+  assert.equal(alongLine(cams, line, 500, 2).length, 2)
+  assert.deepEqual(alongLine(cams, [[74, 34]], 100), [])
+})
+
+test("route link read / write", () => {
+  const p = writeRoute(new URLSearchParams("place=3"), { points: [[74.1234567, 34.1], [74.2, 34.2]], buffer: 200 })
+  assert.equal(p.get("route"), "74.123457,34.100000;74.200000,34.200000")
+  assert.equal(p.get("buffer"), "200")
+  assert.deepEqual(readRoute(p), { points: [[74.123457, 34.1], [74.2, 34.2]], buffer: 200 })
+  assert.equal(readRoute(new URLSearchParams("route=74,34")), null) // one point is not a line
+  assert.equal(readRoute(new URLSearchParams("route=74,34;74,95"))?.points, undefined) // lat 95 dropped -> 1 point
+  assert.equal(readRoute(new URLSearchParams("route=74,34;75,35&buffer=7"))?.buffer, 100)
+  assert.equal(writeRoute(p, null).toString(), "place=3")
+})
+
+// ---------------------------------------------------------------- M2d P2: place search on the map
+import { nearestCameras, zoomForKind } from "../src/features/map/mapFilter.ts"
+
+test("place search: zoom by kind, cameras near a place", () => {
+  assert.equal(zoomForKind("ADM1"), 7)
+  assert.equal(zoomForKind("ADM2"), 9)
+  assert.ok(zoomForKind("PPL") > zoomForKind("PPLA2"))
+  assert.ok(zoomForKind("PSTP") > zoomForKind("PPL")) // a police post: closest
+  const cams = [{ id: 1, lat: 34.0, lon: 74.0 }, { id: 2, lat: 34.009, lon: 74.0 }, { id: 3, lat: 34.05, lon: 74.0 }]
+  const r = nearestCameras(cams, 34.0, 74.0)
+  assert.deepEqual(r.near.map((n) => n.item.id), [1, 2]) // ~0 m and ~1 km; the 5.6 km one is out
+  assert.equal(r.nearest, null)
+  const far = nearestCameras(cams, 35.0, 74.0)
+  assert.deepEqual([far.near.length, far.nearest?.item.id], [0, 3]) // none within 2 km: the nearest one
+  assert.ok(Math.abs((far.nearest?.m ?? 0) - 105_636) < 200)
+})

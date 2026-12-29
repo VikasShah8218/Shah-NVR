@@ -32,6 +32,7 @@ import type {
   CertDetails,
   HierarchySchema,
   MapConfig,
+  MapGeoPlace,
   MapFeatures,
   HierarchyTemplate,
   ImportResult,
@@ -923,6 +924,21 @@ export const useAssignCameras = () =>
   )
 
 // ---------------------------------------------------------------- map view (MAP_PLAN.md)
+
+/** Place search on the map (docs/MAP_M2D_PLAN.md §1): the offline list on central, or its online lookup. */
+export function useMapPlaces(q: string, near: [number, number] | null, online: boolean, enabled = true) {
+  const { url, api } = useCentral()
+  const term = q.trim()
+  return useQuery({
+    queryKey: [url, "map", "places", term.toLowerCase(), online, near?.map((v) => v.toFixed(1)).join(",")],
+    enabled: enabled && term.length >= 2,
+    staleTime: 10 * 60_000,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: () => unwrap<{ items: MapGeoPlace[] }>(api.GET("/api/v1/map/places", { params: { query: {
+      q: term, limit: 8, online, ...(near ? { near: `${near[0].toFixed(4)},${near[1].toFixed(4)}` } : {}) } } })),
+  })
+}
 
 export function useMapConfig() {
   const { url, api } = useCentral()

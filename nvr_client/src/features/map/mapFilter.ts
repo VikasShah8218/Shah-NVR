@@ -83,6 +83,8 @@ export type Hit =
   | { kind: "camera"; id: number; label: string; sub: string }
   | { kind: "node"; id: number; label: string; sub: string }
   | { kind: "place"; id: number; label: string; sub: string }
+  // a town / village / landmark from the place list (docs/MAP_M2D_PLAN.md §1)
+  | { kind: "geo"; id: string; label: string; sub: string; lat: number; lon: number; code: string; online: boolean }
 
 function score(text: string, q: string): number {
   const t = text.toLowerCase()
@@ -159,4 +161,25 @@ export function otherStream(streams: { profile: string }[], current: string): st
   if (streams.length < 2) return null
   const i = streams.findIndex((s) => s.profile === current)
   return streams[(i + 1) % streams.length].profile
+}
+
+// ---------------------------------------------------------------- place search (docs/MAP_M2D_PLAN.md §1.3)
+/** How close to fly for a place of this kind (GeoNames feature code). */
+export function zoomForKind(code: string): number {
+  if (code === "ADM1") return 7
+  if (code === "ADM2") return 9
+  if (code === "ADM3" || code === "ADM4" || code === "ADMD") return 11
+  if (code === "PPLC" || code === "PPLA" || code === "PPLA2") return 12.5
+  if (code.startsWith("PPL")) return code === "PPLX" ? 15.5 : 14.5
+  if (["MT", "PK", "PASS", "VAL", "HLL", "GLCR", "LK", "RSV", "FRST", "AREA"].includes(code)) return 13
+  return 16.5 // a spot: building, police post, bridge ...
+}
+
+/** Cameras near a point, nearest first: within `radius` m, at most `max`; else the single nearest one. */
+export function nearestCameras<T extends { lat: number; lon: number }>(items: T[], lat: number, lon: number, radius = 2000, max = 10) {
+  const k = Math.cos((lat * Math.PI) / 180)
+  const all = items.map((item) => ({ item, m: Math.hypot((item.lat - lat) * 111_195, (item.lon - lon) * 111_195 * k) }))
+    .sort((a, b) => a.m - b.m)
+  const near = all.filter((a) => a.m <= radius).slice(0, max)
+  return { near, nearest: near.length ? null : all[0] ?? null }
 }

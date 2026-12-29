@@ -369,7 +369,10 @@ export function LivePage({ screen, away = false }: { screen?: { slot: number }; 
       tour.stop()
       const tiles = Array(16).fill(null)
       cams.slice(0, 16).forEach((id, i) => { tiles[i] = id })
-      save({ ...state, tiles, page: 1, scope: undefined })
+      // a list from the map (cameras along a route): a grid that shows them all when the current one is too small
+      const n = Math.min(cams.length, 16)
+      const layoutId = n <= perPage ? state.layoutId : n <= 4 ? "2x2" : n <= 9 ? "3x3" : "4x4"
+      save({ ...state, layoutId, viewId: undefined, tiles, page: 1, scope: undefined })
       setSelected(0)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per link

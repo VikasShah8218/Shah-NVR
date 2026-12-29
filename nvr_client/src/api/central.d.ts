@@ -603,6 +603,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search places (towns, villages, landmarks) to fly to */
+        get: operations["map_places_api_v1_map_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/map/features": {
         parameters: {
             query?: never;
@@ -7142,6 +7159,16 @@ export interface components {
              * @default 1.3
              */
             terrain_exaggeration: number;
+            /**
+             * Places
+             * @default 0
+             */
+            places: number;
+            /**
+             * Places Online
+             * @default false
+             */
+            places_online: boolean;
         };
         /** MapFeatures */
         MapFeatures: {
@@ -7162,6 +7189,31 @@ export interface components {
              * Format: date-time
              */
             generated_at: string;
+        };
+        /**
+         * MapGeoPlace
+         * @description A place-search hit (docs/MAP_M2D_PLAN.md §1.2).
+         */
+        MapGeoPlace: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /** Sub */
+            sub: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "offline" | "online";
         };
         /** MapLevel */
         MapLevel: {
@@ -7215,6 +7267,11 @@ export interface components {
             code: string | null;
             /** Parent Id */
             parent_id: number | null;
+        };
+        /** MapPlaces */
+        MapPlaces: {
+            /** Items */
+            items: components["schemas"]["MapGeoPlace"][];
         };
         /** MapStyle */
         MapStyle: {
@@ -11006,6 +11063,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapConfig"];
+                };
+            };
+        };
+    };
+    map_places_api_v1_map_places_get: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description lat,lon of the map centre: nearer places first */
+                near?: string | null;
+                limit?: number;
+                /** @description ask the online lookup (only when switched on) */
+                online?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPlaces"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

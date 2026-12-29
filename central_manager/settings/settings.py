@@ -163,6 +163,10 @@ class Settings(BaseSettings):
     MAP_TERRAIN_URL: str = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
     MAP_TERRAIN_EXAGGERATION: float = 1.3
     MAP_DEFAULT_BOUNDS: list[float] = [73.0, 32.2, 80.5, 37.2]  # west, south, east, north (J&K)
+    # Place search (docs/MAP_M2D_PLAN.md §1): the offline GeoNames list is always used when imported; the online
+    # lookup (Nominatim-compatible) is off by default: searches would leave the site. Central calls it, never browsers.
+    MAP_GEOCODER_ENABLED: bool = False
+    MAP_GEOCODER_URL: str = "https://nominatim.openstreetmap.org/search"
 
     # ---------------- Real-time events for API clients over SSE (docs/ESSI-Service-doc/42_EXTERNAL_EVENTS_SSE_PLAN.md)
     SSE_ENABLED: bool = True  # off = nothing is published or kept; the SSE links answer 404

@@ -1,6 +1,7 @@
-import { ChevronRight, Grid2x2, ImageOff } from "lucide-react"
+import { ChevronRight, Grid2x2, ImageOff, Navigation } from "lucide-react"
 import type { MapCamera, MapNode } from "@/api/types"
-import { cameraType } from "./mapFilter"
+import { cameraType, nearestCameras } from "./mapFilter"
+import { formatDistance } from "./mapRoute"
 import { useCameraPhotos } from "./mapPhotos"
 
 const STATE_DOT: Record<MapCamera["state"], { color: string; label: string }> = {
@@ -80,5 +81,53 @@ function CameraRows({ cameras, onOpen }: { cameras: MapCamera[]; onOpen: (id: nu
         )
       })}
     </ul>
+  )
+}
+
+/** A place from the place search (docs/MAP_M2D_PLAN.md §1.3): what it is, and the cameras near it. */
+export function PlacePopup({ name, sub, lat, lon, cameras, onOpen }: {
+  name: string; sub: string; lat: number; lon: number; cameras: MapCamera[]; onOpen: (id: number) => void
+}) {
+  const { near, nearest } = nearestCameras(cameras, lat, lon)
+  const photos = useCameraPhotos(near.map((n) => n.item.id), 160)
+  return (
+    <div className="w-80 text-sm">
+      <div className="flex items-start gap-2">
+        <Navigation className="mt-0.5 size-4 shrink-0 text-violet-300" />
+        <div className="min-w-0">
+          <div className="font-semibold">{name}</div>
+          <div className="text-xs text-white/55">{sub}</div>
+        </div>
+      </div>
+      <div className="mb-1.5 mt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sky-200/70">
+        {near.length ? `Cameras within 2 km (${near.length}${near.length === 10 ? "+" : ""})` : "No cameras within 2 km"}
+      </div>
+      {near.length ? (
+        <ul className="max-h-64 space-y-1 overflow-y-auto pr-1">
+          {near.map(({ item: c, m }) => {
+            const photo = photos.get(c.id)
+            return (
+              <li key={c.id}>
+                <button type="button" onClick={() => onOpen(c.id)} className="flex w-full items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-white/10">
+                  <span className="relative grid h-8 w-14 shrink-0 place-items-center overflow-hidden rounded bg-black/60">
+                    {photo ? <img src={photo.url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <ImageOff className="size-3 text-white/40" />}
+                    <span className="absolute left-0.5 top-0.5 size-2 rounded-full ring-1 ring-black/40" style={{ background: STATE_DOT[c.state].color }} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]" title={c.name}>{c.name}</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-white/55">{formatDistance(m)}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : nearest ? (
+        <button type="button" onClick={() => onOpen(nearest.item.id)} className="flex w-full items-center gap-2 rounded-lg p-1 text-left text-xs hover:bg-white/10">
+          <span className="text-white/55">Nearest:</span>
+          <span className="min-w-0 flex-1 truncate font-mono">{nearest.item.name}</span>
+          <span className="shrink-0 tabular-nums text-white/55">{formatDistance(nearest.m)}</span>
+          <ChevronRight className="size-3.5 shrink-0 text-white/40" />
+        </button>
+      ) : null}
+    </div>
   )
 }

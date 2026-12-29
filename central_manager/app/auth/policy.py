@@ -82,6 +82,7 @@ POLICY: dict[tuple[str, str], Rule] = {
     # ---------------------------------------------------------------- map view (MAP_PLAN.md; cameras follow the scope)
     ("GET", "/api/v1/map/config"): CAMERA_READ,
     ("GET", "/api/v1/map/features"): CAMERA_READ,
+    ("GET", "/api/v1/map/places"): CAMERA_READ,  # place search (MAP_M2D_PLAN §1)
     ("POST", "/api/v1/map/thumbnails"): any_of(P.LIVE, P.PLAYBACK, audit_changes=False),  # a read sent as POST
     # ---------------------------------------------------------------- location hierarchy (counts follow the camera scope)
     ("GET", "/api/v1/hierarchy/schema"): SIGNED_IN,
