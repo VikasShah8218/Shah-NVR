@@ -38,12 +38,12 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: Gauge, end: true, perms: [Perm.DASHBOARD] },
   { to: "/live", label: "Live View", icon: MonitorPlay, perms: [Perm.LIVE] },
-  { to: "/map", label: "Map", icon: Earth, perms: CAMERA_READ, feature: Feature.MAP },
   { to: "/playback", label: "Playback", icon: History, perms: [Perm.PLAYBACK] },
   { to: "/exports", label: "Exports", icon: FileArchive, perms: [Perm.EXPORT], feature: Feature.EVIDENCE },
   { to: "/events", label: "Events", icon: Flag, perms: [Perm.PLAYBACK], feature: Feature.EVENTS },
   { to: "/cameras", label: "Cameras", icon: Camera, perms: CAMERA_READ },
   { to: "/groups", label: "Groups", icon: FolderTree, perms: [Perm.GROUPS_MANAGE] },
+  { to: "/map", label: "Map", icon: Earth, perms: CAMERA_READ, feature: Feature.MAP },
   { to: "/locations", label: "Locations", icon: MapPinned, perms: CAMERA_READ, feature: Feature.HIERARCHY },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, perms: [Perm.CAMERAS_MANAGE, Perm.DASHBOARD] },
   { to: "/discover", label: "Discover", icon: Radar, perms: [Perm.CAMERAS_MANAGE] },
