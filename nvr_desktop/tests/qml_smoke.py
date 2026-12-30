@@ -179,8 +179,8 @@ Item {
                          "map", "access", "audit", "settings"):
                 router.go(page)
                 settle()
-                if page == "map":  # CPU render mode here: no WebGL, so the page explains (docs/DESKTOP_MAP_PLAN.md)
-                    assert "The map needs GPU drawing" in texts(), (texts(), messages)
+                if page == "map":  # CPU render mode draws the map too now (forced WebGL, docs/DESKTOP_MAP_PLAN.md §9)
+                    assert "The map needs GPU drawing" not in texts(), (texts(), messages)
                 if page in ("cameras", "live", "playback"):
                     assert "Gate" in texts(), (page, texts(), messages)
                 if page == "cameras":

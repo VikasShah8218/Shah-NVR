@@ -186,3 +186,38 @@ def test_layout_for_a_list_of_cameras():
     assert layout_for_count(7, 4, "2x2") == "3x3"
     assert layout_for_count(12, 9, "1+5") == "4x4"
     assert layout_for_count(40, 9, "3x3") == "4x4"
+
+
+def test_chromium_flags_are_added_to_what_is_set():
+    assert embed.chromium_flags("") == embed.CHROMIUM_FLAGS
+    assert embed.chromium_flags(" --foo ") == "--foo " + embed.CHROMIUM_FLAGS
+    assert "CalculateNativeWinOcclusion" in embed.CHROMIUM_FLAGS
+
+
+def test_node_probe_only_pings_and_answers_back():
+    from app.features.map import host as host_mod
+    assert host_mod.is_ping_url("http://192.168.1.3:7100/api/v1/ping")
+    assert host_mod.is_ping_url("https://node.example/x/api/v1/ping")
+    for bad in ("http://192.168.1.3:7100/api/v1/status", "file:///c:/api/v1/ping", "http://h/api/v1/ping?x=1",
+                "http:///api/v1/ping", "nvrmap://app/api/v1/ping"):
+        assert not host_mod.is_ping_url(bad), bad
+    h = host()
+    got = []
+    h.probed.connect(lambda i, ok: got.append((i, ok)))
+    h.probe(4, "http://192.168.1.3:7100/api/v1/status")
+    assert got == [(4, False)]
+
+
+@respx.mock
+def test_node_probe_rule():
+    from app.features.map.host import reachable
+    respx.get("http://n1/api/v1/ping").mock(return_value=httpx.Response(401))
+    respx.get("http://n2/api/v1/ping").mock(return_value=httpx.Response(502))
+    respx.get("http://n3/api/v1/ping").mock(side_effect=httpx.ConnectError("no"))
+    assert reachable("http://n1/api/v1/ping") and not reachable("http://n2/api/v1/ping") and not reachable("http://n3/api/v1/ping")
+
+
+def test_cpu_mode_forces_webgl_for_the_map_only_then():
+    assert "--use-gl=angle" not in embed.chromium_flags("", "gpu")
+    cpu = embed.chromium_flags("", "cpu")
+    assert "--use-angle=d3d11" in cpu and "--disable-gpu-compositing" in cpu and embed.CHROMIUM_FLAGS in cpu

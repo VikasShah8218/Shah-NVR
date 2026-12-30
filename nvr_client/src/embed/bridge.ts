@@ -23,6 +23,8 @@ export interface MapHostObject {
   request(id: number, method: string, path: string, contentType: string, body: string): void
   reply: QtSignal<[number, number, string, string]>
   navigate(path: string): void
+  probe(id: number, pingUrl: string): void
+  probed: QtSignal<[number, boolean]>
   copy(text: string): void
   saveSession(key: string, value: string): void
   video(cameraId: number, profile: string, x: number, y: number, width: number, height: number): void
@@ -86,4 +88,20 @@ export function mirrorSession(bridge: MapHostObject): void {
     setItem.call(this, key, value)
     if (this === sessionStorage) bridge.saveSession(key, value)
   }
+}
+
+/** Node LAN probe through Python (no CORS there); answers come back as `probed(id, reachable)`. */
+export function makeProbe(bridge: MapHostObject): (pingUrl: string) => Promise<boolean> {
+  const pending = new Map<number, (ok: boolean) => void>()
+  let next = 1
+  bridge.probed.connect((id, ok) => {
+    pending.get(id)?.(ok)
+    pending.delete(id)
+  })
+  return (pingUrl) => new Promise<boolean>((resolve) => {
+    const id = next++
+    pending.set(id, resolve)
+    setTimeout(() => { if (pending.delete(id)) resolve(false) }, 4000)
+    bridge.probe(id, pingUrl)
+  })
 }

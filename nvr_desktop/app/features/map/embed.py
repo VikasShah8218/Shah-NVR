@@ -26,6 +26,39 @@ TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css"
          ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".png": "image/png"}
 
 
+# Chromium switches for the map page (added to any QTWEBENGINE_CHROMIUM_FLAGS already set):
+# Windows "native occlusion" marks the view hidden when other windows cover the app (or it sits idle behind them) and
+# Chromium drops its frame: the map flashed black before drawing again. The renderer is never put in the background.
+CHROMIUM_FLAGS = "--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows"
+CACHE_MB = 512  # map tiles on disk, like Chrome's cache (the page is reloaded on every visit)
+
+
+# CPU render mode: Qt draws in software and Qt WebEngine then turns WebGL off, so MapLibre could not draw. Chromium's
+# own GL can still be forced for the page: Direct3D 11 through ANGLE (the graphics card, or Windows' software
+# adapter), and SwiftShader (software WebGL) when that fails. The rest of the app stays in CPU mode.
+CPU_MODE_FLAGS = "--use-gl=angle --use-angle=d3d11 --disable-gpu-compositing --enable-unsafe-swiftshader --ignore-gpu-blocklist"
+
+
+def chromium_flags(current: str, render_mode: str = "gpu") -> str:
+    extra = CHROMIUM_FLAGS + (" " + CPU_MODE_FLAGS if render_mode == "cpu" else "")
+    return " ".join(f for f in (current.strip(), extra) if f)
+
+
+def make_profile(handler, parent=None):
+    """The map page's own browser profile: tiles kept in a disk cache across visits and app restarts (the default
+    profile is off-the-record with a small memory cache: every pan downloaded the tiles again). No cookies kept."""
+    from PySide6.QtWebEngineQuick import QQuickWebEngineProfile
+
+    profile = QQuickWebEngineProfile(parent)
+    profile.setStorageName("map")  # → <AppData>/QtWebEngine/map
+    profile.setOffTheRecord(False)
+    profile.setHttpCacheType(QQuickWebEngineProfile.HttpCacheType.DiskHttpCache)
+    profile.setHttpCacheMaximumSize(CACHE_MB * 1024 * 1024)
+    profile.setPersistentCookiesPolicy(QQuickWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies)
+    profile.installUrlSchemeHandler(SCHEME, handler)
+    return profile
+
+
 def register_scheme() -> None:
     """Must run before QGuiApplication is created."""
     scheme = QWebEngineUrlScheme(SCHEME)

@@ -129,9 +129,8 @@ def build_app():
     from app.features.settings.about_store import AboutStore
     from app.features.settings.store import SettingsStore
     from app.features.license.store import LicenseStore
-    from app.features.map.embed import SCHEME, EmbedSchemeHandler
+    from app.features.map.embed import EmbedSchemeHandler, make_profile
     from app.features.map.host import MapHost
-    from PySide6.QtWebEngineQuick import QQuickWebEngineProfile
     from app.video import register_video_types
     from app.video.player import set_source_signer
 
@@ -139,6 +138,9 @@ def build_app():
     mode, gpu_name = choose_render_mode(settings.RENDER_MODE or prefs.renderMode)
     prefs.set_active_render_mode(mode, gpu_name)
     register_video_types(mode)  # import Nvr.Video: MpvPlayer + MpvSurface (GPU or CPU)
+    # the map page's Chromium switches (read when the first web profile is made, below); CPU mode forces its WebGL
+    from app.features.map.embed import chromium_flags
+    os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = chromium_flags(os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", ""), mode)
     toasts = ToastBus()
     auth = AuthSession(prefs.centralUrl)
     set_source_signer(auth.sign_url)  # playback playlists get a fresh token on every load
@@ -168,8 +170,7 @@ def build_app():
     # pop-out Live windows (docs/CUSTOM_GRID_PLAN.md Phase 3): one LiveStore per extra window, own camera list
     screens = ScreensStore(ctx, live, lambda slot: LiveStore(ctx, cameras, nodes, slot=slot),
                            lambda: LiveCamerasStore(ctx, poll=False))
-    map_scheme = EmbedSchemeHandler(qt_app)
-    QQuickWebEngineProfile.defaultProfile().installUrlSchemeHandler(SCHEME, map_scheme)
+    map_profile = make_profile(EmbedSchemeHandler(qt_app), qt_app)  # disk tile cache (docs/DESKTOP_MAP_PLAN.md §8)
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -201,7 +202,7 @@ def build_app():
         "NodeDetail": NodeDetailStore(ctx, cameras, nodes),
         "Assignments": AssignmentsStore(ctx),
         "Live": live,
-        "MapHost": MapHost(ctx, router, live),  # the embedded map page's bridge (docs/DESKTOP_MAP_PLAN.md)
+        "MapHost": MapHost(ctx, router, live, map_profile),  # the embedded map page's bridge (docs/DESKTOP_MAP_PLAN.md)
         "Screens": screens,
         "Ptz": PtzStore(ctx),
         "PtzWs": PtzWsStore(ctx, cameras, nodes),

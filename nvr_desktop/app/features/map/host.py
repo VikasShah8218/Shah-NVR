@@ -12,6 +12,9 @@ docs/DESKTOP_MAP_PLAN.md §3.2).
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlsplit
+
+import httpx
 
 from PySide6.QtCore import Property, QObject, QRectF, Signal, Slot
 from PySide6.QtGui import QGuiApplication
@@ -32,12 +35,14 @@ class MapHost(QObject):
     reply = Signal(int, int, str, str)   # request id, status (0 = unreachable), content type, body
     videoInfo = Signal(int, str)         # camera id, "1920×1080"
     go = Signal(str)                     # desktop → page: open this map path
+    probed = Signal(int, bool)           # probe id, the node's LAN address answered
     initChanged = Signal()
     videoChanged = Signal()
     expandRequested = Signal(int, str)   # camera id, profile
 
-    def __init__(self, ctx, router, live, parent=None):
+    def __init__(self, ctx, router, live, profile=None, parent=None):
         super().__init__(parent)
+        self._profile = profile  # the page's browser profile (disk tile cache), app/features/map/embed.py
         self.ctx = ctx
         self.router = router
         self.live = live
@@ -72,6 +77,7 @@ class MapHost(QObject):
 
     init = Property("QVariantMap", _init, notify=initChanged)
     pageUrl = Property(str, lambda self: PAGE_URL, constant=True)
+    profile = Property(QObject, lambda self: self._profile, constant=True)
     built = Property(bool, lambda self: embed_built(), constant=True)  # ui/map_embed exists (npm run build:embed)
 
     @Slot(str, str)
@@ -86,6 +92,17 @@ class MapHost(QObject):
         run_task(lambda: central.passthrough(method.upper(), path, content_type, body),
                  lambda res: self.reply.emit(request_id, res[0], res[1], res[2]),
                  lambda exc: self.reply.emit(request_id, 0, "", ""))
+
+    # ------------------------------------------------------------------ node LAN probe
+    @Slot(int, str)
+    def probe(self, probe_id: int, ping_url: str) -> None:
+        """Is a media node's LAN address reachable? The page cannot ask itself: nodes allow only the web app's origin
+        (CORS), so the probe failed and the camera pictures used the node's public address. Only <node>/api/v1/ping."""
+        if not is_ping_url(ping_url):
+            self.probed.emit(probe_id, False)
+            return
+        run_task(lambda: reachable(ping_url), lambda ok: self.probed.emit(probe_id, bool(ok)),
+                 lambda exc: self.probed.emit(probe_id, False))
 
     # ------------------------------------------------------------------ links, clipboard
     @Slot(str)
@@ -134,3 +151,21 @@ class MapHost(QObject):
     videoCamera = Property(int, lambda self: self._video.get("camera", 0), notify=videoChanged)
     videoProfile = Property(str, lambda self: self._video.get("profile", ""), notify=videoChanged)
     videoRect = Property(QRectF, lambda self: self._video.get("rect", QRectF()), notify=videoChanged)
+
+
+def is_ping_url(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname) and parts.path.endswith("/api/v1/ping") \
+        and not parts.query and ".." not in parts.path
+
+
+def reachable(url: str) -> bool:
+    """Any HTTP answer below 500 = reachable (the same rule as the web probe)."""
+    try:
+        return httpx.get(url, timeout=1.5).status_code < 500
+    except httpx.HTTPError:
+        return False
+

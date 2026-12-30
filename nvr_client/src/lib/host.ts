@@ -20,6 +20,9 @@ export interface Host {
   video: NativeVideo | null
   /** Shift + right-click opens the browser's own menu (not in the desktop app) */
   browserMenu: boolean
+  /** "is this node's LAN address reachable?" without the browser's CORS rules (the desktop asks from Python:
+   *  nodes allow only the web app's origin). Undefined = a normal fetch. */
+  probe?: (pingUrl: string) => Promise<boolean>
 }
 
 const webHost: Host = {

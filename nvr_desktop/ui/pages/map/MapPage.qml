@@ -17,7 +17,6 @@ Item {
     objectName: "mapPage"
 
     readonly property var appWindow: ApplicationWindow.window
-    readonly property bool gpu: Prefs.activeRenderMode !== "cpu"
     property bool crashed: false
 
     Component.onCompleted: MapHost.prepare(Number((Router.params ?? {}).camera ?? 0))
@@ -43,9 +42,10 @@ Item {
             id: web
             objectName: "mapWeb"
             anchors.fill: parent
-            visible: root.gpu && MapHost.built && !root.crashed
+            visible: MapHost.built && !root.crashed
             url: visible ? MapHost.pageUrl : "about:blank"
             webChannel: channel
+            profile: MapHost.profile
             backgroundColor: "#0d1119"
             settings.showScrollBars: false
             settings.javascriptCanAccessClipboard: true
@@ -111,18 +111,8 @@ Item {
             }
         }
 
-        // the GPU is needed: MapLibre draws with WebGL, which Qt WebEngine has only with GPU drawing
         EmptyState {
-            visible: !root.gpu
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 48, 520)
-            iconName: "earth"
-            title: "The map needs GPU drawing"
-            text: "This PC runs the app in CPU render mode, where the 3D map cannot draw. "
-                         + "Settings → Video rendering: Auto or GPU (OpenGL), then restart the app."
-        }
-        EmptyState {
-            visible: root.gpu && !MapHost.built
+            visible: !MapHost.built
             anchors.centerIn: parent
             width: Math.min(parent.width - 48, 520)
             iconName: "earth"
