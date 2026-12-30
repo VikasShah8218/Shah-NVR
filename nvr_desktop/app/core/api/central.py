@@ -139,6 +139,30 @@ class CentralApi:
     def _request(self, method: str, path: str, *, raw: bool = False, **kwargs):
         """One call. With a sign-in session: Bearer token; an expired token is refreshed once and the call repeated
         (safe for writes too: central's guard refuses before the handler runs); other 401s end the session."""
+        response = self._exchange(method, path, **kwargs)
+        raise_for_response(response)
+        if raw:
+            return response
+        return response.json() if response.content else None
+
+    def passthrough(self, method: str, path: str, content_type: str = "", body: str = "") -> tuple[int, str, str]:
+        """A call for the embedded map page (docs/DESKTOP_MAP_PLAN.md D3): the page's own request, sent with this
+        session; the answer as it is (status, content type, text), errors included. Status 0 = not reachable.
+        Only central API paths."""
+        if method not in ("GET", "POST", "PUT", "PATCH", "DELETE") or not path.startswith("/api/v1/") or ".." in path:
+            return 400, "application/json", '{"detail": "Not allowed from the map page"}'
+        kwargs: dict = {}
+        if body and method != "GET":
+            kwargs["content"] = body.encode("utf-8")
+            kwargs["headers"] = {"Content-Type": content_type or "application/json"}
+        try:
+            response = self._exchange(method, path, **kwargs)
+        except ApiError:
+            return 0, "", ""
+        return response.status_code, response.headers.get("Content-Type", ""), response.text
+
+    def _exchange(self, method: str, path: str, **kwargs) -> httpx.Response:
+        """Send with the session's token (refresh once on token_expired, report other 401s); no status check."""
         token = self.auth.token() if self.auth else None
         response = self._send(method, path, token, dict(kwargs))
         code = response.headers.get("X-Auth-Error")
@@ -152,10 +176,7 @@ class CentralApi:
         elif response.status_code == 503 and code == "auth_syncing":  # central just started: one short retry
             time.sleep(1.5)
             response = self._send(method, path, token, dict(kwargs))
-        raise_for_response(response)
-        if raw:
-            return response
-        return response.json() if response.content else None
+        return response
 
     # ------------------------------------------------------------------ system
     def ping(self) -> dict:

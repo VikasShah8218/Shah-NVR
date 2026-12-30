@@ -22,6 +22,7 @@ ApplicationWindow {
         cameras: "pages/cameras/CamerasPage.qml",
         camera: "pages/cameras/CameraDetailPage.qml",
         groups: "pages/groups/GroupsPage.qml",
+        map: "pages/map/MapPage.qml",
         locations: "pages/locations/LocationsPage.qml",
         schedules: "pages/schedules/SchedulesPage.qml",
         discover: "pages/onvif/DiscoverPage.qml",

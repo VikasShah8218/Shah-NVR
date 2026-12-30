@@ -223,6 +223,12 @@ PageScroll {
             iconName: "history"
             onTriggered: Router.go("playback", 0, { camera: rowMenu.camera.id })
         }
+        AppMenuItem {
+            visible: Auth.pages.map === true
+            text: "Show on map"
+            iconName: "earth"
+            onTriggered: Router.go("map", 0, { camera: rowMenu.camera.id })
+        }
         MenuSeparator { visible: Auth.allowed["20"] === true; height: visible ? implicitHeight : 0 }
         AppMenuItem { visible: Auth.allowed["20"] === true; text: "Delete"; iconName: "trash-2"; danger: true; onTriggered: deleteConfirm.open() }
     }

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:embed": "tsc -b && vite build -c vite.embed.config.ts",
     "lint": "oxlint",
     "test:encoder": "node --experimental-strip-types --test tests/encoder.test.ts",
     "test:ptz": "node --experimental-strip-types --test tests/ptz.test.ts",

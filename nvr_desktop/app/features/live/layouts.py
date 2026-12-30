@@ -183,3 +183,12 @@ def clean_views(raw) -> list[dict]:
         if len(out) >= MAX_VIEWS:
             break
     return out
+
+
+def layout_for_count(n: int, per_page: int, current: str) -> str:
+    """The layout for a list of `n` cameras: the current one when it holds them all, else 2×2 / 3×3 / 4×4."""
+    n = min(n, 16)
+    if n <= per_page:
+        return current
+    return "2x2" if n <= 4 else "3x3" if n <= 9 else "4x4"
+

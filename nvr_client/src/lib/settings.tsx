@@ -50,8 +50,9 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
 
-export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<ClientSettings>(() => readStored(STORAGE_KEY, DEFAULT_SETTINGS))
+/** `fixed`: settings set by a host page (the desktop's embedded map), not read from this browser's storage. */
+export function SettingsProvider({ children, fixed }: { children: ReactNode; fixed?: Partial<ClientSettings> }) {
+  const [settings, setSettings] = useState<ClientSettings>(() => (fixed ? { ...DEFAULT_SETTINGS, ...fixed } : readStored(STORAGE_KEY, DEFAULT_SETTINGS)))
 
   const update = useCallback((patch: Partial<ClientSettings>) => {
     setSettings((prev) => {

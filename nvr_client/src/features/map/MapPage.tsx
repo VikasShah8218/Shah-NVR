@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch"
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
+import { host } from "@/lib/host"
 import { cn } from "@/lib/utils"
 import { CameraCard } from "./CameraCard"
 import { addIcons } from "./icons"
@@ -490,8 +491,9 @@ function MapView({ config, data, error, activity }: { config: MapConfig; data?: 
   }, [url.camera, setUrl, closePopup, measuring])
 
   const openCard = (id: number) => { closePopup(); setUrl({ camera: id }) }
-  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => {})
-  const copyLink = () => copy(shareLink(window.location.origin, params, view3d, layers.style))
+  const copy = (text: string) => host().copy(text).then(() => toast.success("Copied"), () => {})
+  const origin = host().origin
+  const copyLink = origin ? () => copy(shareLink(origin, params, view3d, layers.style)) : undefined
   const levels = (data?.levels ?? []).filter((lv) => lv.has_geo)
   const levelCount = (id: number) => shownNodes.filter((n) => n.level_id === id).length
   const selectedNode = selected?.node_id != null ? nodeById.get(selected.node_id) : undefined

@@ -122,6 +122,11 @@ Card {
                     AppText { visible: (row.modelData.details ?? "") !== ""; text: row.modelData.details ?? ""; variant: "small"; Layout.fillWidth: true }
                 }
                 AppButton {
+                    visible: Auth.pages.map === true && !!row.modelData.camera_id
+                    variant: "ghost"; size: "icon"; iconName: "earth"; tip: "Show on map"
+                    onClicked: Router.go("map", 0, { camera: row.modelData.camera_id })
+                }
+                AppButton {
                     visible: Auth.allowed["4"] === true && row.modelData.ongoing
                     variant: "ghost"; size: "icon"; iconName: "square"; tip: "End this event now"
                     onClicked: Events.end(row.modelData.id)

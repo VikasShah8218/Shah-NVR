@@ -333,6 +333,25 @@ class LiveStore(BaseStore):
             self._stop_tour_for_edit()
             self._show_page(1, {"locationId": node_id, "name": name})
 
+    @Slot("QVariantList")
+    def playCameras(self, ids) -> None:
+        """Fill the grid with these cameras (from the map: a pole, the nearest cameras, cameras along a line). A layout
+        that shows them all is picked when the current one is too small (the same rule as the web Live page)."""
+        cams = [int(i) for i in ids or [] if int(i) > 0][:16]
+        if not cams:
+            return
+        self._stop_tour_for_edit()
+        layout_id = lay.layout_for_count(len(cams), self._n(), self._layout_id)
+        if layout_id != self._layout_id:
+            self._layout_id = layout_id
+        self._view_id = ""
+        self.viewsChanged.emit()
+        if self._scope is not None:
+            self._scope = None
+            self._save_scope()
+        self._grid_total = None
+        self._apply_ids(cams, 0)
+
     @Slot()
     def clearScope(self) -> None:
         if self._scope is not None:

@@ -65,6 +65,11 @@ PageScroll {
             text: "Recordings"; iconName: "history"; variant: "outline"
             onClicked: Router.go("playback", 0, { camera: root.c.id })
         }
+        AppButton {
+            visible: Auth.pages.map === true
+            text: "Show on map"; iconName: "earth"; variant: "outline"
+            onClicked: Router.go("map", 0, { camera: root.c.id })
+        }
         AppButton { visible: Auth.allowed["20"] === true; text: "Edit"; iconName: "pencil"; onClicked: form.openFor(root.c) }
     }
 

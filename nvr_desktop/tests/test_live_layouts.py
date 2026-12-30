@@ -242,3 +242,17 @@ def test_view_keeps_the_played_group_and_the_view_limit(store):
     assert s.views[0]["scopeName"] == "Anantnag"
     s._views = [dict(s._views[0], id=f"v-{i:08x}") for i in range(lay.MAX_VIEWS)]
     assert "at most 100" in s.saveView("One more")
+
+
+def test_play_cameras_from_the_map(store):
+    """Map → Live (docs/DESKTOP_MAP_PLAN.md): a pole / nearest / along-the-line list fills the grid; a bigger
+    layout only when the current one cannot show them all."""
+    _api, ctx, s = store
+    s.playGroup(5, "Gate")
+    s.playCameras([7, 8, 9])
+    assert s.layoutId == "2x2" and s.tiles[:4] == [7, 8, 9, None] and ctx.prefs.grid[0] == "2x2"
+    assert s.scopeId == 0  # no longer a group page
+    s.playCameras(list(range(20, 27)))  # 7 cameras do not fit in 2×2
+    assert s.layoutId == "3x3" and s.tiles[:7] == list(range(20, 27))
+    s.playCameras([0, -1])
+    assert s.layoutId == "3x3" and s.tiles[0] == 20  # nothing to play: unchanged

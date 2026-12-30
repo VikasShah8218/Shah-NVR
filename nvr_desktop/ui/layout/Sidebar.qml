@@ -17,6 +17,7 @@ Rectangle {
         { page: "events", label: "Events", icon: "zap" },
         { page: "cameras", label: "Cameras", icon: "camera" },
         { page: "groups", label: "Groups", icon: "folder-tree" },
+        { page: "map", label: "Map", icon: "earth" },
         { page: "locations", label: "Locations", icon: "map-pinned" },
         { page: "schedules", label: "Schedules", icon: "calendar-clock" },
         { page: "discover", label: "Discover", icon: "search" },

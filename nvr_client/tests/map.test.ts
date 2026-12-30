@@ -233,3 +233,14 @@ test("deep links: view / style from a link, share link", () => {
   assert.equal(shareLink("http://h:5180", q("camera=12&place=3"), false, "dark"),
     "http://h:5180/map?camera=12&place=3&view=2d&style=dark")
 })
+
+test("map code copies and links through the host, so the desktop app can embed it (DESKTOP_MAP_PLAN §3.1)", async () => {
+  const fs = await import("node:fs")
+  const path = await import("node:path")
+  const dir = path.resolve(import.meta.dirname, "../src/features/map")
+  for (const f of fs.readdirSync(dir).filter((n: string) => /\.tsx?$/.test(n))) {
+    const src = fs.readFileSync(path.join(dir, f), "utf8")
+    assert.ok(!src.includes("navigator.clipboard"), `${f}: use host().copy`)
+    assert.ok(!src.includes("window.location"), `${f}: use host().origin`)
+  }
+})

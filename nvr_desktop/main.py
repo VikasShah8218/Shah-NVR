@@ -72,6 +72,12 @@ def build_app():
     """Create the application, stores and QML engine. Returns (app, engine, singletons)."""
     QQuickStyle.setStyle("Basic")  # fully re-skinned by ui/theme + ui/components
 
+    # Map page (docs/DESKTOP_MAP_PLAN.md): Qt WebEngine and the page's nvrmap: scheme must exist before the app
+    from PySide6.QtWebEngineQuick import QtWebEngineQuick
+    from app.features.map.embed import register_scheme
+    register_scheme()
+    QtWebEngineQuick.initialize()
+
     qt_app = QGuiApplication(sys.argv)
     qt_app.setApplicationName(PRODUCT_NAME)
     qt_app.setOrganizationName("ShahNVR")
@@ -123,6 +129,9 @@ def build_app():
     from app.features.settings.about_store import AboutStore
     from app.features.settings.store import SettingsStore
     from app.features.license.store import LicenseStore
+    from app.features.map.embed import SCHEME, EmbedSchemeHandler
+    from app.features.map.host import MapHost
+    from PySide6.QtWebEngineQuick import QQuickWebEngineProfile
     from app.video import register_video_types
     from app.video.player import set_source_signer
 
@@ -159,6 +168,8 @@ def build_app():
     # pop-out Live windows (docs/CUSTOM_GRID_PLAN.md Phase 3): one LiveStore per extra window, own camera list
     screens = ScreensStore(ctx, live, lambda slot: LiveStore(ctx, cameras, nodes, slot=slot),
                            lambda: LiveCamerasStore(ctx, poll=False))
+    map_scheme = EmbedSchemeHandler(qt_app)
+    QQuickWebEngineProfile.defaultProfile().installUrlSchemeHandler(SCHEME, map_scheme)
     singletons = {
         "Prefs": prefs,
         "Toasts": toasts,
@@ -190,6 +201,7 @@ def build_app():
         "NodeDetail": NodeDetailStore(ctx, cameras, nodes),
         "Assignments": AssignmentsStore(ctx),
         "Live": live,
+        "MapHost": MapHost(ctx, router, live),  # the embedded map page's bridge (docs/DESKTOP_MAP_PLAN.md)
         "Screens": screens,
         "Ptz": PtzStore(ctx),
         "PtzWs": PtzWsStore(ctx, cameras, nodes),

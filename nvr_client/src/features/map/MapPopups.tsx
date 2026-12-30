@@ -3,6 +3,7 @@ import type { MapCamera, MapNode } from "@/api/types"
 import { cameraType, nearestCameras } from "./mapFilter"
 import { bearing, compass, formatDistance } from "./mapRoute"
 import { useCameraPhotos } from "./mapPhotos"
+import { host } from "@/lib/host"
 
 const STATE_DOT: Record<MapCamera["state"], { color: string; label: string }> = {
   online: { color: "#4fbf87", label: "Online" },
@@ -193,7 +194,7 @@ export function NearestPopup({ lat, lon, cameras, onOpen, onPlay, onCopy }: {
           <Play className="size-3.5" /> Play {near.length === 1 ? "it" : `these ${near.length}`} on Live
         </button>
       )}
-      <div className="mt-1.5 text-center text-[10px] text-white/35">Shift + right-click: browser menu</div>
+      {host().browserMenu && <div className="mt-1.5 text-center text-[10px] text-white/35">Shift + right-click: browser menu</div>}
     </div>
   )
 }

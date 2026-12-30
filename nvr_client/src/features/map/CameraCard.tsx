@@ -4,7 +4,7 @@ import { formatDistanceToNowStrict } from "date-fns"
 import {
   ArrowUpRight, Camera as CameraIcon, Copy, Grid2x2, Link2, History, ImageOff, Info, Loader2, Maximize2, Play, Square, X, ZoomIn,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { useCamera, useEvents } from "@/api/queries"
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
+import { host, type NativeVideo } from "@/lib/host"
 import { Feature, useFeatures } from "@/lib/features"
 import { useSettings } from "@/lib/settings"
 import { cn } from "@/lib/utils"
@@ -73,13 +74,20 @@ export function CameraCard({
     v.addEventListener("loadedmetadata", read)
     v.addEventListener("resize", read)
   }
-  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => {})
+  const copy = (text: string) => host().copy(text).then(() => toast.success("Copied"), () => {})
+  const origin = host().origin
+  const native = host().video
 
   return (
     <aside className="map-glass pointer-events-auto flex max-h-full w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden text-white/90">
       {/* media */}
       <div className="relative aspect-video w-full shrink-0 bg-black">
-        {live ? (
+        {live && native ? (
+          // a native player covers what is under it: leave the badge / close row and the buttons row free
+          <div className="absolute inset-x-0 bottom-11 top-10">
+            <NativeLive video={native} cameraId={cam.id} profile={live} onSize={setSize} />
+          </div>
+        ) : live ? (
           <LivePlayer
             cameraId={cam.id}
             profile={live}
@@ -111,7 +119,8 @@ export function CameraCard({
                     {label(other)}
                   </Button>
                 )}
-                <Button size="sm" variant="secondary" className="h-7 px-2" title="Bigger" onClick={() => setExpanded(true)}>
+                <Button size="sm" variant="secondary" className="h-7 px-2" title="Bigger"
+                  onClick={() => (native ? native.expand(cam.id, live) : setExpanded(true))}>
                   <Maximize2 className="size-3.5" />
                 </Button>
               </>
@@ -138,11 +147,13 @@ export function CameraCard({
               <span className="flex items-center gap-2"><Info className="size-3.5 text-sky-300" /> Open camera page</span>
               <ArrowUpRight className="size-3.5" />
             </button>
-            <button type="button" title="Copy a link that opens this camera on the map"
-              onClick={() => copy(`${window.location.origin}/map?camera=${cam.id}`)}
-              className="map-glass-hover flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium hover:text-white">
-              <Link2 className="size-3.5 text-sky-300" /> Link
-            </button>
+            {origin && (
+              <button type="button" title="Copy a link that opens this camera on the map"
+                onClick={() => copy(`${origin}/map?camera=${cam.id}`)}
+                className="map-glass-hover flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium hover:text-white">
+                <Link2 className="size-3.5 text-sky-300" /> Link
+              </button>
+            )}
           </div>
         </div>
 
@@ -236,6 +247,32 @@ export function CameraCard({
       </Dialog>
     </aside>
   )
+}
+
+/** The desktop's native player over this box (QtWebEngine has no H.264): the box reports where it is, every frame
+ *  while it moves; the player goes away with the box. */
+function NativeLive({ video, cameraId, profile, onSize }: { video: NativeVideo; cameraId: number; profile: string; onSize: (s: string | null) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let raf = 0
+    let last = ""
+    const tick = () => {
+      const el = box.current
+      if (el) {
+        const r = el.getBoundingClientRect()
+        const key = `${r.x},${r.y},${r.width},${r.height}`
+        if (key !== last) {
+          last = key
+          video.show(cameraId, profile, { x: r.x, y: r.y, width: r.width, height: r.height })
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    const off = video.onInfo((id, text) => id === cameraId && onSize(text || null))
+    return () => { cancelAnimationFrame(raf); off(); video.hide() }
+  }, [video, cameraId, profile, onSize])
+  return <div ref={box} className="h-full w-full bg-black" />
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

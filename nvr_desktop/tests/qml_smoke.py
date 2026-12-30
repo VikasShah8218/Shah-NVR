@@ -176,9 +176,11 @@ Item {
                                         "detailText": ""}], 1)
             stores["AuditLog"]._set_loading(False)
             for page in ("cameras", "live", "playback", "dashboard", "discover", "nodes", "assignments", "groups",
-                         "access", "audit", "settings"):
+                         "map", "access", "audit", "settings"):
                 router.go(page)
                 settle()
+                if page == "map":  # CPU render mode here: no WebGL, so the page explains (docs/DESKTOP_MAP_PLAN.md)
+                    assert "The map needs GPU drawing" in texts(), (texts(), messages)
                 if page in ("cameras", "live", "playback"):
                     assert "Gate" in texts(), (page, texts(), messages)
                 if page == "cameras":

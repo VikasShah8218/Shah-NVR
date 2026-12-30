@@ -56,6 +56,7 @@ PAGE_PERMS: dict[str, tuple[int, ...]] = {
     "cameras": CAMERA_READ,
     "camera": CAMERA_READ,
     "groups": (Perm.GROUPS_MANAGE,),
+    "map": CAMERA_READ,  # Map page (docs/DESKTOP_MAP_PLAN.md), the same as the web route
     "locations": CAMERA_READ,  # location hierarchy; changes need CAMERAS_MANAGE
     "schedules": (Perm.CAMERAS_MANAGE, Perm.DASHBOARD),  # editing needs CAMERAS_MANAGE
     "discover": (Perm.CAMERAS_MANAGE,),
@@ -75,6 +76,7 @@ PAGE_FEATURES: dict[str, str] = {
     "exports": "EVIDENCE",
     "events": "EVENTS",
     "locations": "HIERARCHY",
+    "map": "MAP",
     "apiclients": "EXTERNAL_API",
     "extvideo": "ESSI",
     "field": "ESSI",
@@ -88,7 +90,7 @@ def licensed(page: str, features) -> bool:
 
 
 # Sidebar order: the start page is the first of these the user may open.
-NAV_ORDER = ("dashboard", "live", "playback", "exports", "events", "cameras", "groups", "locations", "schedules", "discover", "nodes", "assignments", "access",
+NAV_ORDER = ("dashboard", "live", "playback", "exports", "events", "cameras", "groups", "map", "locations", "schedules", "discover", "nodes", "assignments", "access",
              "apiclients", "extvideo", "field", "audit", "settings")
 
 

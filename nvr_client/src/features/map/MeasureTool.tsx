@@ -1,9 +1,10 @@
 // Measure panel (docs/MAP_M2D_PLAN.md §3.1): total and legs, the cameras along the line, Play on Live, copy link.
 import { ChevronRight, Grid2x2, ImageOff, Link2, Ruler, Trash2, X } from "lucide-react"
-import { useNavigate } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Perm } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
+import { host } from "@/lib/host"
 import { cn } from "@/lib/utils"
 import { bearing, BUFFERS, compass, formatDistance, legLengths } from "./mapRoute"
 import { useCameraPhotos } from "./mapPhotos"
@@ -13,13 +14,15 @@ const LIVE_MAX = 16 // the Live page shows one page of 16
 
 export function MeasurePanel({ m, onOpen }: { m: Measure; onOpen: (cameraId: number) => void }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { can } = useAuth()
   const legs = legLengths(m.points)
   const total = legs.reduce((s, v) => s + v, 0)
   const photos = useCameraPhotos(m.along.slice(0, 50).map((a) => a.item.id), 160, m.along.length > 0)
   const offline = m.along.filter((a) => a.item.state !== "online").length
 
-  const copy = () => navigator.clipboard?.writeText(window.location.href).then(() => toast.success("Link copied"), () => {})
+  const origin = host().origin
+  const copy = () => host().copy(`${origin}${location.pathname}${location.search}`).then(() => toast.success("Link copied"), () => {})
   const playAll = () => {
     const ids = m.along.filter((a) => a.item.state !== "disabled").slice(0, LIVE_MAX).map((a) => a.item.id)
     if (ids.length) navigate(`/live?cameras=${ids.join(",")}`)
@@ -121,10 +124,12 @@ export function MeasurePanel({ m, onOpen }: { m: Measure; onOpen: (cameraId: num
               <Grid2x2 className="size-3.5" /> Play {Math.min(LIVE_MAX, m.along.filter((a) => a.item.state !== "disabled").length)} on Live
             </button>
           )}
-          <button type="button" onClick={copy}
-            className="map-glass-hover flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs">
-            <Link2 className="size-3.5" /> Copy link
-          </button>
+          {origin && (
+            <button type="button" onClick={copy}
+              className="map-glass-hover flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs">
+              <Link2 className="size-3.5" /> Copy link
+            </button>
+          )}
         </div>
       )}
     </div>
