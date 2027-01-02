@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     AUTH_ADMIN_BY_ROLE_NAME: bool = False
     # P7: Swagger /docs, /redoc and /openapi.json (switch off in production, assessment L1)
     DOCS_ENABLED: bool = True
+    # Web app served by central (docs/WEB_APP_SERVING_PLAN.md): put nvr_client's dist in this folder (relative =
+    # next to main.py). No index.html there = API only, as before. Change of folder needs a restart; a new build
+    # copied into it does not.
+    WEB_APP_ENABLED: bool = True
+    WEB_DIST_DIR: str = "web"
     AUTH_ISSUER: str = "http://localhost:5181"  # exactly the new Auth Server's ISSUER
     AUTH_API_URL: str = ""  # where central reaches it when that differs from the issuer (empty = issuer)
     AUTH_OIDC_CLIENT_ID: str = "snvr-a"  # confidential server client: events.read permissions.read users.read

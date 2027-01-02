@@ -60,6 +60,8 @@ from app.runtime.router import router as runtime_router
 from app.satark.router import router as satark_router
 from app.schedules.router import router as schedules_router
 from app.version.router import router as version_router
+from app.webapp.services import WebAppMiddleware
+from app.webapp.services import describe as describe_web_app
 from app.nodes.router import internal_router as nodes_internal_router
 from app.nodes.router import router as nodes_router
 from app.nodes.services import node_health_tick
@@ -135,6 +137,7 @@ async def lifespan(app: FastAPI):
         media_links.check_settings()
         node_auth.check_settings()
         logger.info("Node authentication: NODE_AUTH=%s", node_auth.mode())
+        logger.info(describe_web_app())
         _security_warnings()
         auth_provider = None
         if settings.AUTH_ENABLED:  # docs/AUTH_V2_PLAN.md: legacy (old server) or oidc (new server, auth_sdk)
@@ -212,6 +215,9 @@ app.add_middleware(
     # server-side web sign-in: the web app (another port) sends the session cookie (fetch credentials: include)
     allow_credentials=web_login.enabled(),
 )
+# Added last = outermost: the web app's page files (GET/HEAD outside /api, /docs ...) are answered before CORS, audit
+# and the guard; every other request passes through untouched (app/webapp/services.py)
+app.add_middleware(WebAppMiddleware, routes_of=app)
 
 for r in (
     auth_router,

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:cm": "npm run build && node scripts/copy-to-cm.mjs",
     "build:embed": "tsc -b && vite build -c vite.embed.config.ts",
     "lint": "oxlint",
     "test:encoder": "node --experimental-strip-types --test tests/encoder.test.ts",

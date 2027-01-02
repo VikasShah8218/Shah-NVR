@@ -15,8 +15,21 @@ export interface ClientSettings {
 
 const STORAGE_KEY = "shah-nvr.settings"
 
+/** True when central itself served this page (it adds this marker to index.html, docs/WEB_APP_SERVING_PLAN.md). */
+export function servedByCentral(): boolean {
+  if (typeof document === "undefined") return false
+  return document.querySelector('meta[name="snvr-served-by"]')?.getAttribute("content") === "central"
+}
+
+/** Served by central: the API is this page's own origin (works from any PC, no setting). Otherwise the build's
+ *  VITE_CENTRAL_URL, else the dev default. */
+export function defaultCentralUrl(): string {
+  if (servedByCentral()) return window.location.origin
+  return (import.meta.env.VITE_CENTRAL_URL as string | undefined) ?? "http://localhost:8000"
+}
+
 export const DEFAULT_SETTINGS: ClientSettings = {
-  centralUrl: (import.meta.env.VITE_CENTRAL_URL as string | undefined) ?? "http://localhost:8000",
+  centralUrl: defaultCentralUrl(),
   pollSeconds: 5,
   liveProtocol: "auto",
   hlsBufferSeconds: 5,

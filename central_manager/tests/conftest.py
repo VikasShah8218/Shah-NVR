@@ -7,6 +7,10 @@ os.environ["DATABASE_URL"] = "sqlite://:memory:"
 os.environ["AUTH_ENABLED"] = "false"
 # Same for the provider: tests/test_auth.py tests the old Auth Server, test_auth_oidc.py builds its own OidcProvider.
 os.environ["AUTH_PROVIDER"] = "legacy"
+# Node security off too (a developer .env with NODE_AUTH=enforce broke every node test); test_nodeauth.py sets its own.
+os.environ["NODE_AUTH"] = "off"
+os.environ["NODE_AUTH_SECRET"] = ""
+os.environ["NODE_ENROLL_SECRET"] = ""
 
 import pytest  # noqa: E402
 

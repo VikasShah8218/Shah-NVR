@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Perm, PERM_LABELS, summaryText } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/useAuth"
-import { type LiveProtocol, type NodeAccessPreference, useSettings } from "@/lib/settings"
+import { defaultCentralUrl, type LiveProtocol, type NodeAccessPreference, useSettings } from "@/lib/settings"
 import { closeScreen, screensOverCap, useScreens } from "@/lib/screens"
 import { LicenseTab } from "@/features/license/LicenseTab"
 import { AboutCard } from "./AboutCard"
@@ -291,7 +291,7 @@ function BrowserSettings() {
 
       <AboutCard />
 
-      <Button variant="outline" onClick={() => { reset(); setUrl(import.meta.env.VITE_CENTRAL_URL ?? "http://localhost:8000"); qc.clear() }}>
+      <Button variant="outline" onClick={() => { reset(); setUrl(defaultCentralUrl()); qc.clear() }}>
         <RotateCcw className="size-4" /> Reset to defaults
       </Button>
     </div>

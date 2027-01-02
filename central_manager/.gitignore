@@ -1,3 +1,5 @@
 .env
 __pycache__/
 data/
+# web app build copied in by nvr_client "npm run build:cm" (docs/WEB_APP_SERVING_PLAN.md)
+web/
