@@ -58,3 +58,5 @@ Thumbs.db
 *.local.md
 # map boundary data built per install (tools/build_boundaries.py): the supplier's licence terms
 central_manager/data/map/
+# personal globe experiment (not part of the product)
+globe-qml/
