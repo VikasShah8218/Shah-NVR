@@ -31,6 +31,7 @@ from app.cameras.router import router as cameras_router
 from app.cluster.router import router as cluster_router
 from app.audit.router import router as audit_router
 from app.audit.services import prune_audit
+from app.auth import web as web_login
 from app.auth.deps import AuditMiddleware, guard
 from app.auth.provider import check_provider_setting, create_provider, set_provider
 from app.auth.router import router as auth_router
@@ -130,6 +131,7 @@ async def lifespan(app: FastAPI):
         await event_bus.start()  # real-time events for API clients (42_EXTERNAL_EVENTS_SSE_PLAN.md)
         await runtime_settings.refresh_tick()  # UI part of the integration settings (60_RUNTIME_SETTINGS_PLAN.md)
         check_provider_setting()
+        web_login.check_settings()
         media_links.check_settings()
         node_auth.check_settings()
         logger.info("Node authentication: NODE_AUTH=%s", node_auth.mode())
@@ -139,6 +141,7 @@ async def lifespan(app: FastAPI):
             auth_provider = create_provider()
             await auth_provider.start()
             set_provider(auth_provider)
+        _mount_web_login(app, getattr(auth_provider, "web", None))
         logger.info("%s started (auth %s)", settings.APP_NAME,
                     f"ON, {settings.AUTH_PROVIDER} provider, app {settings.AUTH_APP_KEY}" if settings.AUTH_ENABLED
                     else "OFF: open API")
@@ -152,6 +155,14 @@ async def lifespan(app: FastAPI):
             if auth_provider is not None:
                 set_provider(None)
                 await auth_provider.stop()
+
+
+def _mount_web_login(app: FastAPI, login) -> None:
+    """Server-side web sign-in (AUTH_WEB_LOGIN=server): auth_sdk's /login /callback /logout /me for this run,
+    served under /api/v1/auth/web by the mount below (the SDK checks its own cookie and CSRF header)."""
+    web_login.set_sdk_app(login)
+    if login is not None:
+        logger.info("Web sign-in: server-side (cookie), callback %s", settings.AUTH_WEB_REDIRECT_URI)
 
 
 # Every API route goes through the guard (app/auth/deps.py): permission rule, caller, camera scope, audit mark.
@@ -198,6 +209,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["X-Auth-Error"],
+    # server-side web sign-in: the web app (another port) sends the session cookie (fetch credentials: include)
+    allow_credentials=web_login.enabled(),
 )
 
 for r in (
@@ -245,6 +258,9 @@ for r in (
     events_internal_router,
 ):
     app.include_router(r)
+# /api/v1/auth/web/{login,callback,logout,me}: auth_sdk WebLogin of the running provider (/start and /done are
+# ordinary routes in app/auth/router.py, matched first)
+app.mount(web_login.PREFIX, web_login.SdkMount())
 
 
 @app.exception_handler(HTTPException)

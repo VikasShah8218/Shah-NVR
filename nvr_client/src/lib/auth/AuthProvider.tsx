@@ -7,7 +7,7 @@ import { Loading } from "@/components/common"
 import { useSettings } from "@/lib/settings"
 import { CALLBACK_PATH, type OidcConfig } from "./oidc"
 import { allows, Perm } from "./permissions"
-import { type AuthUser, getSession, logout as endAndLogout, subscribe, updateUser } from "./session"
+import { type AuthUser, endSession, getSession, logout as endAndLogout, setCookieCentral, startServerSession, subscribe, updateUser } from "./session"
 import { AuthContext } from "./useAuth"
 
 /**
@@ -29,6 +29,7 @@ interface ConfigOut {
   web_client_id?: string | null
   allow_http?: boolean
   scopes?: string | null
+  web_login?: "browser" | "server"
 }
 
 type Config =
@@ -54,8 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .then((data) => {
         const mode = data.mode === "oidc" ? "oidc" : "legacy"
+        const server = !!data.enabled && mode === "oidc" && data.web_login === "server"
+        setCookieCentral(server ? centralUrl : null) // before any API call: they must carry the cookie
         const oidc = mode === "oidc" && data.issuer && data.web_client_id
-          ? { issuer: data.issuer, clientId: data.web_client_id, scopes: data.scopes || "openid profile email", allowHttp: !!data.allow_http }
+          ? { issuer: data.issuer, clientId: data.web_client_id, scopes: data.scopes || "openid profile email", allowHttp: !!data.allow_http, server }
           : null
         setConfig({ status: "ready", enabled: !!data.enabled, mode, oidc })
       })
@@ -68,8 +71,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const enabled = config.status === "ready" && config.enabled
   const mode = config.status === "ready" ? config.mode : "legacy"
-  // a session from the other Auth Server (central was switched) is not valid here: sign in again
-  const signedIn = enabled && !!session && session.centralUrl === centralUrl && (session.mode ?? "legacy") === mode
+  const server = config.status === "ready" && !!config.oidc?.server
+  // a session from the other Auth Server or sign-in kind (central was switched) is not valid here: sign in again
+  const sessionMode = server ? "server" : mode
+  const signedIn = enabled && !!session && session.centralUrl === centralUrl && (session.mode ?? "legacy") === sessionMode
+
+  // server-side sign-in: the cookie may already sign us in (back from the Auth Server, or a new tab). Ask central.
+  const [probedFor, setProbedFor] = useState<string | null>(null)
+  const [signInError] = useState<string | null>(() => {
+    const code = new URLSearchParams(window.location.search).get("auth_error")
+    if (!code) return null
+    const url = new URL(window.location.href)
+    url.searchParams.delete("auth_error")
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+    return code === "access_denied" ? "Sign-in was refused: this account has no access to Shah-NVR." : `Sign-in failed (${code}). Please try again.`
+  })
+  useEffect(() => {
+    if (!enabled || !server || signedIn) return
+    if (session && session.mode !== "server") endSession(null) // tokens from the browser sign-in: not used here
+    let live = true
+    fetch(`${centralUrl}/api/v1/auth/me`, { credentials: "include" })
+      .then(async (response) => {
+        if (live && response.ok) startServerSession(centralUrl, (await response.json()) as AuthUser)
+      })
+      .catch(() => undefined)
+      .finally(() => live && setProbedFor(centralUrl))
+    return () => {
+      live = false
+    }
+  }, [enabled, server, signedIn, session, centralUrl])
   const userId = signedIn ? session!.user.id : null
 
   // permissions may have changed since sign-in: read them once per session
@@ -90,7 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (config.status === "loading") return <div className="grid h-dvh place-items-center"><Loading label="Connecting to central…" /></div>
   if (config.status === "error") return <ServerUnreachable message={config.message} onRetry={() => setAttempt((a) => a + 1)} />
-  if (location.pathname === CALLBACK_PATH) return <AuthCallback />
-  if (enabled && !signedIn) return <LoginPage mode={mode} oidc={config.status === "ready" ? config.oidc : null} />
+  if (location.pathname === CALLBACK_PATH && !server) return <AuthCallback />
+  if (enabled && !signedIn && server && probedFor !== centralUrl) return <div className="grid h-dvh place-items-center"><Loading label="Signing in…" /></div>
+  if (enabled && !signedIn) return <LoginPage mode={mode} oidc={config.status === "ready" ? config.oidc : null} error={signInError} />
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

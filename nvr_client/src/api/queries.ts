@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRef } from "react"
 import { toast } from "sonner"
-import { accessToken } from "@/lib/auth/session"
+import { accessToken, centralInit } from "@/lib/auth/session"
 import { onvifErrorText } from "@/lib/onvif"
 import { type NodeAccess, selectedNodeAccess, useNodeAccessMap } from "@/lib/nodeAccess"
 import type { Paged } from "@/lib/pager"
@@ -1358,10 +1358,12 @@ export function useOnvifSnapshotCall() {
   return async (body: OnvifDeviceIn & { uri: string }): Promise<string> => {
     let res: Response
     const token = await accessToken(url)
+    const cookie = centralInit(url)
     try {
       res = await fetch(`${url}/api/v1/onvif/snapshot`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: cookie.credentials,
+        headers: { "Content-Type": "application/json", ...cookie.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body),
       })
     } catch {

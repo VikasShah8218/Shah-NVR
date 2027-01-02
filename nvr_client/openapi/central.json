@@ -143,6 +143,83 @@
         }
       }
     },
+    "/api/v1/auth/web/start": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Server-side web sign-in: start (the browser comes back to `to`)",
+        "operationId": "web_start_api_v1_auth_web_start_get",
+        "parameters": [
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/web/done": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Server-side web sign-in: back to the web app",
+        "operationId": "web_done_api_v1_auth_web_done_get",
+        "parameters": [
+          {
+            "name": "auth_error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Auth Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/status": {
       "get": {
         "tags": [
@@ -14257,6 +14334,11 @@
             "type": "boolean",
             "title": "Allow Http",
             "default": false
+          },
+          "web_login": {
+            "type": "string",
+            "title": "Web Login",
+            "default": "browser"
           }
         },
         "type": "object",

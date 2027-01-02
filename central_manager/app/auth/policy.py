@@ -50,6 +50,10 @@ POLICY: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/auth/logout"): Rule(audit_changes=False),  # the router writes "auth.logout"
     ("GET", "/api/v1/auth/me"): SIGNED_IN,
     ("GET", "/api/v1/auth/status"): any_of(P.DASHBOARD),
+    # server-side web sign-in (app/auth/web.py). /login /callback /logout /me are auth_sdk's, served by a mount
+    # (main.py) outside the guard: the SDK checks its own state / session cookie and CSRF header.
+    ("GET", "/api/v1/auth/web/start"): PUBLIC,
+    ("GET", "/api/v1/auth/web/done"): PUBLIC,
     ("GET", "/api/v1/access/subjects"): any_of(P.ACCESS_MANAGE),
     ("GET", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),
     ("PUT", "/api/v1/access/grants"): any_of(P.ACCESS_MANAGE),

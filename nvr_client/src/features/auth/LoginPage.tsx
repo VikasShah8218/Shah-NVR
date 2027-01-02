@@ -46,22 +46,26 @@ function ServerField() {
   )
 }
 
-export function LoginPage({ mode = "legacy", oidc = null }: { mode?: "legacy" | "oidc"; oidc?: OidcConfig | null }) {
-  if (mode === "oidc") return <OidcLogin config={oidc} />
+export function LoginPage({ mode = "legacy", oidc = null, error = null }: { mode?: "legacy" | "oidc"; oidc?: OidcConfig | null; error?: string | null }) {
+  if (mode === "oidc") return <OidcLogin config={oidc} initialError={error} />
   return <PasswordLogin />
 }
 
 /** New Auth Server: its own login page does the password, 2FA and passkeys; we only send the user there. */
-function OidcLogin({ config }: { config: OidcConfig | null }) {
+function OidcLogin({ config, initialError = null }: { config: OidcConfig | null; initialError?: string | null }) {
   const { settings } = useSettings()
   const [remember, setRemember] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(() => getEndedReason())
+  const [error, setError] = useState<string | null>(() => initialError ?? getEndedReason())
 
   const go = async () => {
     if (!config) return
     setBusy(true)
     setError(null)
+    if (config.server) { // central does the sign-in and brings the browser back to this page
+      window.location.href = `${settings.centralUrl.replace(/\/+$/, "")}/api/v1/auth/web/start?to=${encodeURIComponent(window.location.href)}`
+      return
+    }
     try {
       await startSignIn(settings.centralUrl, config, remember, mustTypePassword())
     } catch (err) {
@@ -82,9 +86,11 @@ function OidcLogin({ config }: { config: OidcConfig | null }) {
             Central did not send the Auth Server address (AUTH_ISSUER / AUTH_WEB_CLIENT_ID).
           </p>
         )}
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={remember} onCheckedChange={setRemember} /> Keep me signed in on this device
-        </label>
+        {!config?.server && (
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={remember} onCheckedChange={setRemember} /> Keep me signed in on this device
+          </label>
+        )}
         {error && <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm">{error}</p>}
         <Button className="w-full" disabled={busy || !config} onClick={() => void go()}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Sign in with Auth Server

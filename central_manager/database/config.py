@@ -11,6 +11,7 @@ APP_MODELS = [
     "app.bookmarks.models",
     "app.events.models",
     "app.access.models",
+    "app.auth.web",  # web_sessions (server-side web sign-in)
     "app.audit.models",
     "app.extapi.models",
     "app.extvideo.models",

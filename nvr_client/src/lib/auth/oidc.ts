@@ -18,6 +18,8 @@ export interface OidcConfig {
   scopes: string
   /** central AUTH_ALLOW_HTTP: sign in on plain http too (own SHA-256 when crypto.subtle is hidden) */
   allowHttp?: boolean
+  /** central AUTH_WEB_LOGIN=server: central signs the browser in (cookie); none of the PKCE code here is used */
+  server?: boolean
 }
 
 interface Pending {

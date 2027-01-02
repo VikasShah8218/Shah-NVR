@@ -1,5 +1,5 @@
 import createClient from "openapi-fetch"
-import { accessToken, accessTokenNow, handleUnauthorized } from "@/lib/auth/session"
+import { accessToken, accessTokenNow, centralInit, handleUnauthorized, usesCookie } from "@/lib/auth/session"
 import type { Paged } from "@/lib/pager"
 import type { paths as CentralPaths } from "./central"
 import type { paths as NodePaths } from "./node"
@@ -55,12 +55,14 @@ const nodeClients = new Map<string, ReturnType<typeof createClient<NodePaths>>>(
 export function centralClient(baseUrl: string) {
   let c = centralClients.get(baseUrl)
   if (!c) {
-    c = createClient<CentralPaths>({ baseUrl })
+    // server-side web sign-in: the session cookie goes along (credentials), see centralInit
+    c = createClient<CentralPaths>({ baseUrl, fetch: (request: Request) => fetch(request, { credentials: centralInit(baseUrl).credentials }) })
     // Sign-in (docs/AUTH_INTEGRATION_PLAN.md): the access token on every call; a 401 ends or renews the session.
     c.use({
       async onRequest({ request }) {
         const token = await accessToken(baseUrl)
         if (token) request.headers.set("Authorization", `Bearer ${token}`)
+        for (const [name, value] of Object.entries(centralInit(baseUrl).headers)) request.headers.set(name, value)
         return request
       },
       onResponse({ response }) {
@@ -165,10 +167,12 @@ export function playbackAudioUrl(centralUrl: string, cameraId: number, profile: 
 async function exportFetch<T>(centralUrl: string, path: string, init?: RequestInit): Promise<T> {
   let response: Response
   const token = await accessToken(centralUrl)
+  const url = centralUrl.replace(/\/+$/, "") + path
+  const cookie = centralInit(url)
   try {
-    response = await fetch(centralUrl.replace(/\/+$/, "") + path, {
-      ...init, headers: {
-        "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}),
+    response = await fetch(url, {
+      ...init, credentials: cookie.credentials, headers: {
+        "Content-Type": "application/json", ...cookie.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}),
       },
     })
   } catch {
@@ -195,3 +199,10 @@ export const packageDownloadUrl = (centralUrl: string, id: string, access: "lan"
   `${centralUrl.replace(/\/+$/, "")}/api/v1/export-packages/${id}/download?${withToken(centralUrl, new URLSearchParams({ access }))}`
 export const exportDownloadUrl = (centralUrl: string, id: string, access: "lan" | "public") =>
   `${centralUrl.replace(/\/+$/, "")}/api/v1/exports/${id}/download?${withToken(centralUrl, new URLSearchParams({ access }))}`
+
+/** hls.js options for central playlists: in server-side web sign-in the playlist request must carry the cookie
+ *  (segments come from the media node with their own ticket, so only central URLs get credentials). */
+export function centralHlsConfig(): { xhrSetup: (xhr: XMLHttpRequest, url: string) => void } {
+  return { xhrSetup: (xhr, url) => { if (usesCookie(url)) xhr.withCredentials = true } }
+}
+

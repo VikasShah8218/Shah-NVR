@@ -12,12 +12,19 @@
  *   where another tab may already have refreshed).
  * - "Remember me" keeps the session in localStorage (shared by tabs, survives restarts); otherwise
  *   sessionStorage (this tab only).
+ * - Server-side web sign-in (central AUTH_WEB_LOGIN=server, docs/WEB_SERVER_LOGIN_PLAN.md): mode "server". Central
+ *   signs the browser in and keeps the tokens; the browser only has an HttpOnly cookie. So no token here (the
+ *   session holds the user only), calls to that central go with `credentials: "include"` and, for the CSRF check,
+ *   the X-Requested-With header (centralInit). A 401 there means the sign-in ended.
  * - Pop-out Live windows (docs/CUSTOM_GRID_PLAN.md §11.3) are FOLLOWERS: they never refresh by themselves (their
  *   sessionStorage is a copy of the main tab's, so refreshing there would reuse a token). `setFollower` hands the
  *   refresh to the main tab; `adoptSession` takes the session it sends.
  */
 
+import { centralInit } from "./cookie"
 import { endAuthServerLogin, OAuthError, tokenRequest } from "./oidc"
+
+export { centralInit, setCookieCentral, usesCookie } from "./cookie"
 
 export interface AuthUser {
   id: string // "12" (old Auth Server) or a UUID (new one)
@@ -33,7 +40,7 @@ export interface AuthUser {
 
 export interface Session {
   /** which Auth Server issued the tokens (missing = legacy, sessions saved before auth v2) */
-  mode?: "legacy" | "oidc"
+  mode?: "legacy" | "oidc" | "server"
   /** oidc: the Auth Server and the public client the tokens belong to */
   issuer?: string
   clientId?: string
@@ -138,10 +145,13 @@ export function endSession(reason: string | null = null): void {
 
 async function post<T>(centralUrl: string, path: string, body?: unknown, token?: string): Promise<T> {
   let response: Response
+  const url = centralUrl.replace(/\/+$/, "") + path
+  const init = centralInit(url)
   try {
-    response = await fetch(centralUrl.replace(/\/+$/, "") + path, {
+    response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      credentials: init.credentials,
+      headers: { "Content-Type": "application/json", ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
@@ -195,6 +205,13 @@ export function startOidcSession(next: Omit<Session, "mode">): void {
   set({ ...next, mode: "oidc" })
 }
 
+/** Server-side web sign-in: central said who is signed in (its /auth/me answered with the cookie). */
+export function startServerSession(centralUrl: string, user: AuthUser): void {
+  endedReason = null
+  set({ mode: "server", centralUrl: centralUrl.replace(/\/+$/, ""), accessToken: "", refreshToken: "",
+    expiresAt: Number.MAX_SAFE_INTEGER, user, remember: true })
+}
+
 /** After a sign-out on this device, the next oidc sign-in forces the password page (prompt=login). */
 export function mustTypePassword(): boolean {
   try {
@@ -206,10 +223,17 @@ export function mustTypePassword(): boolean {
 
 export async function logout(): Promise<void> {
   const current = session
+  if (current?.mode === "server") {
+    // central ends the login first: while the cookie is alive, the sign-in screen would sign straight back in
+    await post(current.centralUrl, "/api/v1/auth/logout").catch(() => undefined)
+    endSession(null)
+    return
+  }
   endSession(null)
   if (!current) return
-  // central first (audit), while the access token is still valid
-  await post(current.centralUrl, "/api/v1/auth/logout", undefined, current.accessToken).catch(() => undefined)
+  // central first (audit), while the access token is still valid. Server-side sign-in: central ends the login
+  // at the Auth Server itself and clears the cookie.
+  await post(current.centralUrl, "/api/v1/auth/logout", undefined, current.accessToken || undefined).catch(() => undefined)
   if (current.mode === "oidc" && current.issuer && current.clientId) {
     try {
       localStorage.setItem(SIGNED_OUT, "1")
@@ -226,12 +250,13 @@ export function updateUser(user: AuthUser): void {
 }
 
 function fresh(s: Session | null): boolean {
+  if (s?.mode === "server") return true // central refreshes its own tokens
   return !!s && s.expiresAt - Date.now() > REFRESH_MARGIN_MS
 }
 
 async function doRefresh(): Promise<Session | null> {
   const before = session
-  if (!before) return null
+  if (!before || before.mode === "server") return before
   // another tab (same storage) may have refreshed while we waited for the lock
   const stored = load()
   if (stored && stored.refreshToken !== before.refreshToken && stored.centralUrl === before.centralUrl) {
@@ -304,7 +329,7 @@ export function refreshSession(): Promise<Session | null> {
 export async function accessToken(centralUrl: string): Promise<string | null> {
   const s = session
   if (!s || s.centralUrl !== centralUrl.replace(/\/+$/, "")) return null
-  if (fresh(s)) return s.accessToken
+  if (fresh(s)) return s.accessToken || null
   try {
     return (await refreshSession())?.accessToken ?? null
   } catch {
@@ -315,7 +340,7 @@ export async function accessToken(centralUrl: string): Promise<string | null> {
 /** The current access token without waiting (for player / download URLs built during render). */
 export function accessTokenNow(centralUrl: string): string | null {
   const s = session
-  return s && s.centralUrl === centralUrl.replace(/\/+$/, "") ? s.accessToken : null
+  return s && s.centralUrl === centralUrl.replace(/\/+$/, "") ? s.accessToken || null : null
 }
 
 /** Codes sent by central in X-Auth-Error when a session can no longer be used. */
@@ -324,6 +349,10 @@ const SESSION_ENDED = new Set(["token_revoked", "inactive", "no_access", "invali
 /** Called on every 401 from central. */
 export function handleUnauthorized(code: string | null): void {
   if (!session) return
+  if (session.mode === "server") { // central could not renew the sign-in (ended, disabled, logged out elsewhere)
+    endSession(code === "no_access" ? "Your account no longer has access to Shah-NVR." : "Your session ended. Please sign in again.")
+    return
+  }
   if (code === "token_expired") {
     void refreshSession().catch(() => undefined)
     return

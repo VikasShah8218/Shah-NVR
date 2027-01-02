@@ -15,6 +15,7 @@ from fastapi import HTTPException, Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.audit.services import record
+from app.auth import web
 from app.auth.policy import allows, change_action, rule_for
 from app.auth.principal import Principal, local_admin, set_current
 from app.auth.provider import get_provider
@@ -45,13 +46,19 @@ async def authenticate(request: Request, allow_query: bool = False) -> Principal
     if not settings.AUTH_ENABLED:
         return local_admin()
     token = bearer_token(request, allow_query)
-    if not token:
-        raise HTTPException(401, "Sign in required", headers={"WWW-Authenticate": "Bearer", "X-Auth-Error": "missing"})
     provider = get_provider()
+    web_sid = None
+    if not token and getattr(provider, "web", None) is not None:
+        web_sid = request.cookies.get(web.COOKIE)  # server-side web sign-in (app/auth/web.py)
+    if not token and not web_sid:
+        raise HTTPException(401, "Sign in required", headers={"WWW-Authenticate": "Bearer", "X-Auth-Error": "missing"})
     if provider is None:
         raise HTTPException(503, "Authentication is not running")
+    if web_sid and request.method.upper() in web.UNSAFE and not request.headers.get(web.CSRF_HEADER):
+        # a cookie is sent by the browser on its own: writes must prove they come from our app (CSRF)
+        raise HTTPException(403, "Missing X-Requested-With header", headers={"X-Auth-Error": "csrf"})
     try:
-        principal = await provider.verify(token)
+        principal = await (provider.verify_web_session(web_sid) if web_sid else provider.verify(token))
     except AuthError as exc:
         headers = {"X-Auth-Error": exc.code}
         if exc.status == 401:

@@ -111,6 +111,15 @@ class Settings(BaseSettings):
     AUTH_STATE_PATH: str = "./data/auth-state.json"  # SDK keys + revocations, so a restart works during an outage
     AUTH_INSTANCE_ID: str = ""  # name on the Auth Server's Downstream Sync page (empty = saved / random)
     AUTH_MAX_STALENESS_SECONDS: int = 0  # 0 = keep serving through an outage (token lifetime is the limit)
+    # Server-side web sign-in (docs/WEB_SERVER_LOGIN_PLAN.md, auth_sdk 0.4 WebLogin), oidc only:
+    #   browser: the web app signs in itself (PKCE in the browser, tokens in the browser) - as before
+    #   server:  central signs the browser in and gives it one HttpOnly cookie; no token in the browser, no CORS
+    #            entry on the Auth Server. Desktop and API clients keep their Bearer tokens either way.
+    AUTH_WEB_LOGIN: str = "browser"
+    AUTH_WEB_REDIRECT_URI: str = ""  # server: http://<central>:8001/api/v1/auth/web/callback, set on snvr-web
+    AUTH_WEB_CLIENT_SECRET: str = ""  # only if snvr-web is a confidential client (never commit it)
+    AUTH_WEB_SESSION_DAYS: int = 14
+    AUTH_WEB_SESSION_KEY: str = ""  # encrypts stored sessions; empty = derived from AUTH_OIDC_CLIENT_SECRET
     AUDIT_RETENTION_DAYS: int = 365
 
     # ---------------- External stream API + signed media links (docs/ESSI-Service-doc/40_EXTERNAL_STREAM_API_PLAN.md)

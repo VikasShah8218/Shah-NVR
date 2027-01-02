@@ -1,6 +1,7 @@
 import Hls from "hls.js"
 import { Loader2, Star, Volume2 } from "lucide-react"
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
+import { centralHlsConfig } from "@/api/client"
 import { saveRecordedFrame, type SnapshotResult } from "@/lib/snapshot"
 import { fmtTime } from "@/lib/time"
 import { cn } from "@/lib/utils"
@@ -102,7 +103,7 @@ export const SyncTile = forwardRef<SyncTileHandle, {
       video.src = src // Safari: native HLS
       return () => { video.removeAttribute("src"); video.load() }
     }
-    const hls = new Hls({ maxBufferLength: 20, backBufferLength: 10, enableWorker: true })
+    const hls = new Hls({ ...centralHlsConfig(), maxBufferLength: 20, backBufferLength: 10, enableWorker: true })
     hlsRef.current = hls
     stopped.current = false
     hls.on(Hls.Events.ERROR, (_e, data) => {
@@ -137,7 +138,7 @@ export const SyncTile = forwardRef<SyncTileHandle, {
     const audio = audioRef.current
     const audioFor = live.current.audioSrcFor
     if (!audio || !audioFor || !src || tileTrick || !Hls.isSupported()) return
-    const hls = new Hls({ maxBufferLength: 20, enableWorker: true })
+    const hls = new Hls({ ...centralHlsConfig(), maxBufferLength: 20, enableWorker: true })
     audioHlsRef.current = hls
     hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) hls.destroy() })
     hls.loadSource(audioFor(new Date(live.current.getT())))

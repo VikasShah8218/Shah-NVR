@@ -68,6 +68,7 @@ class OidcProvider:
         self._wanted = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._sessions: OrderedDict[str, None] = OrderedDict()
+        self.web = None  # auth_sdk WebLogin when AUTH_WEB_LOGIN=server (app/auth/web.py)
         self._load_roles()
         sdk.on_change(self._on_change)
 
@@ -85,7 +86,12 @@ class OidcProvider:
             api_url=settings.AUTH_API_URL or None, leeway_seconds=settings.AUTH_LEEWAY_SECONDS,
         )
         roles_path = str(Path(state_path).with_name("auth-roles.json")) if state_path else None
-        return cls(sdk, roles_path)
+        provider = cls(sdk, roles_path)
+        from app.auth import web
+
+        if web.enabled():
+            provider.web = web.create(sdk)
+        return provider
 
     # ------------------------------------------------------------------ lifecycle
     async def start(self) -> None:
@@ -106,7 +112,8 @@ class OidcProvider:
     def client_config(self) -> dict:
         return {"issuer": settings.AUTH_ISSUER.rstrip("/"), "web_client_id": settings.AUTH_WEB_CLIENT_ID,
                 "desktop_client_id": settings.AUTH_DESKTOP_CLIENT_ID, "scopes": settings.AUTH_CLIENT_SCOPES,
-                "allow_http": settings.AUTH_ALLOW_HTTP}
+                "allow_http": settings.AUTH_ALLOW_HTTP,
+                "web_login": "server" if self.web is not None else "browser"}
 
     # ------------------------------------------------------------------ verification
     async def verify(self, token: str) -> Principal:
@@ -116,6 +123,25 @@ class OidcProvider:
             raise AuthError(503, "Authentication is syncing, try again in a moment", "auth_syncing") from exc
         except SdkAuthError as exc:
             raise self._refusal(token, str(exc)) from exc
+        return self.principal_from(p)
+
+    async def verify_web_session(self, sid: str) -> Principal:
+        """The user of a server-side web sign-in cookie (AUTH_WEB_LOGIN=server). The SDK refreshes the session's
+        access token when needed and verifies it like a Bearer token."""
+        import httpx
+
+        try:
+            found = await self.web.session_principal(sid)
+        except StaleAuthState as exc:
+            raise AuthError(503, "Authentication is syncing, try again in a moment", "auth_syncing") from exc
+        except httpx.HTTPError as exc:
+            raise AuthError(503, "The Auth Server cannot be reached, try again in a moment", "auth_syncing") from exc
+        if found is None:
+            raise AuthError(401, "Session ended, please sign in again", "session_ended")
+        return self.principal_from(found[0])
+
+    def principal_from(self, p) -> Principal:
+        """The SDK's verified Principal as ours (names from the member directory, permission numbers, role ids)."""
         member = self.members.get(p.sub)
         if member is None and self.directory_loaded:
             self._wanted.set()  # probably just given access: reload the names in the background

@@ -1,6 +1,7 @@
 import Hls from "hls.js"
 import { ChevronLeft, ChevronRight, FastForward, Loader2, Maximize, Pause, Play, Rewind, SkipBack, SkipForward, Undo2, Volume2, VolumeX } from "lucide-react"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { centralHlsConfig } from "@/api/client"
 import { DigitalZoom } from "@/components/DigitalZoom"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -83,7 +84,7 @@ export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, a
     let hls: Hls | null = null
     if (Hls.isSupported()) {
       // a resume position needs the playlist first: start loading there instead of at its start
-      hls = new Hls({ maxBufferLength: 30, enableWorker: true, autoStartLoad: resume == null })
+      hls = new Hls({ ...centralHlsConfig(), maxBufferLength: 30, enableWorker: true, autoStartLoad: resume == null })
       hlsRef.current = hls
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return
@@ -145,7 +146,7 @@ export function VodPlayer({ src, trickSrc = null, from = null, scrubAt = null, a
     setAudioError(null)
     let hls: Hls | null = null
     if (Hls.isSupported()) {
-      hls = new Hls({ maxBufferLength: 30, enableWorker: true })
+      hls = new Hls({ ...centralHlsConfig(), maxBufferLength: 30, enableWorker: true })
       audioHlsRef.current = hls
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal) return

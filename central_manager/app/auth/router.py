@@ -9,15 +9,21 @@ POST /api/v1/auth/logout   -> legacy: proxied (signed out everywhere, decision D
                               ends its own session at the Auth Server (/oauth/revoke, /oauth/logout)
 GET  /api/v1/auth/me       -> the caller, permission numbers and camera scope summary
 GET  /api/v1/auth/status   -> which Auth Server, and its sync health
+GET  /api/v1/auth/web/start -> server-side web sign-in (AUTH_WEB_LOGIN=server): remember the web app URL, then the
+                              SDK's /web/login -> Auth Server page -> /web/callback -> /web/done -> back to the app
+GET  /api/v1/auth/web/done  -> send the browser back to the web app (with ?auth_error= when sign-in failed)
 """
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from app.audit.services import record
-from app.auth import scope
+from app.auth import scope, web
 from app.auth.deps import bearer_token, client_ip
 from app.auth.integration import AuthServerError
 from app.auth.permissions import Perm, parse_perms
@@ -37,6 +43,7 @@ class AuthConfigOut(BaseModel):
     desktop_client_id: str | None = None
     scopes: str | None = None
     allow_http: bool = False  # oidc: web may sign in on plain http (AUTH_ALLOW_HTTP)
+    web_login: str = "browser"  # oidc: browser (PKCE in the web app) | server (central signs in, cookie)
 
 
 class LoginIn(BaseModel):
@@ -148,6 +155,14 @@ async def logout(request: Request):
     principal = current()
     if principal.local:
         return
+    provider = get_provider()
+    sid = request.cookies.get(web.COOKIE)
+    if sid and getattr(provider, "web", None) is not None and not bearer_token(request, allow_query=False):
+        await _end_web_session(provider.web, sid)
+        await record(principal, "auth.logout", method="POST", path=request.url.path, ip=client_ip(request))
+        response = Response(status_code=status.HTTP_204_NO_CONTENT)
+        response.delete_cookie(web.COOKIE, path="/")
+        return response
     if principal.source == LEGACY:
         token = bearer_token(request, allow_query=False)
         try:
@@ -167,6 +182,51 @@ async def me():
     return MeOut(id=p.user_id, username=p.username, display_name=p.display_name or p.username, roles=list(p.roles),
                  permissions=p.permission_list(), is_admin=p.is_admin, local=p.local, scope=await scope.summary(p),
                  features=sorted(ent.features), license_state=ent.state)
+
+
+async def _end_web_session(login, sid: str) -> None:
+    """Server-side web sign-in: drop the session and end that login at the Auth Server (like the SDK's logout)."""
+    import httpx
+
+    session = await login.store.get(sid)
+    await login.store.delete(sid)
+    if session and session.get("access"):
+        try:
+            await login.auth._http.post("/oauth/logout", headers={"Authorization": f"Bearer {session['access']}"})
+        except httpx.HTTPError:
+            pass  # the session is gone here; the Auth Server ends the login when the refresh token expires
+
+
+def _web_login():
+    provider = get_provider()
+    login = getattr(provider, "web", None)
+    if login is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Server-side web sign-in is off (AUTH_WEB_LOGIN=server)")
+    return login
+
+
+@router.get("/web/start", summary="Server-side web sign-in: start (the browser comes back to `to`)",
+            response_class=RedirectResponse, status_code=302)
+async def web_start(request: Request, to: str):
+    login = _web_login()
+    if not web.return_allowed(to, request.url.hostname):
+        raise HTTPException(400, "This return address is not allowed: add the web app's origin on Settings → "
+                                 "Integrations (CORS origins)")
+    response = RedirectResponse(f"{web.PREFIX}/login?{urlencode({'next': f'{web.PREFIX}/done'})}", status_code=302)
+    response.set_cookie(web.RETURN_COOKIE, to, max_age=web.RETURN_SECONDS, httponly=True, samesite="lax",
+                        secure=login.cookie_secure, path="/")
+    return response
+
+
+@router.get("/web/done", summary="Server-side web sign-in: back to the web app",
+            response_class=RedirectResponse, status_code=302)
+async def web_done(request: Request, auth_error: str | None = None):
+    target = request.cookies.get(web.RETURN_COOKIE) or ""
+    if not web.return_allowed(target, request.url.hostname):
+        target = "/"
+    response = RedirectResponse(web.with_error(target, auth_error[:64] if auth_error else None), status_code=302)
+    response.delete_cookie(web.RETURN_COOKIE, path="/")
+    return response
 
 
 class AuthStatusOut(BaseModel):
